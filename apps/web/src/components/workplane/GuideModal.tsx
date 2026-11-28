@@ -1,7 +1,7 @@
 "use client";
 
 import { GuideHelpLink } from "@/components/GuideHelpLink";
-import { X } from "lucide-react";
+import { BookOpen, X } from "lucide-react";
 import { useEffect } from "react";
 import { useMovablePanel } from "@/lib/useMovablePanel";
 import { guideHref, type GuideChapter } from "@/lib/guideLinks";
@@ -37,12 +37,12 @@ function guideSections(sharedStore: boolean): GuideSection[] {
     {
       title: "guide.group.shapes",
       chapter: "shapes",
-      lines: ["guide.shapes.add", "guide.shapes.text", "guide.shapes.stencilBridges","guide.shapes.inspector", "guide.shapes.handles", "guide.shapes.wrap", "guide.shapes.myShapes"],
+      lines: ["guide.shapes.add", "guide.shapes.text", "guide.shapes.stencilBridges","guide.shapes.inspector", "guide.shapes.handles", "guide.shapes.wrap", "guide.shapes.paint", "guide.shapes.myShapes"],
     },
     {
       title: "guide.group.select",
       chapter: "select",
-      lines: ["guide.select.click", "guide.select.position", "guide.select.group", "guide.select.align", "guide.select.pivot", "guide.select.layFlat", "guide.select.carry", "guide.select.mateFaces", "guide.select.matePoint", "guide.select.holePattern", "guide.select.faceTool", "guide.select.supportRib", "guide.select.overhangs", "guide.select.pattern", "guide.select.notes", "guide.select.history"],
+      lines: ["guide.select.click", "guide.select.position", "guide.select.group", "guide.select.align", "guide.select.pivot", "guide.select.layFlat", "guide.select.carry", "guide.select.mateFaces", "guide.select.matePoint", "guide.select.holePattern", "guide.select.threadInsert", "guide.select.magnetPocket", "guide.select.faceTool", "guide.select.supportRib", "guide.select.overhangs", "guide.select.printCheck", "guide.select.pattern", "guide.select.notes", "guide.select.history"],
     },
     {
       title: "guide.group.measure",
@@ -57,7 +57,7 @@ function guideSections(sharedStore: boolean): GuideSection[] {
     {
       title: "guide.group.edges",
       chapter: "edges",
-      lines: ["guide.edges.pick", "guide.edges.apply", "guide.edges.undo", "guide.edges.hollow", "guide.edges.offset", "guide.edges.deleteFace"],
+      lines: ["guide.edges.pick", "guide.edges.apply", "guide.edges.undo", "guide.edges.hollow", "guide.edges.offset", "guide.edges.deleteFace", "guide.edges.mold"],
     },
     {
       title: "guide.group.sketch",
@@ -163,6 +163,11 @@ export function GuideModal({ onClose, sharedStore = false, sketchMode = false }:
         </header>
         <div className="workspace-modal-content">
           <div className="workspace-modal-body shortcuts-modal-body">
+            {/* At the top, where it is seen without scrolling (Discussion #1990). */}
+            <a className="guide-full-link" href={guideHref(language)} target="_blank" rel="noreferrer">
+              <BookOpen size={16} aria-hidden="true" />
+              {t("guide.fullGuide")}
+            </a>
             <div className="guide-videos">
               <strong>{t("guide.videos")}</strong>
               <ul>
@@ -191,7 +196,6 @@ export function GuideModal({ onClose, sharedStore = false, sketchMode = false }:
           </div>
           <div className="workspace-modal-footer">
             <span>{t("guide.footer")}</span>
-            <a className="guide-footer-link" href={guideHref(language)} target="_blank" rel="noreferrer">{t("guide.fullGuide")}</a>
           </div>
         </div>
       </div>

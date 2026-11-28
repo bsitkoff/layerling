@@ -1,14 +1,19 @@
+import { MAGNET_POCKET_DEFAULTS, magnetPocketMeasures, MAX_MAGNET_POCKET_DIAMETER, MAX_MAGNET_POCKET_HEIGHT, MIN_MAGNET_POCKET_DIAMETER, MIN_MAGNET_POCKET_HEIGHT } from "@/lib/magnetPocket";
 import { printerPlayStart } from "@/lib/printerPlay";
 
 /*
  * Connectors for the Split tool (Discussion #832): a part too big for the printer is split with a plane, and its two
  * halves have nothing that lines them up again. As in the cut tools of the slicers, the split can give them round
  * connectors through the cut face:
- * - dowels: a hole in each half, and loose pins printed apart that go into both;
+ * - dowels: a hole in each half, and loose pins printed apart that go into both - or, for a plate too thin for a
+ *   printed dowel, pieces of 1.75 mm filament as the pins (Discussion #1986), see `dowelFilament`;
  * - plugs: round pegs that stand on one half and go into holes in the other;
  * - a dovetail: a tongue that widens away from the cut face, standing on one half and running straight across it from
  *   edge to edge, and the groove it slides into in the other half (as OrcaSlicer's cut tool has it). The halves are
  *   pushed together sideways along it, and then hold without glue: they cannot pull apart across the cut.
+ * - magnets: a round pocket for a magnet in each half, face to face across the cut, with a narrower well below it for
+ *   the glue (an inverted top hat, as figure painters set magnets into the joints of a multi-part figure), so the halves
+ *   hold together and still come apart (magnetPocket.ts).
  * None, the default, splits as the tool always did.
  *
  * What is worked out here is plain arithmetic, the same on the page and in the worker: the settings and their limits,
@@ -24,9 +29,9 @@ import { printerPlayStart } from "@/lib/printerPlay";
  * The tongues of a dovetail are laid out across the piece instead, see placeDovetailsOnPiece.
  */
 
-export type SplitConnectorKind = "none" | "dowels" | "plugs" | "dovetail";
+export type SplitConnectorKind = "none" | "dowels" | "plugs" | "dovetail" | "magnets";
 
-export const SPLIT_CONNECTOR_KINDS: readonly SplitConnectorKind[] = ["none", "dowels", "plugs", "dovetail"];
+export const SPLIT_CONNECTOR_KINDS: readonly SplitConnectorKind[] = ["none", "dowels", "plugs", "dovetail", "magnets"];
 
 /**
  * `count` connectors on each piece of the cut face (0: as many as its size suits), `diameter` of the pin or peg, each
@@ -35,7 +40,10 @@ export const SPLIT_CONNECTOR_KINDS: readonly SplitConnectorKind[] = ["none", "do
  * face, `dovetailDepth` how far it stands out of it into the other half, both in mm, `dovetailAngle` how far each flank
  * leans out from square to the face, and `dovetailTurn` how far the tongues are turned from the cut face's long way,
  * both in degrees. `dowelBase` stands the loose dowels on a breakaway base (breakawayBase.ts), for a printer whose bed
- * moves.
+ * moves. `dowelFilament` takes pieces of 1.75 mm filament as the dowels instead (Discussion #1986): the holes are made
+ * for filament whatever `diameter` says, they keep less material round them so that a 3 mm plate has room for one, and
+ * nothing is printed beside the halves. Magnets take `count`, `clearance` (round the magnet, per side) and their own size: `magnetDiameter` and
+ * `magnetHeight` in mm, and `magnetWell` for the glue well below each pocket.
  */
 export type SplitConnectorOptions = {
   kind: SplitConnectorKind;
@@ -48,6 +56,10 @@ export type SplitConnectorOptions = {
   dovetailAngle: number;
   dovetailTurn: number;
   dowelBase: boolean;
+  dowelFilament: boolean;
+  magnetDiameter: number;
+  magnetHeight: number;
+  magnetWell: boolean;
 };
 
 export const SPLIT_CONNECTOR_DEFAULTS: SplitConnectorOptions = {
@@ -61,6 +73,10 @@ export const SPLIT_CONNECTOR_DEFAULTS: SplitConnectorOptions = {
   dovetailAngle: 15,
   dovetailTurn: 0,
   dowelBase: false,
+  dowelFilament: false,
+  magnetDiameter: MAGNET_POCKET_DEFAULTS.diameter,
+  magnetHeight: MAGNET_POCKET_DEFAULTS.height,
+  magnetWell: MAGNET_POCKET_DEFAULTS.well,
 };
 export const MIN_CONNECTOR_DIAMETER = 2;
 export const MAX_CONNECTOR_DIAMETER = 20;
@@ -74,6 +90,16 @@ export const MAX_CONNECTOR_CLEARANCE = 0.5;
  * round a magnet's pocket in a lid. So a connector's middle stays a diameter and this far from every edge of the cut face.
  */
 export const CONNECTOR_WALL = 1.2;
+/** The filament a dowel is cut from with `dowelFilament`, in mm. */
+export const DOWEL_FILAMENT_DIAMETER = 1.75;
+/**
+ * How much material a filament dowel keeps round it, from the filament itself to every edge of the cut face, in mm. A
+ * piece of filament is exact and does not split a thin wall as a printed dowel pressed in can, so one good line beside
+ * its hole is enough - and a 3 mm plate, the thinnest that is commonly split, has room for it (Discussion #1986).
+ */
+export const DOWEL_FILAMENT_WALL = 0.6;
+/** The pieces of filament are cut to lengths in steps of this, in mm, as the pins of a split screw are (boltSplit.ts). */
+const DOWEL_FILAMENT_STEP = 0.5;
 /**
  * How much shorter a pin or a peg is than its holes at each end, in mm, so it never stands on a hole's floor and the
  * halves close fully even where a printed end came out a little long.
@@ -109,6 +135,13 @@ const DOVETAIL_SHARE = 6;
 const MAX_AUTO_DOVETAILS = 4;
 /** How many lines across a piece of the cut face are tried for a tongue, whatever its size. */
 const DOVETAIL_LINES = 400;
+/**
+ * How long a stretch of the cut face a tongue needs at least, in mm, where it is shorter than its own width: a tongue
+ * run across a thin plate goes through it from face to face, as a puzzle piece's does, and holds there as well as on a
+ * longer stretch - the groove grips its flanks, not its ends. 2 mm leaves a 3 mm plate, the thinnest commonly split, room
+ * for a tongue of the size set, with something to spare where its edges are rounded (Discussion #1986).
+ */
+const MIN_DOVETAIL_HOLD = 2;
 /** Pieces that spread less than this much more one way than the other have no long way; their tongues run along the frame's u. */
 const LONG_WAY_SPREAD = 0.02;
 
@@ -153,6 +186,12 @@ export function normalizeSplitConnectorOptions(value?: Partial<Record<keyof Spli
   const turn = finiteNumber(value?.dovetailTurn);
   if (turn !== null) result.dovetailTurn = clamp(turn, -MAX_DOVETAIL_TURN, MAX_DOVETAIL_TURN);
   if (typeof value?.dowelBase === "boolean") result.dowelBase = value.dowelBase;
+  if (typeof value?.dowelFilament === "boolean") result.dowelFilament = value.dowelFilament;
+  const magnetDiameter = finiteNumber(value?.magnetDiameter);
+  if (magnetDiameter !== null) result.magnetDiameter = clamp(magnetDiameter, MIN_MAGNET_POCKET_DIAMETER, MAX_MAGNET_POCKET_DIAMETER);
+  const magnetHeight = finiteNumber(value?.magnetHeight);
+  if (magnetHeight !== null) result.magnetHeight = clamp(magnetHeight, MIN_MAGNET_POCKET_HEIGHT, MAX_MAGNET_POCKET_HEIGHT);
+  if (typeof value?.magnetWell === "boolean") result.magnetWell = value.magnetWell;
   return result;
 }
 
@@ -170,14 +209,63 @@ export function connectorEdgeMargin(diameter: number) {
   return diameter + CONNECTOR_WALL;
 }
 
-/** A hole's radius: the pin's or peg's with the clearance on each side. */
-export function connectorHoleRadius(options: Pick<SplitConnectorOptions, "diameter" | "clearance">) {
+/** Whether the dowels are pieces of filament: the switch counts with dowels only. */
+export function filamentDowels(options: Partial<Pick<SplitConnectorOptions, "kind" | "dowelFilament">>) {
+  return options.kind === "dowels" && options.dowelFilament === true;
+}
+
+/** How far a filament dowel's middle stays from every edge of the cut face, in mm: half the filament and its thin wall. */
+export function filamentDowelEdgeMargin() {
+  return DOWEL_FILAMENT_DIAMETER / 2 + DOWEL_FILAMENT_WALL;
+}
+
+/**
+ * How much larger than the filament its hole is, per side, in mm: half the clearance of a printed dowel, at least 0.05,
+ * the rule of the split screw's holes for filament (boltSplit.ts boltFilamentPlay). Filament is exact, a printed pin is not.
+ */
+export function filamentDowelPlay(clearance: number) {
+  return Math.max(0.05, clearance / 2);
+}
+
+/** A hole's radius: the pin's or peg's with the clearance on each side, or the filament's with its smaller play. */
+export function connectorHoleRadius(options: Pick<SplitConnectorOptions, "diameter" | "clearance"> & Partial<Pick<SplitConnectorOptions, "kind" | "dowelFilament">>) {
+  if (filamentDowels(options)) return DOWEL_FILAMENT_DIAMETER / 2 + filamentDowelPlay(options.clearance);
   return options.diameter / 2 + options.clearance;
+}
+
+/** The magnets' pocket as magnetPocket.ts makes it, from the split's settings. */
+export function splitMagnetPocket(options: Pick<SplitConnectorOptions, "magnetDiameter" | "magnetHeight" | "magnetWell" | "clearance">) {
+  return magnetPocketMeasures({ diameter: options.magnetDiameter, height: options.magnetHeight, gap: options.clearance, well: options.magnetWell });
+}
+
+/**
+ * The diameter connectors are spread by on the cut face: a pin's or peg's, or - magnets - the pocket's, so each pocket
+ * keeps its wall to the edges and to the next one.
+ */
+export function connectorFootprint(options: Pick<SplitConnectorOptions, "kind" | "diameter" | "magnetDiameter" | "magnetHeight" | "magnetWell" | "clearance"> & Partial<Pick<SplitConnectorOptions, "dowelFilament">>) {
+  if (filamentDowels(options)) return DOWEL_FILAMENT_DIAMETER;
+  return options.kind === "magnets" ? splitMagnetPocket(options).pocketDiameter : options.diameter;
+}
+
+/**
+ * What the connectors are spread by on the cut face (placeSplitConnectors): their footprint and number, and for filament
+ * dowels the smaller distance they keep from the edges.
+ */
+export function connectorPlacement(options: SplitConnectorOptions): ConnectorPlacement {
+  return { diameter: connectorFootprint(options), count: options.count, ...(filamentDowels(options) ? { edgeMargin: filamentDowelEdgeMargin() } : {}) };
 }
 
 /** A loose dowel's length: both holes' depths, less the end play at each end, so each hole is deeper than half the pin. */
 export function dowelLength(options: Pick<SplitConnectorOptions, "depth">) {
   return 2 * (options.depth - CONNECTOR_END_PLAY);
+}
+
+/**
+ * The piece of filament to cut for each pair of holes, in mm: a loose dowel's length, down to the next half millimetre,
+ * so it is easy to measure and never longer than its holes.
+ */
+export function filamentDowelLength(options: Pick<SplitConnectorOptions, "depth">) {
+  return Math.floor(dowelLength(options) / DOWEL_FILAMENT_STEP + 1e-6) * DOWEL_FILAMENT_STEP;
 }
 
 /** How far a plug's peg stands out of the cut face: its hole's depth, less the end play. */
@@ -290,6 +378,12 @@ function edgeDistance(edges: Float64Array, x: number, y: number) {
 
 type Candidate = { x: number; y: number; depth: number };
 
+/**
+ * What connectors are placed by: their `diameter` and `count` (0: as many as the piece's size suits), and `edgeMargin`
+ * where they keep another distance from the edges than a printed connector's diameter and wall.
+ */
+export type ConnectorPlacement = Pick<SplitConnectorOptions, "diameter" | "count"> & { edgeMargin?: number };
+
 const squaredDistance = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const round3 = (value: number) => {
   const rounded = Math.round(value * 1000) / 1000;
@@ -353,13 +447,13 @@ function shareMiddles(points: readonly Candidate[], count: number) {
 /**
  * Where the connectors go on one piece of the cut face, given by its outside and its holes in the plane's frame: up to
  * `count` points (0: as many as its size suits), each its diameter and a wall from every edge and twice that from the
- * others. An empty list when the piece has no room for one. When fewer than asked fit, they are spread out for that
- * many, not crowded into one end.
+ * others - or `edgeMargin` from every edge where one is given. An empty list when the piece has no room for one. When
+ * fewer than asked fit, they are spread out for that many, not crowded into one end.
  */
-export function placeConnectorsOnPiece(rings: readonly SectionRing[], options: Pick<SplitConnectorOptions, "diameter" | "count">): Vec2[] {
+export function placeConnectorsOnPiece(rings: readonly SectionRing[], options: ConnectorPlacement): Vec2[] {
   const usable = rings.filter((ring) => ring.length >= 3);
   if (!usable.length || !(options.diameter > 0)) return [];
-  const margin = connectorEdgeMargin(options.diameter);
+  const margin = options.edgeMargin !== undefined && options.edgeMargin > 0 ? options.edgeMargin : connectorEdgeMargin(options.diameter);
   const edgeCount = usable.reduce((sum, ring) => sum + ring.length, 0);
   const edges = new Float64Array(edgeCount * 4);
   let minX = Number.POSITIVE_INFINITY;
@@ -492,7 +586,7 @@ function orderedPieces(pieces: ReadonlyArray<readonly SectionRing[]>) {
  * The connectors of every piece of the cut face, in a fixed order whatever order the pieces came in: by where they lie,
  * then each piece's own from front to back.
  */
-export function placeSplitConnectors(pieces: ReadonlyArray<readonly SectionRing[]>, options: Pick<SplitConnectorOptions, "diameter" | "count">) {
+export function placeSplitConnectors(pieces: ReadonlyArray<readonly SectionRing[]>, options: ConnectorPlacement) {
   const ordered = orderedPieces(pieces);
   const points: Vec2[] = [];
   let tooSmall = 0;
@@ -692,15 +786,22 @@ export type SplitTongue = { angle: number; offset: number; segments: Vec2[]; hol
 /**
  * Where the tongues of a dovetail go on one piece of the cut face, given by its outside and its holes in the plane's frame,
  * running `angle` degrees from u towards v: up to `count` (0: as many as its size suits), each with its margin from every
- * edge along a stretch at least its own width long, and twice the margin from the next. An empty list when the piece has
- * no room for one; when fewer than asked fit, they share the piece for that many.
+ * edge along a stretch at least its own width long - or, where no such stretch has room, MIN_DOVETAIL_HOLD long, as
+ * through a thin plate - and twice the margin from the next. An empty list when the piece has no room for one; when fewer
+ * than asked fit, they share the piece for that many.
  */
 export function placeDovetailsOnPiece(rings: readonly SectionRing[], options: Pick<SplitConnectorOptions, "count"> & DovetailMeasures, angle: number): SplitTongue[] {
   const usable = rings.filter((ring) => ring.length >= 3);
   if (!usable.length || !(options.dovetailWidth > 0)) return [];
+  const placed = dovetailsOnPiece(usable, options, angle, options.dovetailWidth);
+  if (placed.length || !(options.dovetailWidth > MIN_DOVETAIL_HOLD)) return placed;
+  return dovetailsOnPiece(usable, options, angle, MIN_DOVETAIL_HOLD);
+}
+
+/** placeDovetailsOnPiece with the stretch each tongue needs at least, `holdLength` long, on rings with three corners or more. */
+function dovetailsOnPiece(usable: readonly SectionRing[], options: Pick<SplitConnectorOptions, "count"> & DovetailMeasures, angle: number, holdLength: number): SplitTongue[] {
   const margin = dovetailEdgeMargin(options);
   const topHalf = dovetailTopWidth(options) / 2;
-  const holdLength = options.dovetailWidth;
   const edgeCount = usable.reduce((sum, ring) => sum + ring.length, 0);
   const edges = new Float64Array(edgeCount * 4);
   let minS = Number.POSITIVE_INFINITY;
@@ -781,32 +882,82 @@ export function placeDovetailsOnPiece(rings: readonly SectionRing[], options: Pi
   return [];
 }
 
+/** The steps a tongue left to its size is made smaller in, from the measures set down to the smallest, width and depth together. */
+const DOVETAIL_SHRINK_STEPS = 6;
+
+/**
+ * The sizes a dovetail's tongue is tried in: as set, and - when the number is left to the face (count 0) - smaller in
+ * DOVETAIL_SHRINK_STEPS steps, width and depth together, down to the smallest the panel allows (Discussion #2129). The
+ * flank angle stays as set.
+ */
+export function dovetailSizesToTry(options: Pick<SplitConnectorOptions, "count" | "dovetailWidth" | "dovetailDepth">): Array<{ dovetailWidth: number; dovetailDepth: number }> {
+  const sizes = [{ dovetailWidth: options.dovetailWidth, dovetailDepth: options.dovetailDepth }];
+  if (options.count > 0) return sizes;
+  const width = Math.max(options.dovetailWidth, MIN_DOVETAIL_WIDTH);
+  const depth = Math.max(options.dovetailDepth, MIN_DOVETAIL_DEPTH);
+  for (let step = 1; step <= DOVETAIL_SHRINK_STEPS; step += 1) {
+    const share = step / DOVETAIL_SHRINK_STEPS;
+    const next = {
+      dovetailWidth: Math.round((width - (width - MIN_DOVETAIL_WIDTH) * share) * 10) / 10,
+      dovetailDepth: Math.round((depth - (depth - MIN_DOVETAIL_DEPTH) * share) * 10) / 10,
+    };
+    const last = sizes[sizes.length - 1];
+    if (next.dovetailWidth !== last.dovetailWidth || next.dovetailDepth !== last.dovetailDepth) sizes.push(next);
+  }
+  return sizes;
+}
+
 /**
  * The tongues of every piece of the cut face, all running one way - the pieces' long way, turned by `dovetailTurn` - in
  * a fixed order whatever order the pieces came in: by where the pieces lie, then each piece's own across it.
+ *
+ * At a turn of 0 the tongues run lengthwise where they fit, and across where they do not - a narrow face has no room
+ * beside a tongue along it, but plenty for one across it. With the number left to the face, a tongue too wide or too deep
+ * for it is made smaller until it fits (dovetailSizesToTry). The size as set comes first, then the way: a tongue keeps its
+ * size and turns across before it is made smaller. The first try that gives every piece a tongue is taken; when none
+ * does, the one that gives the most pieces one. `dovetailWidth` and `dovetailDepth` say the size taken, `turned` whether
+ * it runs across where lengthwise was asked.
  */
 export function placeSplitDovetails(pieces: ReadonlyArray<readonly SectionRing[]>, options: Pick<SplitConnectorOptions, "count" | "dovetailTurn"> & DovetailMeasures) {
   const ordered = orderedPieces(pieces);
-  const angle = foldLineAngle(cutFaceLongWay(ordered) + options.dovetailTurn);
-  const tongues: SplitTongue[] = [];
-  let tooSmall = 0;
-  for (const rings of ordered) {
-    const placed = placeDovetailsOnPiece(rings, options, angle);
-    if (!placed.length) tooSmall += 1;
-    tongues.push(...placed);
+  const longWay = cutFaceLongWay(ordered);
+  const turns = options.dovetailTurn === 0 ? [0, 90] : [options.dovetailTurn];
+  type Placed = { angle: number; tongues: SplitTongue[]; faces: number; tooSmall: number; dovetailWidth: number; dovetailDepth: number; turned: boolean };
+  let best: Placed | null = null;
+  for (const size of dovetailSizesToTry(options)) {
+    for (const turn of turns) {
+      const measures = { ...options, ...size };
+      const angle = foldLineAngle(longWay + turn);
+      const tongues: SplitTongue[] = [];
+      let tooSmall = 0;
+      for (const rings of ordered) {
+        const placed = placeDovetailsOnPiece(rings, measures, angle);
+        if (!placed.length) tooSmall += 1;
+        tongues.push(...placed);
+      }
+      const tried: Placed = { angle, tongues, faces: ordered.length, tooSmall, ...size, turned: turn !== options.dovetailTurn };
+      if (tooSmall === 0) return tried;
+      if (!best || tooSmall < best.tooSmall) best = tried;
+    }
   }
-  return { angle, tongues, faces: ordered.length, tooSmall };
+  return best!;
 }
 
-/** The outline of a tongue's stretch on the plane, in the world: its foot, as wide as it leaves the cut face, and its wide top above it. */
-export type SplitTongueOutline = { foot: Vec3[]; top: Vec3[] };
+/**
+ * The outline of a tongue's stretch on the plane, in the world: its foot, as wide as it leaves the cut face, and its wide
+ * top above it, both drawn on the plane; `rise` is how far and which way the top stands out of the plane, into the other
+ * half, so the preview can show the tongue as the body it is.
+ */
+export type SplitTongueOutline = { foot: Vec3[]; top: Vec3[]; rise: Vec3 };
 
 /** The outlines a tongue's stretches leave on the plane, for the preview: each as its foot and its wide top, four corners each. */
 export function tongueOutlines(frame: SplitPlaneFrame, position: number, tongue: SplitTongue, options: DovetailMeasures): SplitTongueOutline[] {
   const corners = (start: number, end: number, half: number) => ([[start, -half], [end, -half], [end, half], [start, half]] as const)
     .map(([s, t]) => splitFramePoint(frame, fromTongues(tongue.angle, s, tongue.offset + t), position));
+  const rise: Vec3 = [frame.n[0] * options.dovetailDepth, frame.n[1] * options.dovetailDepth, frame.n[2] * options.dovetailDepth];
   return tongue.segments.map(([start, end]) => ({
     foot: corners(start, end, options.dovetailWidth / 2),
     top: corners(start, end, dovetailTopWidth(options) / 2),
+    rise,
   }));
 }

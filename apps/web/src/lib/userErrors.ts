@@ -38,6 +38,8 @@ export const ERROR_RULES: ErrorRule[] = [
     },
   },
   { pattern: /view has too many drawing edges/i, key: "error.drawingTooManyEdges" },
+  // SVG of the current view (svgExport.ts): nothing of the chosen objects can be seen.
+  { pattern: /SVG view contains no visible edges/i, key: "error.svgViewEmpty" },
   { pattern: /view has no solid geometry/i, key: "error.drawingNoGeometry" },
   // History view (also the answers the AI bridge gives while it is open)
   { pattern: /The history view is open/i, key: "error.historyViewOpen" },
@@ -57,7 +59,7 @@ export const ERROR_RULES: ErrorRule[] = [
   // Measures a profile cannot be built from (cadProfileSolid.ts): an outline, a loft or a sweep path that does not hold together.
   { pattern: /The profile (has no height|has no outline|outline (is incomplete|has an invalid|has a zero-length|is not closed))|A profile arc does not meet|The loft's (point is not a number|top does not match)|A section of the loft does not match|A loft to a point (needs|cannot)|The sweep has no centre line|A sweep (piece|bend)|A straight sweep piece has no length/i, key: "error.primitiveDimensions" },
   { pattern: /(loft|sweep|swept|tapered)[\w' ]{0,40} did not (become|close|make)|moved outlines are not a valid face|(elliptical arc|half ellipse) differently than expected|The profile did not become one solid|^sweep:invalid|letter could not be widened|widened text (has no letters|is not a valid solid|does not keep)/i, key: "error.solidNotValid" },
-  { pattern: /Gridfinity \w+ came out as|Gridfinity bin's [\w ]+ could not be (cut|joined)/i, key: "error.solidNotValid" },
+  { pattern: /Gridfinity [\w' ]+ came out as|Gridfinity bin's [\w ]+ could not be (cut|joined)/i, key: "error.solidNotValid" },
   { pattern: /thread's \w+ has no tiers|tapered thread narrows to its axis/i, key: "error.measuresOutOfRange" },
   { pattern: /The lid cannot be built as an exact body/i, key: "lid.error.kernelUnknown" },
   { pattern: /Drawing source contains/i, key: "error.drawingNoGeometry" },
@@ -74,6 +76,7 @@ export const ERROR_RULES: ErrorRule[] = [
   { pattern: /could not be prepared as a valid CAD solid/i, key: "error.primitiveNotSolid" },
   { pattern: /selected object has no mesh data/i, key: "error.noMeshData" },
   { pattern: /selected object has no closed faces/i, key: "error.noClosedFaces" },
+  { pattern: /^Not manifold$/i, key: "error.meshOpen" },
   { pattern: /open or non-manifold\. Repair/i, key: "error.meshOpen" },
   { pattern: /grouped solid could not be repaired/i, key: "error.groupRepair" },
   { pattern: /contains no closed solid components/i, key: "error.noSolidComponents" },
@@ -82,12 +85,14 @@ export const ERROR_RULES: ErrorRule[] = [
   { pattern: /isValid is not a function/i, key: "edge.errorKernelFailed" },
   { pattern: /CAD kernel needs WebAssembly SIMD/i, key: "error.kernelNeedsSimd" },
   // The browser has no room left for a step on a very large design: the allocation of a big buffer fails (#383).
-  { pattern: /Array buffer allocation failed|Invalid array length|Invalid typed array length|Out of memory|Cannot allocate memory|allocation failed/i, key: "error.outOfMemory" },
+  { pattern: /Array buffer allocation failed|Invalid array length|Invalid typed array length|Out of memory|Cannot allocate memory|allocation failed|Failed to allocate/i, key: "error.outOfMemory" },
   { pattern: /does not leave a closed solid/i, key: "edge.errorNoSolidResult" },
   { pattern: /stored STEP body holds no solid/i, key: "error.storedStepNoSolid" },
   { pattern: /Text fonts are not loaded yet/i, key: "error.fontsNotLoaded" },
   // sketch
-  { pattern: /Draw at least one closed profile on the left side|profile crosses the revolve axis|profile lies right of the revolve axis|No closed profile found/i, key: "error.revolveNoProfile" },
+  { pattern: /Draw at least one closed profile on the left side|profile crosses the revolve axis|profile lies right of the revolve axis/i, key: "error.revolveNoProfile" },
+  // Thrown for an extrusion too, which has no axis: it used to read "... on the left side of the revolve axis" there.
+  { pattern: /No closed profile found/i, key: "status.closeProfile" },
   { pattern: /OpenCascade produced invalid sketch topology/i, key: "error.revolveNotValid" },
   { pattern: /revolve profile has no filled area/i, key: "error.revolveNoArea" },
   { pattern: /profile could not be revolved into a valid solid/i, key: "error.revolveNotValid" },

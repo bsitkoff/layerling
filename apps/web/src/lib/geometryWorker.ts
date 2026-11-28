@@ -1,10 +1,13 @@
+import { splitBoltForShape, type BoltSplitOptions, type BoltSplitShapeResult } from "@/lib/boltSplit";
 import { buildsDiffer, BUILD_ID, isBuildMessage, reportWorkerBuild } from "@/lib/buildStamp";
 import { checkClearance, type ClearanceOptions, type ClearanceResult } from "@/lib/clearanceCheck";
 import { buildGroupedShapeFromSelection, exportSolidVolume, faceReadJoins, faceReadPositions, previewSplitConnectors, splitShapeIfCrossed, splitShapesByPlane, type ExportSolidVolume, type RebuildStretchedGroup, type GroupBuildResult, type SplitConnectorPreview, type SplitShapesOutcome } from "@/lib/editorBooleans";
 import { packValue, packedTransfer, unpackValue } from "@/lib/geometryTransfer";
 import { articulateShapes, type FlexiOptions, type FlexiShapesResult } from "@/lib/flexiJoints";
-import { lidForShapes, lidTopForShapes, type LidOptions, type LidShapeResult } from "@/lib/lidTool";
+import { lidForShapes, lidRoomsForShapes, lidTopForShapes, type LidOptions, type LidShapeResult } from "@/lib/lidTool";
+import { analyseMoldForShapes, moldForShapes, type MoldAnalysisResult, type MoldOptions, type MoldShapeResult } from "@/lib/moldTool";
 import { checkPrint, type PrintCheckOptions, type PrintCheckResult } from "@/lib/printCheck";
+import { checkLayers, type LayerCheckOptions, type LayerCheckResult } from "@/lib/layerCheck";
 import { resultMeshes, type GeometryTask, type GeometryWorkerRequest, type GeometryWorkerResponse } from "@/lib/geometryWorkerTypes";
 import { gridfinityHasLabelText } from "@/lib/gridfinityGeometry";
 import { rememberPreparedDisplay } from "@/lib/importedMeshDisplay";
@@ -13,7 +16,7 @@ import type { ModelSplitPlane } from "@/lib/modelSplit";
 import type { SplitConnectorOptions } from "@/lib/splitConnectors";
 import { simplifyTrianglePositions, type SimplifiedMesh, type SimplifyOptions } from "@/lib/meshSimplify";
 import { importedShapesFromObj, type ObjImportResult } from "@/lib/objImport";
-import { importedShapeFromStl, type StlReadOptions } from "@/lib/stlImport";
+import { importedShapeFromStl, type MeshPlacement, type StlReadOptions } from "@/lib/stlImport";
 import { importedShapesFromStepFile, type StepFileImport } from "@/lib/stepFileImport";
 import type { StepExportResult } from "@/lib/stepExport";
 import type { WorkplaneShape } from "@/types/layerling";
@@ -45,6 +48,8 @@ type Pending = {
   /** Not shown as "calculating": the warm-up. */
   quiet: boolean;
   task: GeometryTask;
+  /** Told how far the task got, when it says so. */
+  progress?: (fraction: number) => void;
 };
 
 let worker: Worker | null = null;
@@ -132,6 +137,10 @@ function startWorker(): Promise<Worker | null> {
         return;
       }
       const response = event.data;
+      if ("progress" in response) {
+        pending.get(response.requestId)?.progress?.(response.progress);
+        return;
+      }
       const entry = settle(response.requestId);
       if (!entry) return;
       if (response.ok) {
@@ -174,7 +183,7 @@ function startWorker(): Promise<Worker | null> {
  * signal calls off never answers: whoever called it off has moved on. A worker that takes longer
  * than GEOMETRY_WORKER_TIMEOUT_MS is stopped and the request answers `timedOut()`.
  */
-async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: () => Promise<T>, timedOut: () => T, signal?: AbortSignal, quiet = false): Promise<T> {
+async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: () => Promise<T>, timedOut: () => T, signal?: AbortSignal, quiet = false, progress?: (fraction: number) => void): Promise<T> {
   if (disabled || typeof Worker === "undefined" || typeof window === "undefined") return fallback();
   const ready = await startWorker();
   if (!ready) return fallback();
@@ -201,7 +210,7 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     }, GEOMETRY_WORKER_TIMEOUT_MS);
-    pending.set(requestId, { resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task });
+    pending.set(requestId, { resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task, ...(progress ? { progress } : {}) });
     notifyBusy();
     signal?.addEventListener("abort", () => {
       if (!settle(requestId)) return;
@@ -312,11 +321,54 @@ export function checkPrintOffThread(source: readonly WorkplaneShape[], options: 
   }, signal);
 }
 
+/**
+ * checkLayers (lib/layerCheck.ts) off the page, telling `progress` how far it got. Calling it off through the signal stops
+ * the worker at once (the next check starts a fresh one); the check never answers then. On the page (no worker, or text in
+ * the design) it stops at the next layers it asks the signal about.
+ */
+export function checkLayersOffThread(source: readonly WorkplaneShape[], options: Partial<LayerCheckOptions>, signal?: AbortSignal, progress?: (fraction: number) => void): Promise<LayerCheckResult> {
+  const onPage = () => checkLayers([...source], options, { progress, stopped: () => Boolean(signal?.aborted) });
+  if (containsText([...source])) return onPage();
+  return runGeometryTask<LayerCheckResult>("layerCheck", { source: [...source], options }, onPage, () => {
+    throw new Error(t("status.computeTimedOut"));
+  }, signal, false, progress);
+}
+
+/** splitBoltForShape (lib/boltSplit.ts) off the page: a screw or rod cut lengthwise and laid flat for printing. */
+export function splitBoltOffThread(shape: WorkplaneShape, options: Partial<BoltSplitOptions>, signal?: AbortSignal): Promise<BoltSplitShapeResult> {
+  const onPage = () => splitBoltForShape(shape, options);
+  return runGeometryTask<BoltSplitShapeResult>("boltSplit", { shape, options }, onPage, () => ({ parts: null, error: t("status.computeTimedOut") }), signal);
+}
+
+/** analyseMoldForShapes (lib/moldTool.ts) off the page, quietly: the mold panel's live check. Called off, it never answers. */
+export function analyseMoldOffThread(targets: readonly WorkplaneShape[], options: MoldOptions, signal?: AbortSignal): Promise<MoldAnalysisResult> {
+  const onPage = () => analyseMoldForShapes([...targets], options);
+  if (containsText([...targets])) return onPage();
+  return runGeometryTask<MoldAnalysisResult>("moldCheck", { targets: [...targets], options }, onPage, () => ({ analysis: null, error: t("status.computeTimedOut") }), signal, true);
+}
+
 /** lidForShapes (lib/lidTool.ts) off the page: the lid for a body open at the top (#1009). */
 export function lidForShapesOffThread(targets: readonly WorkplaneShape[], options: LidOptions, signal?: AbortSignal): Promise<LidShapeResult> {
   const onPage = () => lidForShapes([...targets], options);
   if (containsText([...targets])) return onPage();
   return runGeometryTask<LidShapeResult>("lid", { targets: [...targets], options }, onPage, () => ({ lid: null, error: t("status.computeTimedOut") }), signal);
+}
+
+/**
+ * lidForShapes off the page, quietly: the lid panel's live preview (Discussion #2130), which the panel says it is working
+ * on. A body with text in it would be worked out on the page, which a preview redone on every change must not hold up:
+ * it says so instead. Called off, it never answers.
+ */
+export function lidPreviewOffThread(targets: readonly WorkplaneShape[], options: LidOptions, signal?: AbortSignal): Promise<LidShapeResult | { lid: null; text: true }> {
+  if (containsText([...targets])) return Promise.resolve({ lid: null, text: true });
+  return runGeometryTask<LidShapeResult>("lid", { targets: [...targets], options }, () => lidForShapes([...targets], options), () => ({ lid: null, error: t("status.computeTimedOut") }), signal, true);
+}
+
+/** moldForShapes (lib/moldTool.ts) off the page: the mold or die for a master. */
+export function moldForShapesOffThread(targets: readonly WorkplaneShape[], options: MoldOptions, signal?: AbortSignal): Promise<MoldShapeResult> {
+  const onPage = () => moldForShapes([...targets], options);
+  if (containsText([...targets])) return onPage();
+  return runGeometryTask<MoldShapeResult>("mold", { targets: [...targets], options }, onPage, () => ({ parts: null, error: t("status.computeTimedOut") }), signal);
 }
 
 /**
@@ -328,6 +380,16 @@ export function lidTopOffThread(targets: readonly WorkplaneShape[], signal?: Abo
   const onPage = () => lidTopForShapes([...targets]);
   if (containsText([...targets])) return onPage();
   return runGeometryTask("lidTop", { targets: [...targets] }, onPage, () => null, signal, true);
+}
+
+/**
+ * lidRoomsForShapes (lib/lidTool.ts) off the page: the body's compartments as Make lid numbers them, for the plan the lid
+ * panel shows beside the labels. Quiet, as lidTopOffThread is; one that times out is no measurement.
+ */
+export function lidRoomsOffThread(targets: readonly WorkplaneShape[], signal?: AbortSignal): ReturnType<typeof lidRoomsForShapes> {
+  const onPage = () => lidRoomsForShapes([...targets]);
+  if (containsText([...targets])) return onPage();
+  return runGeometryTask("lidRooms", { targets: [...targets] }, onPage, () => null, signal, true);
 }
 
 /**
@@ -374,8 +436,8 @@ export async function exportShapesToStepOffThread(shapes: readonly WorkplaneShap
 }
 
 /** An OBJ file read off the page (importedShapesFromObj in lib/objImport.ts). */
-export function importedShapesFromObjOffThread(fileName: string, text: string, mtlSources: readonly string[]): Promise<ObjImportResult> {
-  return runGeometryTask("obj", { fileName, text, mtlSources: [...mtlSources] }, async () => importedShapesFromObj(fileName, text, mtlSources), () => {
+export function importedShapesFromObjOffThread(fileName: string, text: string, mtlSources: readonly string[], placement: MeshPlacement = {}): Promise<ObjImportResult> {
+  return runGeometryTask("obj", { fileName, text, mtlSources: [...mtlSources], placement }, async () => importedShapesFromObj(fileName, text, mtlSources, placement), () => {
     throw new Error(t("status.computeTimedOut"));
   }, undefined, true);
 }

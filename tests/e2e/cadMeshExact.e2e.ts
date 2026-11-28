@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { OcctKernel, type ShapeHandle } from "occt-wasm";
-import { EXACT_MESH_FREEFORM_MESSAGE, exactMeshFreeformShare, exactSolidFromMesh } from "@/lib/cadMeshExact";
+import { EXACT_MESH_FREEFORM_MESSAGE, EXACT_MESH_TIME_MESSAGE, exactMeshFreeformShare, exactSolidFromMesh } from "@/lib/cadMeshExact";
+import { meshForShape } from "@/lib/editorMeshCore";
+import type { WorkplaneShape } from "@/types/layerling";
 
 /*
  * Make exact on the meshes the kernel itself tessellates from known solids: what comes back must be a valid solid of
@@ -41,6 +43,10 @@ const parts = {
   },
   countersink: () => cad.cut(cad.makeBox(30, 30, 6), cad.translate(cad.makeCone(1.5, 6, 6), 15, 15, 0.5)),
   sphere: () => cad.makeSphere(10),
+  // Stefan's ring on PR #1245: its tube came out as 72 spheres, a band each.
+  ring: () => cad.makeTorus(20, 6),
+  // Half of it, with a flat end either side: the tube still goes all the way round.
+  halfRing: () => cad.cut(cad.makeTorus(20, 6), cad.translate(cad.makeBox(60, 30, 20), -30, -30, -10)),
   // Five discs fused into a cloud, as in a design made of grouped cylinders.
   cloud: () => {
     const discs = [[-22, 4, 13], [-4, -6, 16], [16, 0, 14], [30, 8, 10], [4, 12, 12]];
@@ -66,6 +72,8 @@ const expectedKinds: Record<keyof typeof parts, string[]> = {
   filletedCylinder: ["plane", "cylinder", "torus"],
   countersink: ["plane", "cone"],
   sphere: ["sphere"],
+  ring: ["torus"],
+  halfRing: ["plane", "torus"],
   cloud: ["plane", "cylinder"],
   crossHoles: ["plane", "cylinder"],
   obliqueCut: ["plane", "cylinder"],
@@ -186,12 +194,185 @@ describe("making a mesh exact", () => {
     solid.delete();
   });
 
+  // Stefan's measurements on PR #1245: a box of 60 x 40 x 20 mm with every edge rounded by 5 mm, finely meshed, came
+  // back after 101 seconds as 33,493 faces (34,242 facets, 49 MB of CAD data) and counted as a success. The rounded
+  // edges had run a little way into the rounded corners they meet without a crease, and the faces did not close.
+  it("rebuilds a finely meshed rounded box as its 26 faces, not as a face for every triangle", () => {
+    const box = cad.makeBox(60, 40, 20);
+    const source = cad.fillet(box, cad.getSubShapes(box, "edge"), 5);
+    const mesh = cad.tessellate(source, { linearDeflection: 0.002, angularDeflection: 0.05 });
+    expect(mesh.indices.length / 3).toBeGreaterThan(30000);
+    const started = performance.now();
+    const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { budgetMs: 90000, refuseFreeform: true });
+    expect(performance.now() - started).toBeLessThan(30000);
+    expect(exact).not.toBeNull();
+    expect(exact!.report.facets).toBe(0);
+    expect(faceKinds(exact!.solid)).toEqual({ plane: 6, cylinder: 12, sphere: 8 });
+    expect(Math.abs(cad.getVolume(exact!.solid) / cad.getVolume(source) - 1)).toBeLessThan(0.002);
+  });
+
+  // Stefan's measurements on PR #2048: small coarse bodies (a sphere of 520 triangles, a capsule of 386) gave a solid
+  // of facets before and gave no result with the check above. It only holds for larger meshes.
+  it("still builds a small coarse capsule, as facets where its curved faces do not hold", () => {
+    const cylinder = cad.makeCylinder(5, 20);
+    const capsule = cad.fillet(cylinder, cad.getSubShapes(cylinder, "edge").filter((edge) => cad.curveType(edge) === "circle"), 4.99);
+    const mesh = cad.tessellate(capsule, { linearDeflection: 0.3, angularDeflection: 0.5 });
+    const triangles = mesh.indices.length / 3;
+    expect(triangles).toBeLessThan(1000);
+    const started = performance.now();
+    const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { budgetMs: 20000, refuseFreeform: true });
+    expect(exact).not.toBeNull();
+    expect(cad.isValid(exact!.solid)).toBe(true);
+    // The facets' volume is the mesh's, a little under the capsule's.
+    const volume = cad.getVolume(exact!.solid);
+    expect(volume).toBeGreaterThan(cad.getVolume(capsule) * 0.9);
+    expect(volume).toBeLessThanOrEqual(cad.getVolume(capsule));
+    expect(exact!.report.faces).toBeLessThanOrEqual(triangles);
+    expect(performance.now() - started).toBeLessThan(15000);
+  });
+
+  // Stefan's open cases on PR #2048, with the 20 seconds he gave. The 1 mm rounding came back as 6,969 faces after 32
+  // seconds: each of its small round corners was too small a face to count, and every one of its triangles grew the
+  // same corner again until the time was up. The 9 mm rounding leaves 2 mm of upright side, which was taken with the
+  // last strip of each rounding as one wide cylinder: 28 faces, or 26 with a plane missing.
+  for (const [radius, deflection] of [[1, { linearDeflection: 0.01, angularDeflection: 0.1 }], [9, { linearDeflection: 0.05, angularDeflection: 0.3 }]] as const) {
+    it(`rebuilds a 60 x 40 x 20 mm box rounded by ${radius} mm as its 26 faces within the time given`, () => {
+      const box = cad.makeBox(60, 40, 20);
+      const source = cad.fillet(box, cad.getSubShapes(box, "edge"), radius);
+      const mesh = cad.tessellate(source, deflection);
+      const started = performance.now();
+      const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { budgetMs: 20000, refuseFreeform: true });
+      expect(performance.now() - started).toBeLessThan(20000);
+      expect(exact).not.toBeNull();
+      expect(exact!.report.facets).toBe(0);
+      expect(faceKinds(exact!.solid)).toEqual({ plane: 6, cylinder: 12, sphere: 8 });
+      expect(Math.abs(cad.getVolume(exact!.solid) / cad.getVolume(source) - 1)).toBeLessThan(0.002);
+    });
+  }
+
+  // As the editor hands it over: an STL's single precision, the box's middle at the origin and Y up. Its four short
+  // upright roundings then turn a hair less than a quarter, were counted as in doubt, and a looser tolerance broke a
+  // face: 27 or 28 faces, depending on where the box stood.
+  it("rebuilds the 9 mm rounded box as 26 faces from single-precision corners wherever it stands", () => {
+    const box = cad.makeBox(60, 40, 20);
+    const mesh = cad.tessellate(cad.fillet(box, cad.getSubShapes(box, "edge"), 9), { linearDeflection: 0.05, angularDeflection: 0.3 });
+    for (const [x, z] of [[-30, -20], [0, 0], [-5, -10]]) {
+      const positions = new Float32Array(mesh.positions.length);
+      for (let i = 0; i < positions.length; i += 3) {
+        positions[i] = mesh.positions[i] - 30 + x;
+        positions[i + 1] = mesh.positions[i + 2];
+        positions[i + 2] = 20 - mesh.positions[i + 1] + z;
+      }
+      const exact = exactSolidFromMesh(cad, positions, mesh.indices, { budgetMs: 20000, refuseFreeform: true });
+      expect(exact, `at ${x}, ${z}`).not.toBeNull();
+      expect(faceKinds(exact!.solid), `at ${x}, ${z}`).toEqual({ plane: 6, cylinder: 12, sphere: 8 });
+    }
+  });
+
+  // Two fused spheres in 662 triangles (Stefan's on PR #2048) were refused as "mostly free-form": a mesh this coarse
+  // stands up to 0.3 mm off its spheres between the corners, more than a curved face was let stand off, and the
+  // exact solid is larger than the mesh by the room between them.
+  it("rebuilds two fused spheres from a coarse mesh as spheres, not refused as free-form", () => {
+    const fused = cad.fuse(cad.makeSphere(10), cad.translate(cad.makeSphere(10), 12, 0, 0));
+    const source = solidOf(fused);
+    const mesh = cad.tessellate(source, { linearDeflection: 0.3, angularDeflection: 0.5 });
+    expect(mesh.indices.length / 3).toBeLessThan(700);
+    const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { budgetMs: 20000, refuseFreeform: true });
+    expect(exact).not.toBeNull();
+    expect(cad.isValid(exact!.solid)).toBe(true);
+    expect(exact!.report.sphere).toBeGreaterThanOrEqual(2);
+    expect(faceKinds(exact!.solid).sphere).toBeGreaterThan(0);
+    expect(Math.abs(cad.getVolume(exact!.solid) / cad.getVolume(source) - 1)).toBeLessThan(0.01);
+  });
+
+  it("finds a finely meshed ring as one torus too", () => {
+    const mesh = cad.tessellate(cad.makeTorus(20, 6), FINE);
+    expect(mesh.indices.length / 3).toBeGreaterThan(30000);
+    const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { refuseFreeform: true });
+    expect(exact).not.toBeNull();
+    expect(exact!.report).toMatchObject({ torus: 1, sphere: 0, cylinder: 0, facets: 0 });
+    expect(faceKinds(exact!.solid)).toEqual({ torus: 1 });
+    expect(Math.abs(cad.getVolume(exact!.solid) / (2 * Math.PI ** 2 * 20 * 36) - 1)).toBeLessThan(0.001);
+  });
+
+  // The same measurements: with 8 seconds given, a finely meshed ring took 135 and a sphere 36. Both are found well
+  // within 8 seconds now, so the time here is too short for the ring on purpose.
+  it("keeps to the time it is given", () => {
+    const fine = { linearDeflection: 0.002, angularDeflection: 0.05 };
+    for (const shape of [cad.makeTorus(20, 6), cad.makeSphere(10)]) {
+      const mesh = cad.tessellate(shape, fine);
+      const started = performance.now();
+      try {
+        exactSolidFromMesh(cad, mesh.positions, mesh.indices, { budgetMs: 2000, refuseFreeform: true });
+      } catch (error) {
+        // Out of time, not free-form: what the search had not reached yet is not the mesh's fault (PR #2048).
+        expect(String(error)).toContain(EXACT_MESH_TIME_MESSAGE);
+        expect(exactMeshFreeformShare(String(error))).toBeNull();
+      }
+      // What is left once the time is up runs to its end (the triangles no face took are still gathered), and the
+      // machine may be busy: about half a second over on the ring's 180,000 triangles, three times that allowed.
+      expect(performance.now() - started).toBeLessThan(6000);
+    }
+  });
+
   it("gives up on a mesh that is not closed", () => {
     const mesh = cad.tessellate(parts.plateWithHole(), COARSE);
     // Without its last triangles the mesh has a hole in its surface.
     const indices = Array.from(mesh.indices).slice(0, mesh.indices.length - 12);
     expect(exactSolidFromMesh(cad, mesh.positions, indices)).toBeNull();
   });
+
+  /** The library's sphere as its STL has it: the editor's own mesh, its corners in single precision. */
+  function librarySphere(size: number, steps: number) {
+    const shape = { id: "test-sphere", name: "Sphere", kind: "sphere", x: 0, z: 0, elevation: 0, size, width: size, depth: size, height: size, rotation: 0, color: "#0098c7", steps } as WorkplaneShape;
+    const mesh = meshForShape(shape);
+    return {
+      positions: Float32Array.from(mesh.vertices.flat()),
+      indices: Uint32Array.from(mesh.faces.flat()),
+      volume: (4 / 3) * Math.PI * (size / 2) ** 3,
+    };
+  }
+
+  // Its fans round the poles were taken for small flat faces, and the sphere cut in pieces round them did not close.
+  for (const [steps, size] of [[24, 50], [24, 100], [64, 2], [64, 50], [128, 40], [128, 100]]) {
+    it(`makes a library sphere of ${steps} steps, ${size} mm, one exact sphere`, () => {
+      const sphere = librarySphere(size, steps);
+      const exact = exactSolidFromMesh(cad, sphere.positions, sphere.indices, { refuseFreeform: true });
+      expect(exact).not.toBeNull();
+      expect(faceKinds(exact!.solid)).toEqual({ sphere: 1 });
+      expect(exact!.report).toMatchObject({ sphere: 1, plane: 0, facets: 0, faces: 1 });
+      expect(Math.abs(cad.getVolume(exact!.solid) / sphere.volume - 1)).toBeLessThan(1e-4);
+    });
+  }
+
+  it("makes the finest library sphere exact, a quarter of a million triangles, without running out of stack", () => {
+    const sphere = librarySphere(30, 256);
+    let exact: ReturnType<typeof exactSolidFromMesh> = null;
+    expect(() => { exact = exactSolidFromMesh(cad, sphere.positions, sphere.indices, { refuseFreeform: true, maxTriangles: 400_000 }); }).not.toThrow();
+    expect(exact).not.toBeNull();
+    expect(exact!.report).toMatchObject({ sphere: 1, faces: 1, triangles: 261_120 });
+    expect(Math.abs(cad.getVolume(exact!.solid) / sphere.volume - 1)).toBeLessThan(1e-4);
+  });
+
+  // Larger than a quarter round, the sphere is cut in pieces: where cuts cross, no crumb of a triangle or edge of no
+  // length may stay behind, and pieces that do not join again stay apart.
+  for (const [name, make] of [
+    ["a ball with a flat underside", () => cad.cut(cad.makeSphere(25), cad.translate(cad.makeBox(100, 100, 50), -50, -50, -65))],
+    ["a hemisphere", () => cad.cut(cad.makeSphere(25), cad.translate(cad.makeBox(100, 100, 50), -50, -50, -50))],
+    ["a ball with a bore through it", () => cad.cut(cad.makeSphere(25), cad.translate(cad.makeCylinder(5, 100), 3, 0, -50))],
+  ] as const) {
+    it(`rebuilds ${name} from a fine mesh as one plane or bore and the sphere`, () => {
+      const source = make();
+      const mesh = cad.tessellate(source, FINE);
+      const exact = exactSolidFromMesh(cad, mesh.positions, mesh.indices, { refuseFreeform: true });
+      expect(exact).not.toBeNull();
+      expect(exact!.report.facets).toBe(0);
+      expect(exact!.report.sphere).toBe(1);
+      expect(exact!.report.plane + exact!.report.cylinder).toBe(1);
+      expect(Object.keys(faceKinds(exact!.solid)).sort()).toEqual(Object.keys(faceKinds(source)).sort());
+      expect(Math.abs(cad.getVolume(exact!.solid) / cad.getVolume(source) - 1)).toBeLessThan(0.002);
+    });
+  }
 
   it("reads only the messages it gave as free-form", () => {
     expect(exactMeshFreeformShare(`${EXACT_MESH_FREEFORM_MESSAGE} (12 %)`)).toBe(12);

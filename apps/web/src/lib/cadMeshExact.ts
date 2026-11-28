@@ -5,6 +5,9 @@ import {
   cross,
   dot,
   fitCircle3D,
+  maxDistance,
+  maxOf,
+  minOf,
   norm,
   perpendicularFrame,
   scale,
@@ -14,10 +17,10 @@ import {
 } from "@/lib/meshSurfaceFit";
 import { defaultTolerance, freeformShare, meshDiagonal, type MeshSegmentation, segmentMesh, summarizeSegmentation, type SegmentationSummary, weldMesh } from "@/lib/meshSurfaceSegments";
 import { angleRound, buildTopology, type ForcedCuts, type MeshTopology, type Piece, solveOnto } from "@/lib/meshSurfaceTopology";
-import { EXACT_MESH_FREEFORM_MESSAGE } from "@/lib/cadMeshExactMessages";
+import { EXACT_MESH_FREEFORM_MESSAGE, EXACT_MESH_TIME_MESSAGE } from "@/lib/cadMeshExactMessages";
 import { isKernelMemoryFault } from "@/lib/kernelFault";
 
-export { EXACT_MESH_FAILED_MESSAGE, EXACT_MESH_FREEFORM_MESSAGE, exactMeshFreeformShare } from "@/lib/cadMeshExactMessages";
+export { EXACT_MESH_FAILED_MESSAGE, EXACT_MESH_FREEFORM_MESSAGE, EXACT_MESH_TIME_MESSAGE, exactMeshFreeformShare } from "@/lib/cadMeshExactMessages";
 
 /*
  * A triangle mesh rebuilt as an exact solid: its planes, cylinders, cones, spheres and tori as real faces, the edges
@@ -48,11 +51,15 @@ export type ExactMeshOptions = {
   maxTriangles?: number;
   /** Told why a step failed, for tests. */
   debug?: (message: string) => void;
-  /** Stop looking for curved faces after this long; what is left becomes facets. */
+  /**
+   * The time for all of it. Looking for curved faces has three quarters of it at most (what is left becomes facets),
+   * and no solid is begun or sewn once it is up: then there is no result.
+   */
   budgetMs?: number;
   /**
    * Throw EXACT_MESH_FREEFORM_MESSAGE instead of building a mesh that is mostly free-form (more than half its surface
    * fits no plane, cylinder, cone, sphere or torus): its solid would be the mesh's triangles over again, one face each.
+   * Throw EXACT_MESH_TIME_MESSAGE instead of giving no result when budgetMs runs out, so that the two are told apart.
    */
   refuseFreeform?: boolean;
 };
@@ -76,9 +83,11 @@ export function exactSolidFromMesh(cad: OcctKernel, positions: ArrayLike<number>
 }
 
 function rebuild(cad: OcctKernel, positions: ArrayLike<number>, indices: ArrayLike<number> | undefined, options: ExactMeshOptions): ExactMeshResult | null {
+  const startedAt = Date.now();
+  const overdue = () => options.budgetMs !== undefined && Date.now() - startedAt > options.budgetMs;
   const welded = weldMesh(positions, indices);
   if (welded.triangles.length > (options.maxTriangles ?? 200_000)) return null;
-  const found = bestSegmentation(welded, options);
+  const found = bestSegmentation(welded, options, startedAt);
   if (!found) return null;
   let seg = found.seg;
   const meshVolume = signedVolume(seg);
@@ -87,9 +96,15 @@ function rebuild(cad: OcctKernel, positions: ArrayLike<number>, indices: ArrayLi
   // already. One try for what there is; no second.
   const doubtful = found.doubtful;
   const freeform = doubtful > 0.5;
+  // The search had all its time (three quarters of the whole): what it had not reached yet is facets, and so is in
+  // doubt. That says nothing about the mesh, only that the time was short.
+  const searchCut = options.budgetMs !== undefined && Date.now() - startedAt >= options.budgetMs * 0.75;
   if (freeform && options.refuseFreeform) {
+    if (searchCut) throw new Error(EXACT_MESH_TIME_MESSAGE);
     throw new Error(`${EXACT_MESH_FREEFORM_MESSAGE} (${Math.floor(100 * (1 - doubtful))} %)`);
   }
+  const ball = wholeSphere(cad, seg, meshVolume, meshArea, chordGap(seg), options.debug);
+  if (ball) return { solid: ball, report: { ...summarizeSegmentation(seg), faces: cad.subShapeCount(ball, "face"), triangles: welded.triangles.length } };
   for (let attempt = 0; attempt < (freeform ? 1 : 4); attempt += 1) {
     // A curved face with a hole in it (a bore crossing another) cannot be built in one: cut it through each hole.
     const forced: ForcedCuts = new Map();
@@ -119,20 +134,46 @@ function rebuild(cad: OcctKernel, positions: ArrayLike<number>, indices: ArrayLi
       topology = buildTopology(seg, forced);
     }
     if (!topology) return null;
-    const built = buildSolid(cad, seg, topology, meshVolume, meshArea, options.debug);
+    if (overdue()) {
+      options.debug?.("out of time before the solid");
+      return outOfTime(options);
+    }
+    const built = buildSolid(cad, seg, topology, meshVolume, meshArea, chordGap(seg), overdue, options.debug);
     if (built.solid) {
       const summary = summarizeSegmentation(seg);
       return { solid: built.solid, report: { ...summary, faces: cad.subShapeCount(built.solid, "face"), triangles: welded.triangles.length } };
     }
+    if (overdue()) return outOfTime(options);
     if (freeform) return null;
     // Nothing in particular failed, but the whole did not close: last, every curved face given up for facets.
     const failed = built.failedRegions.size > 0 ? built.failedRegions : new Set(seg.regions.filter((r) => !r.facet && r.surface.kind !== "plane").map((r) => r.id));
     if (failed.size === 0) return null;
     options.debug?.(`demoting regions ${[...failed].join(",")}`);
     seg = demote(seg, failed);
+    // With its surfaces given up the solid would be the mesh over again, a face for every triangle or two: many
+    // times the mesh's size and minutes to sew, and nothing in it for a fillet to follow. The mesh is the better one.
+    // A small mesh is built all the same: its facets are sewn in seconds, and a coarse sphere or capsule (too few
+    // triangles for its curved faces to hold) is a solid to cut and to export again.
+    if (welded.triangles.length > FACETED_MESH_TRIANGLES && seg.regions.length > welded.triangles.length / 2) {
+      options.debug?.(`${seg.regions.length} faces for ${welded.triangles.length} triangles: not built`);
+      return null;
+    }
   }
   return null;
 }
+
+/** No result because the time ran out: said so when asked to tell it from a free-form mesh, else just none. */
+function outOfTime(options: ExactMeshOptions): null {
+  if (options.refuseFreeform) throw new Error(EXACT_MESH_TIME_MESSAGE);
+  return null;
+}
+
+/**
+ * Up to this many triangles a mesh is still built when its exact body is a facet for every triangle or two. Stefan's
+ * coarse bodies on PR #2048 (386 to 2,830 triangles) take one to six seconds that way; the time grows with the square
+ * of the facets (a thousand in five seconds, two thousand in seventeen), and budgetMs ends what takes longer.
+ */
+const FACETED_MESH_TRIANGLES = 4000;
 
 /** The looser tolerances tried when the first leaves faces in doubt, as multiples of it. */
 const LOOSER_TOLERANCES = [4, 16];
@@ -144,22 +185,26 @@ const LOOSER_TOLERANCES = [4, 16];
  * ones, a few µm off a cylinder: the tight tolerance breaks its cylinders into hundreds of strips, a looser one finds
  * them whole. Looser is only taken when it is stable: the real faces of a part come out alike at four and at sixteen
  * times the tolerance, while on a free-form surface every tolerance fits other patches. A given tolerance is
- * taken as it is. Each try has a third of the time.
+ * taken as it is. The tries have three quarters of the time between them, so that a quarter at least is left for the
+ * solid: the first half of that (it is the one that finds a CAD part's faces, and a large face takes its time to
+ * grow), the looser ones what is left.
  */
-function bestSegmentation(welded: ReturnType<typeof weldMesh>, options: ExactMeshOptions) {
+function bestSegmentation(welded: ReturnType<typeof weldMesh>, options: ExactMeshOptions, startedAt: number) {
   const base = options.tolerance ?? defaultTolerance(meshDiagonal(welded));
-  const share = options.budgetMs === undefined ? undefined : options.budgetMs / (options.tolerance === undefined ? 1 + LOOSER_TOLERANCES.length : 1);
-  const tryAt = (tolerance: number) => {
-    const seg = segmentMesh(welded, { tolerance, debug: options.debug, budgetMs: share });
+  const search = options.budgetMs === undefined ? undefined : options.budgetMs * 0.75;
+  // What a try takes beyond its share (its faces are still joined and its seams drawn) comes off the next one's.
+  const left = () => options.budgetMs === undefined ? Infinity : options.budgetMs * 0.75 - (Date.now() - startedAt);
+  const tryAt = (tolerance: number, share = 1) => {
+    const seg = segmentMesh(welded, { tolerance, debug: options.debug, budgetMs: search === undefined ? undefined : Math.max(0, Math.min(search * share, left())) });
     if (!seg) return null;
     const doubtful = freeformShare(seg);
     options.debug?.(`tolerance ${tolerance.toFixed(4)}: ${(doubtful * 100).toFixed(1)} % in doubt, ${seg.regions.length} regions`);
     return { seg, doubtful };
   };
   // Not closed, or not manifold: no tolerance mends that.
-  const first = tryAt(base);
-  if (!first || first.doubtful <= 0.01 || options.tolerance !== undefined) return first;
-  const looser = LOOSER_TOLERANCES.map((step) => tryAt(base * step));
+  const first = tryAt(base, options.tolerance === undefined ? 0.5 : 1);
+  if (!first || first.doubtful <= 0.01 || options.tolerance !== undefined || left() <= 0) return first;
+  const looser = LOOSER_TOLERANCES.map((step, index) => tryAt(base * step, 0.5 / (LOOSER_TOLERANCES.length - index)));
   const [near, far] = looser;
   if (!near || !far) return first;
   // Stable: as many faces, give or take a tenth (a cylinder may come out as a cone of a fraction of a degree), and as
@@ -167,6 +212,55 @@ function bestSegmentation(welded: ReturnType<typeof weldMesh>, options: ExactMes
   const faces = (seg: MeshSegmentation) => seg.regions.filter((r) => !r.facet).length;
   const stable = Math.abs(faces(near.seg) - faces(far.seg)) <= Math.max(1, faces(near.seg) * 0.1) && Math.abs(near.doubtful - far.doubtful) <= 0.01;
   return stable && near.doubtful < first.doubtful - 0.005 ? near : first;
+}
+
+/**
+ * How far a solid's volume may be from its mesh's: a curved face's mesh is its chords, about the area times the chord
+ * height off. `chordVolume` is that gap as measured on the mesh (see chordGap), so a coarse mesh of round faces, whose
+ * chords stand far off them, is not refused for the room between its triangles and the surfaces it was found to have.
+ */
+function volumeSlack(meshVolume: number, meshArea: number, chordVolume = 0) {
+  const scaleOf = Math.max(1, Math.sqrt(meshArea));
+  return Math.max(Math.abs(meshVolume) * 0.02, meshArea * Math.min(0.05, scaleOf * 1e-3)) + 1.5 * chordVolume;
+}
+
+/**
+ * The volume between the curved faces' triangles and their surfaces: each triangle's area times how far its edges'
+ * midpoints stand off the surface on average (the mean of a sag that is nought at the corners and grows as a square
+ * between them). A sphere of 10 mm meshed to 0.3 mm has about 3 % of its volume there.
+ */
+function chordGap(seg: MeshSegmentation) {
+  const P = seg.mesh.points;
+  let gap = 0;
+  for (const region of seg.regions) {
+    if (region.facet || region.surface.kind === "plane") continue;
+    for (const t of region.triangles) {
+      const [a, b, c] = seg.mesh.triangles[t].map((v) => P[v]);
+      const mids = [scale(add(a, b), 0.5), scale(add(b, c), 0.5), scale(add(c, a), 0.5)];
+      const off = mids.reduce((sum, m) => sum + maxDistance(region.surface, [m]), 0) / 3;
+      gap += seg.areas[t] * off;
+    }
+  }
+  return gap;
+}
+
+/**
+ * A mesh that is one sphere all round (a ball from the library, exported and read back) as the kernel's own sphere:
+ * one face with its seam and poles where the kernel puts them. Built from faces, it would first be cut in pieces
+ * along great circles and sewn and joined again, slower and with more that can go wrong for nothing.
+ */
+function wholeSphere(cad: OcctKernel, seg: MeshSegmentation, meshVolume: number, meshArea: number, chordVolume: number, debug?: (message: string) => void): ShapeHandle | null {
+  if (seg.regions.length !== 1) return null;
+  const [region] = seg.regions;
+  const s = region.surface;
+  if (region.facet || s.kind !== "sphere" || region.triangles.length !== seg.mesh.triangles.length) return null;
+  const volume = (4 / 3) * Math.PI * s.radius ** 3;
+  if (Math.abs(volume - Math.abs(meshVolume)) > volumeSlack(meshVolume, meshArea, chordVolume)) {
+    debug?.(`whole sphere: volume ${volume} vs mesh ${meshVolume}`);
+    return null;
+  }
+  const solid = cad.translate(cad.makeSphere(s.radius), s.center[0], s.center[1], s.center[2]);
+  return cad.isSolid(solid) && cad.isValid(solid) ? solid : null;
 }
 
 /** The mesh's volume by the divergence theorem (positive for an outward-facing mesh). */
@@ -195,13 +289,15 @@ function demote(seg: MeshSegmentation, regions: Set<number>): MeshSegmentation {
 
 type Built = { solid: ShapeHandle | null; failedRegions: Set<number> };
 
-function buildSolid(cad: OcctKernel, seg: MeshSegmentation, topo: MeshTopology, meshVolume: number, meshArea: number, debug?: (message: string) => void): Built {
+function buildSolid(cad: OcctKernel, seg: MeshSegmentation, topo: MeshTopology, meshVolume: number, meshArea: number, chordVolume: number, overdue: () => boolean, debug?: (message: string) => void): Built {
   const failedRegions = new Set<number>();
   const tolerance = seg.tolerance;
   debugChains = debug;
+  snapEmptyChains(topo, tolerance);
   const edgesOf = new Map<number, ShapeHandle[]>();
   const edgeFailed = new Set<number>();
   for (const chain of topo.chains) {
+    if (overdue()) return { solid: null, failedRegions: new Set() };
     try {
       const made = chainEdges(cad, topo, chain.id, tolerance);
       edgesOf.set(chain.id, made);
@@ -222,6 +318,7 @@ function buildSolid(cad: OcctKernel, seg: MeshSegmentation, topo: MeshTopology, 
   for (const piece of topo.pieces) {
     const loops = loopsOf.get(piece.id) ?? [];
     if (loops.length === 0) continue;
+    if (overdue()) return { solid: null, failedRegions: new Set() };
     try {
       const wires = loops.map((loop) => {
         const edges: ShapeHandle[] = [];
@@ -297,8 +394,8 @@ function buildSolid(cad: OcctKernel, seg: MeshSegmentation, topo: MeshTopology, 
       debug(`sew check failed: ${String(error)}`);
     }
   }
-  const scaleOf = Math.max(1, Math.sqrt(meshArea));
   for (const sewTolerance of [1e-6, 1e-5, 1e-4, tolerance, tolerance * 5]) {
+    if (overdue()) return { solid: null, failedRegions: new Set() };
     try {
       let solid = cad.sewAndSolidify(faces, sewTolerance);
       solid = cad.fixShape(solid);
@@ -312,32 +409,76 @@ function buildSolid(cad: OcctKernel, seg: MeshSegmentation, topo: MeshTopology, 
       note("oriented");
       solid = cad.removeDegenerateEdges(solid);
       note("degenerate");
-      solid = cad.unifySameDomain(solid);
-      note("unified");
-      if (!cad.isValid(solid)) {
-        // Joining the pieces of one surface can be what breaks it: then without.
-        solid = cad.fixShape(solid);
-        note("fixed");
+      const apart = solid;
+      /** The solid, valid and of the mesh's volume, turned outward; null when it is not. */
+      const checked = (candidate: ShapeHandle, label: string): ShapeHandle | null => {
+        let shape = candidate;
+        if (!cad.isValid(shape)) shape = cad.fixShape(shape);
+        if (!cad.isSolid(shape) || !cad.isValid(shape)) { debug?.(`sew ${sewTolerance} ${label}: invalid (${steps.join(" ")})`); return null; }
+        let volume = cad.getVolume(shape);
+        if (volume < 0) {
+          shape = cad.reverseShape(shape);
+          volume = cad.getVolume(shape);
+        }
+        if (Math.abs(volume - Math.abs(meshVolume)) > volumeSlack(meshVolume, meshArea, chordVolume)) {
+          debug?.(`sew ${sewTolerance} ${label}: volume ${volume} vs mesh ${meshVolume}; faces ${cad.getSubShapes(shape, "face").map((f) => `${cad.surfaceType(f)} ${cad.getSurfaceArea(f).toFixed(1)}`).join(", ")}`);
+          return null;
+        }
+        return shape;
+      };
+      // The pieces of one surface joined into one face again. Joining them can be what breaks it (the eight pieces of
+      // a whole sphere became faces of no area, a solid of no volume): then the pieces stay apart.
+      let unified: ShapeHandle | null = null;
+      try {
+        unified = cad.unifySameDomain(apart);
+        solid = unified;
+        note("unified");
+      } catch (error) {
+        if (isKernelMemoryFault(error)) throw error;
+        debug?.(`sew ${sewTolerance}: unify failed: ${String(error)}`);
       }
-      if (!cad.isSolid(solid) || !cad.isValid(solid)) { debug?.(`sew ${sewTolerance}: invalid (${steps.join(" ")})`); continue; }
-      let volume = cad.getVolume(solid);
-      if (volume < 0) {
-        solid = cad.reverseShape(solid);
-        volume = cad.getVolume(solid);
-      }
-      // A curved face's mesh is its chords: the volumes differ by about the area times the chord height.
-      const allowed = Math.max(Math.abs(meshVolume) * 0.02, meshArea * Math.min(0.05, scaleOf * 1e-3));
-      if (Math.abs(volume - Math.abs(meshVolume)) > allowed) {
-        debug?.(`sew ${sewTolerance}: volume ${volume} vs mesh ${meshVolume}; faces ${cad.getSubShapes(solid, "face").map((f) => `${cad.surfaceType(f)} ${cad.getSurfaceArea(f).toFixed(1)}`).join(", ")}`);
-        continue;
-      }
-      return { solid, failedRegions };
+      const done = (unified && checked(unified, "unified")) ?? checked(apart, "apart");
+      if (done) return { solid: done, failedRegions };
     } catch (error) {
       if (isKernelMemoryFault(error)) throw error;
       debug?.(`sew ${sewTolerance}: ${String(error)}`);
     }
   }
   return { solid: null, failedRegions };
+}
+
+/**
+ * Where two cuts of one face cross (two great circles of a sphere), the mesh's jagged outline leaves a chain between
+ * two of its pieces whose ends were both moved onto the crossing. It gets no edge: the edges either side meet there.
+ */
+function emptyChain(topo: MeshTopology, id: number, tolerance: number) {
+  const chain = topo.chains[id];
+  if (chain.closed || topo.pieces[chain.left].region !== topo.pieces[chain.right].region) return false;
+  const pts = topo.chainPoints.get(id)!;
+  return norm(sub(pts[pts.length - 1], pts[0])) <= tolerance * 0.01;
+}
+
+/**
+ * The two ends of each chain of no length made the very same point, in every chain that ends there: a hair apart
+ * (each was solved on its own), the edges either side would not join into a wire, and the face would lose one.
+ */
+function snapEmptyChains(topo: MeshTopology, tolerance: number) {
+  const moved = new Map<number, V3>();
+  const at = (vertex: number, p: V3) => moved.get(vertex) ?? p;
+  for (const chain of topo.chains) {
+    if (!emptyChain(topo, chain.id, tolerance)) continue;
+    const pts = topo.chainPoints.get(chain.id)!;
+    const first = chain.vertices[0], last = chain.vertices[chain.vertices.length - 1];
+    if (first !== last) moved.set(last, at(first, pts[0]));
+  }
+  if (moved.size === 0) return;
+  for (const chain of topo.chains) {
+    if (chain.closed) continue;
+    const pts = topo.chainPoints.get(chain.id)!.slice();
+    pts[0] = at(chain.vertices[0], pts[0]);
+    pts[pts.length - 1] = at(chain.vertices[chain.vertices.length - 1], pts[pts.length - 1]);
+    topo.chainPoints.set(chain.id, pts);
+  }
 }
 
 /** The edges of a chain, first to last: a line, one or two arcs, a spline, or for a facet's side the mesh's own segments. */
@@ -348,6 +489,10 @@ function chainEdges(cad: OcctKernel, topo: MeshTopology, id: number, tolerance: 
   const pts = topo.chainPoints.get(id)!;
   const a = topo.pieces[chain.left], b = topo.pieces[chain.right];
   const closed = chain.closed;
+  if (emptyChain(topo, id, tolerance)) {
+    debugChains?.(`chain ${id} has no length: ${pts.length} points`);
+    return [];
+  }
   const ring = closed ? [...pts, pts[0]] : pts;
   if (a.facet || b.facet) {
     const out: ShapeHandle[] = [];
@@ -439,7 +584,8 @@ function ellipseEdges(cad: OcctKernel, e: Ellipse, pts: V3[], closed: boolean): 
 
 /**
  * The edge where a face was cut in pieces, from the surface and the cutting plane alone: a cylinder's or a cone's is a
- * straight line, a sphere's a great circle, a torus's a circle of its tube. Null when its ends are not on it.
+ * straight line, a sphere's a great circle, a torus's a circle of its tube or, cut along the plane the ring lies in,
+ * its inner or outer circle. Null when its ends are not on it.
  */
 function cutEdge(cad: OcctKernel, s: AnalyticSurface, cut: AnalyticSurface, pts: V3[]): ShapeHandle | null {
   const start = pts[0], end = pts[pts.length - 1];
@@ -449,6 +595,9 @@ function cutEdge(cad: OcctKernel, s: AnalyticSurface, cut: AnalyticSurface, pts:
   if (s.kind === "sphere") {
     center = s.center;
     radius = s.radius;
+  } else if (s.kind === "torus" && Math.abs(dot(cut.normal, s.axis)) > 1 - 1e-9) {
+    center = s.center;
+    radius = norm(sub(start, center)) > s.major ? s.major + s.minor : s.major - s.minor;
   } else if (s.kind === "torus") {
     const d = sub(scale(add(start, end), 0.5), s.center);
     const h = dot(d, s.axis);
@@ -581,7 +730,7 @@ function loopArea(topo: MeshTopology, piece: Piece, parts: { chain: number; reve
   const pts: V3[] = [];
   for (const part of parts) {
     const list = topo.chainPoints.get(part.chain)!;
-    pts.push(...(part.reversed ? list.slice().reverse() : list));
+    for (const p of part.reversed ? list.slice().reverse() : list) pts.push(p);
   }
   const s = piece.surface;
   const project = (p: V3): [number, number] => {
@@ -679,14 +828,14 @@ function surfaceFace(cad: OcctKernel, piece: Piece, topo: MeshTopology, seg: Mes
     const x = unit(scale(sub(middle, scale(z, dot(middle, z))), -1));
     if (s.kind === "cylinder") {
       const hs = points.map((p) => dot(sub(p, s.origin), z));
-      const lo = Math.min(...hs), hi = Math.max(...hs);
+      const lo = minOf(hs), hi = maxOf(hs);
       const margin = Math.max(1, (hi - lo) * 0.2);
       const prim = cad.makeCylinder(s.radius, hi - lo + 2 * margin);
       return pick(cad.transform(prim, frameMatrix(x, z, add(s.origin, scale(z, lo - margin)))), "cylinder");
     }
     if (s.kind === "cone") {
       const hs = points.map((p) => dot(sub(p, s.apex), z));
-      const lo = Math.min(...hs), hi = Math.max(...hs);
+      const lo = minOf(hs), hi = maxOf(hs);
       const margin = Math.max(0.5, (hi - lo) * 0.2);
       const h0 = Math.max(lo - margin, lo * 0.5, 0);
       const h1 = hi + margin;
@@ -706,12 +855,12 @@ function surfaceFace(cad: OcctKernel, piece: Piece, topo: MeshTopology, seg: Mes
     });
     // Angles round the axis measured from the seam direction x (behind the piece): the piece lies round pi.
     const thetas = local.map((l) => (l.theta < 0 ? l.theta + 2 * Math.PI : l.theta));
-    const t0 = Math.max(0.01, Math.min(...thetas) - 0.15), t1 = Math.min(2 * Math.PI - 0.01, Math.max(...thetas) + 0.15);
+    const t0 = Math.max(0.01, minOf(thetas) - 0.15), t1 = Math.min(2 * Math.PI - 0.01, maxOf(thetas) + 0.15);
     // Round the tube: centred on the piece's own middle angle, so the arc does not cross itself.
     const phis = local.map((l) => l.phi);
     const phiMid = Math.atan2(phis.reduce((a, f) => a + Math.sin(f), 0), phis.reduce((a, f) => a + Math.cos(f), 0));
     const rel = phis.map((f) => Math.atan2(Math.sin(f - phiMid), Math.cos(f - phiMid)));
-    const f0 = Math.max(-Math.PI + 0.02, Math.min(...rel) - 0.15) + phiMid, f1 = Math.min(Math.PI - 0.02, Math.max(...rel) + 0.15) + phiMid;
+    const f0 = Math.max(-Math.PI + 0.02, minOf(rel) - 0.15) + phiMid, f1 = Math.min(Math.PI - 0.02, maxOf(rel) + 0.15) + phiMid;
     const radial = add(scale(u, Math.cos(t0)), scale(v, Math.sin(t0)));
     const tubePoint = (f: number): V3 => add(add(s.center, scale(radial, s.major + s.minor * Math.cos(f))), scale(z, s.minor * Math.sin(f)));
     const arc = cad.makeArcEdge(vec(tubePoint(f0)), vec(tubePoint((f0 + f1) / 2)), vec(tubePoint(f1)));

@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { editorHistoryEntry } from "@/lib/editorHistory";
 import { placementWorkplaneFromSurface } from "@/lib/placementWorkplane";
 import { projectAssetFromBytes } from "@/lib/projectAssets";
+import { shapePivotWorld } from "@/lib/rotationPivot";
 import { canonicalizeShape } from "@/lib/workplaneShapes";
 import {
   exportLylProject,
@@ -83,7 +84,7 @@ describe("layerling .lyl project packages", () => {
   it("round-trips every supported native shape kind and editable properties", async () => {
     const nativeKinds: ShapeKind[] = [
       "box", "cylinder", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "roof", "text", "roundRoof",
-      "halfSphere", "torus", "tube", "gear", "thread", "spring", "ring", "wedge", "polygon", "icosahedron", "ruler",
+      "halfSphere", "torus", "tube", "gear", "thread", "spring", "ring", "wedge", "cove", "polygon", "icosahedron", "ruler",
     ];
     const shapes = nativeKinds.map((kind, index) => shape(kind, `${kind}-${index}`, {
       hole: index === 2,
@@ -174,6 +175,32 @@ describe("layerling .lyl project packages", () => {
     const other = shape("box", "group-2", { multicolor: true });
     const restored = await importLylProject(await exportLylProject(input([group, other])));
     expect(restored.shapes.map((entry) => entry.multicolor)).toEqual([false, true]);
+  });
+
+  it("keeps a body's own pivot through saving and opening, on the same spot, and opens a design whose pivot is damaged (Discussion #140)", async () => {
+    const pivot: [number, number, number] = [0.5, -0.5, 0.25];
+    const hinged = shape("box", "hinged", { rotationPivot: pivot });
+    const plain = shape("box", "plain");
+    const bytes = await exportLylProject(input([hinged, plain]));
+    const restored = await importLylProject(bytes);
+    expect(restored.shapes[0].rotationPivot).toEqual(pivot);
+    expect(restored.shapes[1].rotationPivot).toBeUndefined();
+    const before = shapePivotWorld(hinged)!;
+    const after = shapePivotWorld(restored.shapes[0])!;
+    expect(after.x).toBeCloseTo(before.x, 9);
+    expect(after.y).toBeCloseTo(before.y, 9);
+    expect(after.z).toBeCloseTo(before.z, 9);
+    // The undo states carry it too.
+    expect(restored.history.every((entry) => entry.shapes.find((item) => item.id === "hinged")?.rotationPivot?.join() === pivot.join())).toBe(true);
+    // A pivot that is no point (a number that could not be written is null in JSON) does not keep the design shut: the body just has none.
+    const damaged = mutateProject(bytes, (document) => {
+      document.states.forEach((state) => state.nodes.forEach((node) => {
+        const definition = node.definition as Record<string, unknown>;
+        if (definition.rotationPivot) definition.rotationPivot = [null, 1, 2];
+      }));
+    });
+    const opened = await importLylProject(damaged);
+    expect(shapePivotWorld(opened.shapes[0])).toBeNull();
   });
 
   it("keeps what a group does with its parts when it is resized, and refuses another word (#526)", async () => {
@@ -865,6 +892,34 @@ describe("layerling .lyl project packages", () => {
 });
 
 describe("history timestamps", () => {
+  it("keeps what a lid remembers of its body, and refuses a link that is none", async () => {
+    const link = { body: "box-1", options: { type: "plug", labelSide: "inside", labels: ["M3", "", "M5"] }, parts: ["pin-1"], rooms: [[-20, -10], [20, -10], [0, 15]] as [number, number][], up: [0, -1, 0] as [number, number, number] };
+    const lid = shape("box", "lid-1", { lidFor: link });
+    const restored = await importLylProject(await exportLylProject(input([shape("box", "box-1"), lid])));
+    expect(restored.shapes[1].lidFor).toEqual(link);
+    expect(restored.shapes[0].lidFor).toBeUndefined();
+    for (const broken of [
+      { body: "", options: {} },
+      { body: "box-1", options: [] },
+      { body: "box-1", options: {}, parts: [1] },
+      { body: "box-1", options: {}, rooms: [[1, "a"]] },
+      { body: "box-1", options: {}, up: [0, 1] },
+      { body: "box-1", options: {}, up: [0, 2, 0] },
+      "box-1",
+    ]) {
+      await expect(importLylProject(await exportLylProject(input([{ ...lid, lidFor: broken as unknown as WorkplaneShape["lidFor"] }])))).rejects.toThrow(/lidFor/);
+    }
+  });
+
+  it("keeps the box a loose insert belongs to, and refuses a link that is none", async () => {
+    const insert = shape("box", "insert-1", { insertFor: { body: "box-1" } });
+    const restored = await importLylProject(await exportLylProject(input([shape("box", "box-1"), insert])));
+    expect(restored.shapes[1].insertFor).toEqual({ body: "box-1" });
+    for (const broken of [{ body: "" }, { body: 4 }, "box-1", []]) {
+      await expect(importLylProject(await exportLylProject(input([{ ...insert, insertFor: broken as unknown as WorkplaneShape["insertFor"] }])))).rejects.toThrow(/insertFor/);
+    }
+  });
+
   it("round-trips the time a state was recorded and tolerates states without one", async () => {
     const before = editorHistoryEntry([shape("box")], []);
     const after = editorHistoryEntry([shape("box", "box-1", { x: 40 })], [], [], undefined, Date.UTC(2026, 9, 7, 12, 30));

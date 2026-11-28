@@ -12,6 +12,7 @@ summary: 用八种字体或你自己的字体创建凸起或凹刻的文字，�
 - **{{ui:prop.height}}：** 文字高出表面的距离。
 - **{{ui:prop.bevel}}：** 将字母边缘做成圆角，看起来更柔和。用 {{ui:prop.segments}} 决定分成多少段。
 - **{{ui:nameTag.letterEdge}}：** 对字母的顶边做圆角或倒角，就像名牌上那样：{{ui:nameTag.edge.none}}、{{ui:nameTag.edge.round}} 或 {{ui:nameTag.edge.chamfer}}，并设置 {{ui:nameTag.letterEdgeSize}}（初始为 0.4 mm，最大不超过文字高度）。它比 {{ui:prop.bevel}} 影响更远，但只到笔画宽度允许的范围：当笔画比尺寸的两倍还窄时，边缘会终止于一个更窄的顶面。底面保持平整，因此单个字母可以之后再粘上去。选择边处理时，它会取代 {{ui:prop.bevel}}。
+- **{{ui:prop.textEdgeSide}}：** 选择边处理后出现：{{ui:prop.textEdgeSide.top}}（默认，底面如上所述保持平整）、{{ui:prop.textEdgeSide.bottom}} 或 {{ui:prop.textEdgeSide.both}}。底部适用于把文字当作孔，从另一个物体中切出凹陷字母：{{ui:nameTag.edge.chamfer}} 与切入深度一样大时，每个字母会得到一条 V 形槽，即使在侧壁上也无需桥接即可打印。笔画比尺寸的两倍还窄时，它的切口只是更浅，就像 V 形铣刀那样；对于立在热床上的实心文字，这样的笔画会从空中开始，字段会提示这一点。选择 {{ui:prop.textEdgeSide.both}} 时，每条边最多为文字高度的一半。底部的圆角会在热床处悬空，所以那里用 {{ui:nameTag.edge.chamfer}} 打印更干净。名牌的各层仍把边放在顶部。
 - **长度：** 一段文字最多可有 250 个字符。字母保持大小，行会按需要变长；要缩短它，就把字母调小。{{ui:nameTag.letterEdge}} 仅适用于不超过 40 个字符的文字，因为更长的文字需要几分钟才能算出。
 - **尺寸：** 与任何形状一样设置这一行的长度和宽度。拖动手柄或输入尺寸。
 - **{{ui:prop.textSpacing}}：** 在字体原有间距之上增加的字母间距，以字母大小的百分比表示：0 表示保持字体原本的间距，大于 0 时字母分得更开，小于 0 时（最低 -50）更紧凑，你自己的字体常常需要这样。字母大小不变，外框随这一行变化，直线文字和弧形文字都是如此。阿拉伯文和希伯来文的字母相互连写，不应用此间距。
@@ -117,6 +118,8 @@ layerling 无法读取 WOFF2 文件（几乎总能找到 TTF 或 OTF 版本）�
 - **{{ui:nameTag.layers}}：** 每层一行，从上到下排列。每行包含颜色（点击色块）、该层比字母宽出多少、高度以及 {{ui:nameTag.noHoles}}（用于填平 O、A 等字母中的孔）。{{ui:nameTag.corners}} 设置较宽的层如何绕过字母的拐角：{{ui:nameTag.corner.round}}、{{ui:nameTag.corner.bevel}} 或 {{ui:nameTag.corner.miter}}。最上面一行就是字母本身。**+** 在底部添加一层，**–** 移除最底层。名牌可有两到六层。
 - **{{ui:nameTag.keyring}}：** 在底层加上一个末端为圆形的直舌片，并开一个钥匙圈孔；舌片会随孔一起变大。默认的 3 mm 孔会生成一个宽 6.5 mm、伸出 6.75 mm 的舌片，孔边缘距底层边缘 2 mm。选择 {{ui:nameTag.keyringDiameter}} 和 {{ui:nameTag.keyringSide}}：{{ui:nameTag.side.left}}、{{ui:nameTag.side.right}} 或 {{ui:nameTag.side.top}}。{{ui:nameTag.side.free}} 会把孔从名牌上取下，在旁边放一个独立的 {{ui:nameTag.keyringTab}}，颜色和高度与底层相同：这是一个普通形状，你可以用手柄移动和旋转它到名牌需要的任何位置。放好之后，其属性中的 {{ui:nameTag.keyringTabFix}} 会把它并入最近的名牌，并保持在当前位置：孔会穿过它到达的每一层，耳片并入底层，而且文字或尺寸变化时，两者都会保持在该字母的拐角处。{{ui:nameTag.side.free}} 会把舌片重新放回原来的位置，以便再次移动。孔会穿过它接触的每一层，改变文字、字母大小或字体时舌片也会跟着移动。{{ui:nameTag.keyringAlong}} 让舌片沿所在边上下移动（在顶边上则是左右移动），直到将要离开该边的位置；0 表示中间。当边的中点正好遇到空隙时（例如 J 旁边），可以用它把舌片移到字母伸出的部位。
 - **{{ui:nameTag.letterEdge}}：** 对顶层的字母顶边做圆角或倒角，就像打印出的名牌那样收边：{{ui:nameTag.edge.none}}、{{ui:nameTag.edge.round}} 或 {{ui:nameTag.edge.chamfer}}，并设置 {{ui:nameTag.letterEdgeSize}}（初始为 0.4 mm，最大不超过层高）。它适用于所有字体和文字。该边是字母网格的一部分，因此边工具会把这样的文字当作网格处理，对如此精细的文字来说负担很重；请改为在这里选择边处理。
+- **{{ui:nameTag.flush}}：** 把字母和边框嵌入最底层，使所有颜色终止于同一个平面；打印时让这一面朝下贴在打印板上。最底层是承载层：它的高度就是整个标牌的厚度。{{ui:nameTag.flushDepth}} 决定上面各层嵌入多深，所有层一起，初始为 0.8 毫米，对大多数 PLA 足够；更透光的耗材（PETG、部分白色）需要更深，请先打印一个试件。开启时，上面各层的高度显示为灰色。在 STEP 导出中，这些层是网格。
+- **{{ui:tagBack.front}} | {{ui:tagBack.back}}：** 卡片顶部的切换开关。{{ui:tagBack.back}} 在底面添加文字，例如钥匙丢失时用的电话号码或电子邮箱：按 Enter 换行，各行居中，{{ui:tagBack.size}}、{{ui:tagBack.depth}} 和 {{ui:tagBack.fill}} 决定外观。字母嵌入最底层并做镜像处理，把牌子左右翻过来时读起来是正的；选择 {{ui:tagBack.back}} 时牌子会在原位翻面显示，打印板和视图保持不变。开启 {{ui:tagBack.fill}} 后，一个同色的独立零件把字母填平；在 3MF 中它是单独的零件和颜色。放不下的文字会在距边缘 1 mm 处被截掉，卡片会提示。弧形文字没有背面。
 
 每次更改都会立即显示。名牌是一个捆绑体：它作为一个整体移动，而每一层仍是各自独立、各具颜色的实体，切片软件进行多色打印正需要如此。要对某一层的边做圆角或倒角，点击 {{ui:group.editBundle}} 并选择该层，见[断开边缘与抽壳实体](chapter:edges-and-hollowing)。
 
@@ -128,14 +131,16 @@ layerling 无法读取 WOFF2 文件（几乎总能找到 TTF 或 OTF 版本）�
 
 图标牌是同样的名牌，只是用 SVG 图标代替字母：一颗心、一朵云、俱乐部的标志。最上面是图标，下面是用第二种颜色、略宽一些的相同轮廓，最底层是不带孔的底板。
 
-- **新建图标牌：** 在形状库中选择 {{ui:shape.iconTag}}。会打开一个小窗口：点击 {{ui:iconTag.browse}}，选择 SVG、PNG 或 JPG 文件，检查图片，输入图标的 {{ui:iconTag.width}}，然后点击 {{ui:iconTag.ok}}。图标牌会立在平台中央，分层与新名牌相同。
+- **新建图标牌：** 在形状库中选择 {{ui:shape.iconTag}}。会打开一个小窗口：点击 {{ui:iconTag.browse}}，选择 SVG、PNG 或 JPG 文件，检查图片，输入图标牌的 {{ui:iconTag.width}}（最宽处，不含钥匙环耳片），然后点击 {{ui:iconTag.ok}}。图标牌会立在平台中央，分层与新名牌相同。
 - **从草图实体生成：** 导入的 SVG 或你自己绘制的草图，其设置顶部有 {{ui:nameTag.makeLayers}}。
 
 设置顶部的 {{ui:iconTag.title}} 卡片包含：
 
 - **{{ui:iconTag.replace}}：** 用另一个文件（SVG、PNG 或 JPG）的图标替换到图标牌上；分层和宽度保持不变。
-- **{{ui:iconTag.iconWidth}}：** 顶部图标的宽度，单位为 mm。所有层都会跟随并保持对齐。
+- **{{ui:iconTag.iconWidth}}：** 成品图标牌最宽处的宽度（不含钥匙环耳片），单位为 mm。图标和最底层以上的各层随之调整并保持对齐；某层加宽时图标会变小，图标牌不会变宽。
 - **{{ui:nameTag.layers}}：** 各行与名牌相同——颜色、宽出多少、{{ui:nameTag.corners}}、高度和 {{ui:nameTag.noHoles}}，以及 **+** 和 **–**，两到六层。最上面一行就是图标本身。
+- **{{ui:nameTag.flush}}** 和 **{{ui:nameTag.flushDepth}}：** 与名牌相同：图标和边框嵌入最底层，所有颜色终止于同一个平面。
+- **{{ui:tagBack.front}} | {{ui:tagBack.back}}：** 与名牌相同：在底面添加文字，例如电话号码。
 - **{{ui:nameTag.keyring}}：** 与名牌相同：穿过每一层的钥匙圈孔，底层在图标之外有一个末端为圆形的舌片。{{ui:nameTag.keyringDiameter}} 和 {{ui:nameTag.keyringSide}} 选择它的大小和位置；{{ui:nameTag.side.free}} 会生成独立的舌片，与名牌上一样。舌片是按图标轮廓生成的，因此对于轮廓非常参差的图标，请检查它与底板相接的位置。{{ui:nameTag.keyringAlong}} 让舌片沿所在边移动，与名牌上相同。
 - **{{ui:iconTag.count}}：** 想要多少个图标牌，1 到 100。{{ui:iconTag.fill}} 会根据设置中所选打印机的平台计算数量，小标志可以铺满一整个平台。下方的按钮会生成它们，间距 5 mm，以平台中央为中心排列；第一个就是图标牌本身。
 
@@ -174,6 +179,7 @@ SVG 需要闭合轮廓；只有开放线条的图形无法成为图标牌。填�
 
 - **{{ui:prop.textRadius}}**（5 至 500 mm）：字母基线所在圆的半径。字母保持原位，只改变弯曲程度。
 - **{{ui:prop.textLetterWidth}}**（25 至 400 %）：每个字母绘制的宽度，以其自身宽度的百分比表示。小于 100 字母变窄，大于 100 变宽；高度不变，所占的弧长随之变长或变短。例如在硬币上做高而窄的文字。直排文字则用 {{ui:prop.textStretch}} 配合外框实现。
+- **{{ui:prop.textFullCircle}}：** 让文字绕满整个圆：字母沿整圈均匀分布，最后一个字母与第一个字母之间的间隔和其他字母之间的间隔相同。适合日期环（“1 2 3 … 31”）、表盘或刻度。如果文字中有空格，接合处也会有一个空格。接合处位于文字中点的正对面；旋转文字即可移动它。字母保持原有大小，只有对圆来说太长的文字才会缩小。不开启时，文字最多占圆周的 84 %。不适用于{{ui:prop.textVertical}}。
 - **{{ui:nameTag.letterSize}}：** 字母的高度。它不再取决于形状的宽度。
 - **{{ui:prop.textInward}}：** 把文字从圆的顶部移到圆的底部。此时字母的顶部朝向圆心。
 - **{{ui:prop.textFlipped}}：** 只把字母翻转过来，让你可以从另一侧阅读。文字在圆上的位置不变。

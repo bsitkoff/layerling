@@ -46,7 +46,7 @@ Unas cuantas reglas prácticas para la orientación:
 
 En el menú que hay junto al ojo ({{ui:editor.group.visibility}}), **Mostrar voladizos** marca los voladizos. Toda cara que mire hacia abajo con una inclinación de más de 45° aparece entonces rayada en rojo y blanco: ahí la impresora necesitaría soportes. Lo que se apoya en la cama queda sin marcar. Así ves ya mientras diseñas si una esfera, un arco o un orificio horizontal se imprime sin soportes; el [orificio en lágrima](chapter:threads-and-mechanics) está pensado justo para eso. Gira la pieza o apóyala sobre otra cara con {{ui:editor.tool.layFlat}}, y el rayado se actualiza al momento.
 
-La inclinación que aguanta tu impresora se fija en los ajustes, en {{ui:workspace.appearance}}: de 30° (prudente) a 70° (para impresoras con buena refrigeración de capa). Una cara que se apoya sobre otro cuerpo se marca igualmente: layerling solo mira la propia cara.
+La inclinación que aguanta tu impresora se fija en los ajustes, en {{ui:workspace.appearance}}: de 30° (prudente) a 70° (para impresoras con buena refrigeración de capa). Una cara que queda dentro de otro cuerpo o se apoya sobre él puede seguir rayada, pero no cuenta en las cifras bajo la vista ni en la comprobación de impresión: se imprime como el interior de ese cuerpo.
 
 ## Nervios de soporte para una pieza inclinada
 
@@ -79,6 +79,17 @@ Con varias impresoras, elige primero en {{ui:workspace.printer}} la que usas: ca
 
 A partir de entonces, los nuevos usos empiezan con la holgura en lugar del valor integrado: {{ui:lid.gap}} y {{ui:lid.hingePinPlay}} en la herramienta {{ui:editor.tool.lid}}, la holgura de una nueva {{ui:shape.dovetail}} y {{ui:shape.snapFit}}, {{ui:prop.clearance}} de una nueva tuerca u orificio roscado – el doble de la holgura, porque es el espacio en todo el diámetro – y {{ui:clearance.threshold}} en {{ui:editor.tool.clearance}}. Lo mismo vale para la {{ui:split.connectorClearance}} de las clavijas, los tetones y las colas de milano en {{ui:editor.tool.split}}. Mientras uno de esos campos conserve ese valor, «{{ui:printerPlay.fromFitTest}}» a su lado dice de dónde viene el número. Una bisagra impresa en una pieza y las articulaciones de la herramienta {{ui:editor.tool.flexi}} mantienen sus 0,4 mm: impresas de una sola pieza, sus huecos también tienen que quedar abiertos entre las capas, y eso no lo mide un pasador impreso aparte. El espacio para encajar a presión un imán o una llave Gridfinity y el espacio para un conector o una placa comprados también mantienen sus propios valores. Los cuerpos que ya están en un diseño nunca cambian, ni tampoco un diseño que abras.
 
+## Comprobar las medidas en papel
+
+Una pieza que debe encajar en algo - un ventilador, una placa electrónica, una plantilla de agujeros - se comprueba rápido en papel antes de imprimirla en 3D. Una hoja tarda segundos; una impresión de prueba cuesta tiempo y filamento, y si una medida falla hay que repetirla.
+
+1. Selecciona la pieza, haz clic en {{ui:editor.export}} y elige el formato **2D**, después PDF.
+2. En {{ui:export.drawing.paper}} elige el papel de tu impresora, A4, A3, US Letter o US Tabloid. Un dibujo mayor se reparte en varias páginas.
+3. Imprime al 100 % o en «tamaño real», nunca con «ajustar a la página».
+4. Mide con una regla una medida total de la hoja. Si coincide con el número, la impresión está a escala: pon encima la pieza real.
+
+Lo que el papel no muestra son las desviaciones de tu impresora 3D: el plástico se contrae un poco y los agujeros quedan más justos. Eso lo muestra la prueba de ajuste de más arriba. Más sobre el dibujo en [Archivos: guardar y compartir](chapter:files-and-saving).
+
 ## Comprobar la impresión
 
 {{ui:editor.tool.printCheck}}, junto a {{ui:editor.tool.clearance}} en {{ui:editor.group.combine}}, revisa los objetos seleccionados, o todos los visibles si no hay nada seleccionado, y dice en una ventana lo que saldría mal al imprimir. Cada una de sus cinco líneas sale en verde si no encontró nada, y en naranja con qué y dónde si encontró algo:
@@ -92,6 +103,14 @@ A partir de entonces, los nuevos usos empiezan con la holgura en lugar del valor
 ![Una bandeja cuya pared derecha solo tiene 0,6 mm: Comprobar impresión la pinta de rojo y la indica en la ventana.](shot:print-check)
 
 {{ui:printCheck.show}} en una línea lleva allí la cámara; selecciona las piezas flotantes, las que se apoyan en muy poco y las mallas abiertas, y en los voladizos activa **Mostrar voladizos**. Los cuerpos que se solapan se comprueban unidos, como los une el laminador. Si cambias el diseño con la ventana abierta, aparece {{ui:printCheck.stale}}; haz clic ahí o en {{ui:printCheck.checkAgain}}. [[Esc]] cierra la ventana. El diseño no cambia. Una IA hace la misma comprobación con `layerling_check_print`. La ventana solo comprueba, no imprime ni guarda nada: para imprimir, exporta el diseño para tu laminador con {{ui:editor.export}} en el grupo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} en la ventana cierra la comprobación y abre la exportación.
+
+### Análisis de impresión y vista de capas
+
+{{ui:editor.tool.layerCheck}}, junto a {{ui:editor.tool.printCheck}}, va un paso más allá: corta los objetos seleccionados (o todos los visibles) en las capas que deposita tu impresora y compara cada capa con la de debajo, todo de una vez. No tienes que ir pasando capas para encontrar un problema: la ventana enumera sus **hallazgos**, primero los problemas (rojo) y luego los avisos (amarillo), de abajo arriba. Cada línea dice dónde y cuán grave es, por ejemplo «Capas 83–97 (16,6–19,4 mm): Voladizo 62°, 1,4 cm²», y qué ayuda. Las capas seguidas con el mismo problema en el mismo sitio forman un solo hallazgo.
+
+Antes de mirar las capas, revisa el conjunto: una pieza que se mete en la cama de impresión ({{ui:finding.kind.inBed}}; las capas bajo el plano de trabajo no se cuentan), una pieza que flota por encima, una malla que no está cerrada, una pieza más grande que la impresora elegida en los ajustes. Después, capa por capa: {{ui:finding.kind.unsupported}} (un sitio que empieza sin nada debajo, como los brazos de una T), {{ui:finding.kind.overhang}} (aviso desde 45°, problema desde 60° respecto a la vertical), {{ui:finding.kind.bridge}} (aviso desde un vano de 10 mm), {{ui:finding.kind.thinWall}} (menos de dos líneas de la boquilla), {{ui:finding.kind.smallIsland}} (un sitio separado de menos de 2 mm² que sigue a lo largo de 2 mm o más) y {{ui:finding.kind.adhesion}}. Elige {{ui:layerCheck.layerHeight}} y {{ui:layerCheck.nozzle}} arriba; los límites están en {{ui:layerCheck.advanced}}. Los sitios de menos de 0,05 mm², como una punta o la última capa, no se valoran. La comprobación se hace en segundo plano con una barra; {{ui:layerCheck.stop}} la detiene al momento.
+
+Haz clic en un hallazgo: la **vista de capas** se abre en la primera capa a la que afecta, la cámara va al sitio, el sitio se pinta de rojo o amarillo en la capa y las capas de debajo siguen visibles. El control deslizante está en vertical junto a un perfil de la sección a lo largo de la altura; unas marcas a su lado muestran dónde hay hallazgos, y un clic en una salta allí. En el control deslizante, [[↑]] y [[↓]] mueven una capa, [[Re Pág]] y [[Av Pág]] diez, [[Inicio]] y [[Fin]] van a los extremos, [[Espacio]] reproduce, [[N]] va al hallazgo siguiente y [[Mayús]]+[[N]] al anterior. {{ui:layerCheck.view.mode}} muestra {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} o {{ui:layerCheck.view.mode.range}}; las capas que aún faltan pueden verse como una sombra tenue. Donde Layerling tiene una herramienta para el hallazgo, un botón la abre: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} o {{ui:finding.action.supportRib}}. Tras un cambio, la lista queda marcada como desactualizada hasta que haces clic en {{ui:layerCheck.checkAgain}}. Al cerrar la ventana, la cámara vuelve a donde estaba. Esto no es una vista previa del laminador: los soportes, el relleno y el tiempo de impresión los da tu laminador.
 
 ## Cuando lo tengas listo
 

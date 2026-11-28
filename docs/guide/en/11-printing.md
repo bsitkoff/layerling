@@ -46,7 +46,7 @@ A few rules of thumb for direction:
 
 In the menu next to the eye ({{ui:editor.group.visibility}}), **Show overhangs** switches the overhangs on. Every face that points down more steeply than 45° is then hatched red and white - that is where the printer would need supports. What rests on the plate stays clear. So you see while designing whether a sphere, an arch or a horizontal hole prints without supports; the [teardrop hole](chapter:threads-and-mechanics) is made for exactly that. Turn the part or lay it on another face with {{ui:editor.tool.layFlat}}, and the hatching follows at once.
 
-How steep your printer manages is set in the settings under {{ui:workspace.appearance}}: from 30° (careful) to 70° (for printers with good part cooling). A face resting on another body is still marked - layerling only looks at the face itself.
+How steep your printer manages is set in the settings under {{ui:workspace.appearance}}: from 30° (careful) to 70° (for printers with good part cooling). A face that lies inside another body or rests on one may still be hatched, but it does not count in the figures under the view or in the print check: it prints as the inside of that body.
 
 ## Support ribs for a tilted part
 
@@ -79,6 +79,17 @@ With several printers, choose the one you print on under {{ui:workspace.printer}
 
 From then on, new uses start from the play instead of the built-in value: {{ui:lid.gap}} and {{ui:lid.hingePinPlay}} in the {{ui:editor.tool.lid}} tool, the clearance of a new {{ui:shape.dovetail}} and {{ui:shape.snapFit}}, {{ui:prop.clearance}} of a new nut or tapped hole - twice the play, as that is the room across the whole diameter - and {{ui:clearance.threshold}} in {{ui:editor.tool.clearance}}. The same goes for {{ui:split.connectorClearance}} of the dowels, plugs and dovetails in {{ui:editor.tool.split}}. While such a field still holds that value, "{{ui:printerPlay.fromFitTest}}" beside it says where the number comes from. A hinge printed in place and the joints of the {{ui:editor.tool.flexi}} tool keep their 0.4 mm: printed in one piece, their gaps also have to stay open between the layers, which a pin printed apart does not measure. Room for pressing in a magnet or a Gridfinity key, and room for a bought socket or board, keep their own values too. Bodies already in a design never change, nor does a design you open.
 
+## Checking the size on paper
+
+A part that has to fit something - a fan, a circuit board, a pattern of screw holes - is quickly checked on paper before you print it in 3D. A sheet of paper takes seconds; a test print costs time and filament, and if a measure is off, it has to be printed again.
+
+1. Select the part, click {{ui:editor.export}} and choose the format **2D**, then PDF.
+2. Under {{ui:export.drawing.paper}} pick the paper in your printer, A4, A3, US Letter or US Tabloid. A bigger drawing is split over several pages of it.
+3. Print at 100 % or "actual size", never "fit to page".
+4. Measure one overall size on the sheet with a ruler. When it matches the number beside it, the print is at its true size: lay the real part on it.
+
+What the paper cannot show is how your printer deviates: the plastic shrinks a little and holes come out tighter. The fit test above shows that. More about the drawing in [Files, saving and sharing](chapter:files-and-saving).
+
 ## Checking the print
 
 {{ui:editor.tool.printCheck}}, next to {{ui:editor.tool.clearance}} in {{ui:editor.group.combine}}, looks at the selected objects, or at every visible object when nothing is selected, and says in one window what would go wrong when printing. Each of its five lines is green when it found nothing, and orange with what and where when it did:
@@ -92,6 +103,14 @@ From then on, new uses start from the play instead of the built-in value: {{ui:l
 ![A tray whose right wall is only 0.6 mm thick: Print check paints it red and names it in the window.](shot:print-check)
 
 {{ui:printCheck.show}} on a line takes the camera there; it selects the floating parts, those standing on too little and the open meshes, and for the overhangs it switches **Show overhangs** on. Bodies that overlap are checked joined, as the slicer joins them. If you change the design while the window is open, it shows {{ui:printCheck.stale}}; click that or {{ui:printCheck.checkAgain}}. [[Esc]] closes the window. Nothing in the design changes. An AI runs the same check with `layerling_check_print`. The window only checks, it does not print or save anything: to print, export the design for your slicer with {{ui:editor.export}} in {{ui:editor.group.file}}. {{ui:printCheck.openExport}} in the window closes the check and opens the export.
+
+### Print analysis and layer view
+
+{{ui:editor.tool.layerCheck}}, next to {{ui:editor.tool.printCheck}}, goes one step further: it cuts the selected objects (or every visible one) into the layers your printer lays down and compares each layer with the one below, all in one go. You do not have to page through layers to find a problem: the window lists its **findings**, problems (red) first, then hints (yellow), from the bottom up. Each line says where and how bad, for example "Layer 83–97 (16.6–19.4 mm): Overhang 62°, 1.4 cm²", and what helps. Layers in a row with the same problem at the same place make one finding.
+
+Before it looks at layers it checks the whole: a part that reaches into the print bed ({{ui:finding.kind.inBed}}; layers below the workplane are not counted), a part that floats above it, a mesh that is not closed, a part larger than the printer chosen in the settings. Then, layer by layer: {{ui:finding.kind.unsupported}} (a place that starts with nothing under it, such as the arms of a T), {{ui:finding.kind.overhang}} (a hint from 45°, a problem from 60° from the vertical), {{ui:finding.kind.bridge}} (a hint from a span of 10 mm), {{ui:finding.kind.thinWall}} (under two lines of the nozzle), {{ui:finding.kind.smallIsland}} (a separate place under 2 mm² that goes on for 2 mm or more) and {{ui:finding.kind.adhesion}}. Choose {{ui:layerCheck.layerHeight}} and {{ui:layerCheck.nozzle}} at the top; the limits are under {{ui:layerCheck.advanced}}. Places under 0.05 mm², such as a tip or the last layer, are not rated. The check runs in the background with a bar; {{ui:layerCheck.stop}} stops it at once.
+
+Click a finding: the **layer view** opens at the first layer it concerns, the camera goes to the place, the place is painted red or yellow on the layer, and the layers below stay visible. The slider stands upright beside a profile of the cross-section over the height; marks at its side show where findings are, a click on one jumps there. On the slider, [[↑]] and [[↓]] move one layer, [[Page Up]] and [[Page Down]] ten, [[Home]] and [[End]] go to the ends, [[Space]] plays, [[N]] goes to the next finding and [[Shift+N]] to the one before. {{ui:layerCheck.view.mode}} shows {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} or {{ui:layerCheck.view.mode.range}}; the layers still to come can show as a faint shadow. Where Layerling has a tool for the finding, a button opens it: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} or {{ui:finding.action.supportRib}}. After a change the list is marked as out of date until you click {{ui:layerCheck.checkAgain}}. Closing the window puts the camera back where it was. This is no slicer preview: supports, infill and print time come from your slicer.
 
 ## When you are ready
 

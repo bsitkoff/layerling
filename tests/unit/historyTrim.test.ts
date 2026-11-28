@@ -65,6 +65,24 @@ describe("a design that runs out of memory while it is saved", () => {
     expect(localizedError("Array buffer allocation failed")).toMatch(/run out of memory/i);
   });
 
+  // Facebook (Dream Studios): Chrome's TextEncoder refuses a design's text too large to encode with a DOMException.
+  it("knows Chrome's TextEncoder running out of memory, and packs with fewer steps then", async () => {
+    const encoderError = () => new DOMException("Failed to execute 'encode' on 'TextEncoder': Failed to allocate buffer.", "UnknownError");
+    expect(isOutOfMemoryError(encoderError())).toBe(true);
+    expect(isRetriedWithLessHistory(encoderError())).toBe(true);
+    expect(localizedError(encoderError().message)).toMatch(/run out of memory/i);
+    const result = await saveWithLessHistoryIfNeeded(
+      steps(30),
+      29,
+      async (history) => {
+        if (history.length > 8) throw encoderError();
+        return history.length;
+      },
+      async () => undefined,
+    );
+    expect(result).toEqual({ historyTrimmed: { kept: 8, total: 30 } });
+  });
+
   it("writes the design again with fewer history steps when the browser refuses the whole one (#1728)", async () => {
     const quota = () => Object.assign(new Error(""), { name: "QuotaExceededError" });
     const written: number[] = [];
@@ -103,3 +121,20 @@ describe("a design that runs out of memory while it is saved", () => {
     expect(result).toEqual({ historyTrimmed: { kept: 2, total: 8 } });
   });
 });
+
+describe("a design saved to a file (Facebook, RD Evans)", () => {
+  it("packs it with the newest steps that fit, as the copy in the browser does, and says how many", async () => {
+    // The file save only packs here; it writes the file itself afterwards.
+    const tooLarge = new Error("Project data exceeds the 64 MB project file limit. Export with fewer history steps or simplify the project.");
+    const packed: { bytes?: string } = {};
+    const result = await saveWithLessHistoryIfNeeded(steps(120), 119, async (history) => {
+      if (history.length > 40) throw tooLarge;
+      return `${history.length} steps, from ${history[0]}`;
+    }, async (bytes) => {
+      packed.bytes = bytes;
+    });
+    expect(result.historyTrimmed).toEqual({ kept: 30, total: 120 });
+    expect(packed.bytes).toBe("30 steps, from step-90");
+  });
+});
+

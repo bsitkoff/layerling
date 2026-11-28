@@ -46,7 +46,7 @@ Algumas regras práticas para a direção de impressão:
 
 No menu ao lado do olho ({{ui:editor.group.visibility}}), **Mostrar saliências** liga a exibição das saliências. Toda face que aponta para baixo com inclinação maior que 45° fica então hachurada em vermelho e branco: é ali que a impressora precisaria de suportes. O que está apoiado na mesa fica sem marcação. Assim você vê, enquanto modela, se uma esfera, um arco ou um furo horizontal imprime sem suportes; o [furo em gota](chapter:threads-and-mechanics) foi feito exatamente para isso. Gire a peça ou deite-a sobre outra face com {{ui:editor.tool.layFlat}}, e a hachura acompanha na hora.
 
-A inclinação que a sua impressora aguenta é definida nas configurações, em {{ui:workspace.appearance}}: de 30° (cuidadoso) a 70° (para impressoras com boa refrigeração da peça). Uma face apoiada em outro sólido continua marcada: layerling só olha para a própria face.
+A inclinação que a sua impressora aguenta é definida nas configurações, em {{ui:workspace.appearance}}: de 30° (cuidadoso) a 70° (para impressoras com boa refrigeração da peça). Uma face que fica dentro de outro sólido ou apoiada nele pode continuar hachurada, mas não conta nos números abaixo da vista nem na verificação de impressão: ela é impressa como o interior desse sólido.
 
 ## Nervuras de suporte para uma peça inclinada
 
@@ -79,6 +79,17 @@ Com várias impressoras, escolha primeiro em {{ui:workspace.printer}} aquela em 
 
 A partir daí, os novos usos partem da folga em vez do valor embutido: {{ui:lid.gap}} e {{ui:lid.hingePinPlay}} na ferramenta {{ui:editor.tool.lid}}, a folga de um novo {{ui:shape.dovetail}} e {{ui:shape.snapFit}}, {{ui:prop.clearance}} de uma nova porca ou furo roscado - o dobro da folga, porque essa é a folga em todo o diâmetro - e {{ui:clearance.threshold}} em {{ui:editor.tool.clearance}}. O mesmo vale para {{ui:split.connectorClearance}} dos pinos soltos e fixos e dos rabos de andorinha em {{ui:editor.tool.split}}. Enquanto um desses campos ainda tiver esse valor, "{{ui:printerPlay.fromFitTest}}" ao lado dele diz de onde vem o número. Uma dobradiça impressa no lugar e as articulações da ferramenta {{ui:editor.tool.flexi}} mantêm os seus 0,4 mm: impressas numa peça só, as suas folgas também precisam ficar abertas entre as camadas, o que um pino impresso à parte não mede. A folga para encaixar um ímã ou uma chave Gridfinity, e a folga para um soquete ou uma placa comprados, também mantêm os seus próprios valores. Os sólidos que já estão num projeto nunca mudam, nem um projeto que você abre.
 
+## Conferir as medidas no papel
+
+Uma peça que precisa encaixar em algo (um ventilador, uma placa de circuito, um padrão de furos de parafuso) pode ser conferida rapidamente no papel antes da impressão 3D. Uma folha de papel leva segundos; uma impressão de teste custa tempo e filamento, e se uma medida estiver errada, é preciso imprimir de novo.
+
+1. Selecione a peça, clique em {{ui:editor.export}} e escolha o formato **2D**, depois PDF.
+2. Em {{ui:export.drawing.paper}} escolha o papel da sua impressora: A4, A3, US Letter ou US Tabloid. Um desenho maior é dividido em várias páginas.
+3. Imprima em 100 % ou "tamanho real", nunca com "ajustar à página".
+4. Meça uma dimensão total na folha com uma régua. Se ela bater com o número ao lado, a impressão está no tamanho real: coloque a peça verdadeira em cima.
+
+O que o papel não mostra é quanto a sua impressora desvia: o plástico encolhe um pouco e os furos ficam mais justos. Isso o teste de encaixe acima mostra. Mais sobre o desenho em [Arquivos e salvamento](chapter:files-and-saving).
+
 ## Verificar a impressão
 
 {{ui:editor.tool.printCheck}}, ao lado de {{ui:editor.tool.clearance}} em {{ui:editor.group.combine}}, examina os objetos selecionados, ou todos os visíveis quando nada está selecionado, e diz numa janela o que daria errado na impressão. Cada uma das cinco linhas fica verde quando não encontrou nada, e laranja com o quê e onde quando encontrou:
@@ -92,6 +103,14 @@ A partir daí, os novos usos partem da folga em vez do valor embutido: {{ui:lid.
 ![Uma bandeja cuja parede direita tem só 0,6 mm: Verificar impressão a pinta de vermelho e a aponta na janela.](shot:print-check)
 
 {{ui:printCheck.show}} numa linha leva a câmera até lá; seleciona as peças flutuantes, as que se apoiam em pouco e as malhas abertas, e nas saliências liga **Mostrar saliências**. Corpos que se sobrepõem são verificados unidos, como o fatiador os une. Se você mudar o desenho com a janela aberta, aparece {{ui:printCheck.stale}}; clique ali ou em {{ui:printCheck.checkAgain}}. [[Esc]] fecha a janela. Nada no desenho muda. Uma IA faz a mesma verificação com `layerling_check_print`. A janela só verifica, não imprime nem salva nada: para imprimir, exporte o desenho para o seu fatiador com {{ui:editor.export}} no grupo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} na janela fecha a verificação e abre a exportação.
+
+### Análise de impressão e visualização de camadas
+
+{{ui:editor.tool.layerCheck}}, ao lado de {{ui:editor.tool.printCheck}}, vai um passo além: corta os objetos selecionados (ou todos os visíveis) nas camadas que a sua impressora deposita e compara cada camada com a de baixo, tudo de uma vez. Você não precisa folhear camada por camada para achar um problema: a janela lista as suas **constatações**, primeiro os problemas (vermelho), depois as dicas (amarelo), de baixo para cima. Cada linha diz onde e quão grave, por exemplo "Camada 83–97 (16,6–19,4 mm): Balanço 62°, 1,4 cm²", e o que ajuda. Camadas seguidas com o mesmo problema no mesmo lugar formam uma única constatação.
+
+Antes de olhar as camadas, ela verifica o todo: uma peça que entra na mesa de impressão ({{ui:finding.kind.inBed}}; as camadas abaixo do plano de trabalho não contam), uma peça que flutua acima dela, uma malha que não é fechada, uma peça maior que a impressora escolhida nas configurações. Depois, camada por camada: {{ui:finding.kind.unsupported}} (um lugar que começa sem nada embaixo, como os braços de um T), {{ui:finding.kind.overhang}} (dica a partir de 45°, problema a partir de 60° em relação à vertical), {{ui:finding.kind.bridge}} (dica a partir de um vão de 10 mm), {{ui:finding.kind.thinWall}} (menos de duas linhas do bico), {{ui:finding.kind.smallIsland}} (um lugar separado com menos de 2 mm² que continua por 2 mm ou mais) e {{ui:finding.kind.adhesion}}. Escolha {{ui:layerCheck.layerHeight}} e {{ui:layerCheck.nozzle}} no alto; os limites ficam em {{ui:layerCheck.advanced}}. Lugares com menos de 0,05 mm², como uma ponta ou a última camada, não são avaliados. A verificação roda em segundo plano com uma barra; {{ui:layerCheck.stop}} a interrompe na hora.
+
+Clique numa constatação: a **visualização de camadas** abre na primeira camada afetada, a câmera vai até o local, o local é pintado de vermelho ou amarelo na camada e as camadas de baixo continuam visíveis. O controle deslizante fica em pé ao lado de um perfil da seção ao longo da altura; marcas ao lado dele mostram onde há constatações, e um clique numa delas pula até lá. No controle deslizante, [[↑]] e [[↓]] mudam uma camada, [[Page Up]] e [[Page Down]] dez, [[Home]] e [[End]] vão para as pontas, [[Space]] reproduz, [[N]] vai para a próxima constatação e [[Shift+N]] para a anterior. {{ui:layerCheck.view.mode}} mostra {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} ou {{ui:layerCheck.view.mode.range}}; as camadas que ainda vêm podem aparecer como uma sombra fraca. Quando o Layerling tem uma ferramenta para a constatação, um botão a abre: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} ou {{ui:finding.action.supportRib}}. Depois de uma mudança, a lista fica marcada como desatualizada até você clicar em {{ui:layerCheck.checkAgain}}. Fechar a janela devolve a câmera para onde estava. Isto não é uma pré-visualização do fatiador: suportes, preenchimento e tempo de impressão vêm do seu fatiador.
 
 ## Quando estiver pronto
 

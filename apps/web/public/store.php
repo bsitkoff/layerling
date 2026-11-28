@@ -93,7 +93,9 @@ function send_json(array $payload, int $status = 200, array $headers = []): void
     foreach ($headers as $name => $value) {
         header($name . ': ' . $value);
     }
-    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    // A file name that is not UTF-8 (put there by another program) would make json_encode answer nothing at
+    // all, and every list would come back empty: its broken bytes are shown as replacement characters instead.
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
@@ -226,13 +228,25 @@ function project_stem(string $requested): string
     $stem = basename($stem);
     $stem = preg_replace('/[<>:"\/\\\\|?*\x00-\x1f]/', '_', $stem);
     $stem = preg_replace('/\s+/', ' ', $stem);
-    $stem = trim($stem);
-    if (function_exists('mb_substr')) {
-        $stem = mb_substr($stem, 0, 115);
-    } else {
-        $stem = substr($stem, 0, 115);
-    }
+    // No dot in front, as in an export's name: a ".plan.lyl" is written but shown in no list.
+    $stem = ltrim(trim($stem), '. ');
+    $stem = first_characters($stem, 115);
     return $stem === '' ? 'Untitled project' : $stem;
+}
+
+/**
+ * The first characters of a name. Without mbstring the cut is still made between characters, never inside
+ * one: half an umlaut at the end of a name is not UTF-8 any more, and such a name cannot be listed.
+ */
+function first_characters(string $text, int $count): string
+{
+    if (function_exists('mb_substr')) {
+        return mb_substr($text, 0, $count);
+    }
+    if (preg_match('/^.{0,' . $count . '}/su', $text, $match) === 1) {
+        return $match[0];
+    }
+    return substr($text, 0, $count);
 }
 
 /** Saving always writes .lyl. */
@@ -252,9 +266,11 @@ function existing_project_file_name(string $requested): string
 
 /**
  * An opaque token that changes whenever the file does. PHP only reports whole
- * seconds for the modification time, so this is coarser than the Node version -
- * which does not matter, because the two never share a folder and the value is
- * only ever compared against itself.
+ * seconds for the modification time, so this is coarser than the Node version.
+ * For the token itself that does not matter, it is only ever compared against
+ * itself. A picture is named after it, though, and a folder can reach another
+ * computer or the Node version through a sync program, with another time: see
+ * find_thumbnail.
  */
 function revision_for(array $stat): string
 {
@@ -279,12 +295,27 @@ function regular_file_stat(string $path): ?array
  * needs escaped backslashes and a control-code range, and both are easy to get
  * silently wrong in a file that travels through several tools.
  */
+/** The length of a UTF-8 string as JavaScript counts it: one per UTF-16 unit, two for a character beyond U+FFFF. */
+function utf16_length(string $text): int
+{
+    if (preg_match_all('/./su', $text, $characters) === false) {
+        return strlen($text);
+    }
+    $length = 0;
+    foreach ($characters[0] as $character) {
+        $length += strlen($character) === 4 ? 2 : 1;
+    }
+    return $length;
+}
+
 function folder_name_ok(string $segment): bool
 {
     if ($segment === '' || $segment === '.' || $segment === '..' || $segment[0] === '.') {
         return false;
     }
-    if (strlen($segment) > 80) {
+    // 80 as the page counts it (storeFolderName.ts, `trimmed.length`): UTF-16 units, not bytes, so a name in
+    // umlauts or Chinese that the page accepts is not refused here.
+    if (utf16_length($segment) > 80) {
         return false;
     }
     if (strpbrk($segment, FOLDER_NAME_UNSAFE) !== false) {
@@ -352,6 +383,97 @@ function thumbnail_path(string $root, string $fileName, string $revision): strin
     return $root . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY . DIRECTORY_SEPARATOR . $fileName . '.' . $revision . '.png';
 }
 
+/**
+ * The names in a folder's picture directory that are pictures of this one
+ * file, each with the size and the time of the revision it was written under.
+ * Only names of exactly the shape `<fileName>.<size hex>-<time hex>.png` count,
+ * so a project whose own name merely starts the same way never lends its
+ * picture. A listing asks for many files of one folder; it passes $listings so
+ * the directory is read once per request.
+ */
+function thumbnails_of(string $folder, string $fileName, ?array &$listings = null): array
+{
+    if ($listings !== null && isset($listings[$folder])) {
+        $listing = $listings[$folder];
+    } else {
+        $listing = @scandir($folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY) ?: [];
+        if ($listings !== null) {
+            $listings[$folder] = $listing;
+        }
+    }
+    $prefix = $fileName . '.';
+    $pictures = [];
+    foreach ($listing as $name) {
+        $name = (string) $name;
+        if (strncmp($name, $prefix, strlen($prefix)) !== 0) {
+            continue;
+        }
+        if (preg_match('/^([0-9a-f]{1,13})-([0-9a-f]{1,13})[.]png$/', substr($name, strlen($prefix)), $match) === 1) {
+            $pictures[] = ['name' => $name, 'sizeHex' => $match[1], 'timeMicros' => (int) hexdec($match[2])];
+        }
+    }
+    return $pictures;
+}
+
+/**
+ * The picture that belongs to a design, or null (Issue #1874). The same rule
+ * as findSharedThumbnail in the Node route, so both decide alike.
+ *
+ * A picture is named after the revision of the file it shows, and the revision
+ * holds the modification time. A store folder that a sync program carries to
+ * another computer does not arrive with the same time, so the name written on
+ * one computer is not the one the other works out. When no picture carries the
+ * exact revision, a picture of the same file with the same size is taken, the
+ * one whose time is nearest to the file's. The size must still match: a
+ * picture of another size is certainly of older contents.
+ *
+ * Reading never renames or removes a picture: a rename would travel back
+ * through the sync and take the picture away from the computer that wrote it.
+ */
+function find_thumbnail(string $folder, string $fileName, array $stat, ?array &$listings = null): ?string
+{
+    $exact = thumbnail_path($folder, $fileName, revision_for($stat));
+    if (regular_file_stat($exact) !== null) {
+        return $exact;
+    }
+    $sizeHex = dechex($stat['size']);
+    $fileMicros = (int) round($stat['mtime'] * 1000000);
+    $candidates = [];
+    foreach (thumbnails_of($folder, $fileName, $listings) as $picture) {
+        if ($picture['sizeHex'] === $sizeHex) {
+            $candidates[] = $picture;
+        }
+    }
+    usort($candidates, static fn(array $a, array $b): int => abs($a['timeMicros'] - $fileMicros) <=> abs($b['timeMicros'] - $fileMicros));
+    foreach ($candidates as $candidate) {
+        $path = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY . DIRECTORY_SEPARATOR . $candidate['name'];
+        if (regular_file_stat($path) !== null) {
+            return $path;
+        }
+    }
+    return null;
+}
+
+/**
+ * Removes the pictures of a file that no longer show it: after a save every
+ * picture but the new one, after a delete, a move or a rename all that are
+ * left under the old name. The one written on another computer has another
+ * time in its name (#1874) and would otherwise stay behind, to be shown again
+ * for later contents that happen to have the same length.
+ */
+function remove_thumbnails(string $folder, string $fileName, array $keepRevisions = []): void
+{
+    $keep = [];
+    foreach ($keepRevisions as $revision) {
+        $keep[$fileName . '.' . $revision . '.png'] = true;
+    }
+    foreach (thumbnails_of($folder, $fileName) as $picture) {
+        if (!isset($keep[$picture['name']])) {
+            @unlink($folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY . DIRECTORY_SEPARATOR . $picture['name']);
+        }
+    }
+}
+
 /** Relative on purpose: the app may be served from a sub-directory. */
 function thumbnail_url(string $fileName, string $revision, string $path = ''): string
 {
@@ -415,7 +537,10 @@ function same_origin(): bool
     }
     // LAYERLING_ALLOWED_ORIGINS: full origins or bare hosts, for a proxy that rewrites the host.
     $listed = getenv('LAYERLING_ALLOWED_ORIGINS');
-    if (is_string($listed) && $listed !== '') {
+    if (!is_string($listed) || trim($listed) === '') {
+        $listed = $_ENV['LAYERLING_ALLOWED_ORIGINS'] ?? $_SERVER['LAYERLING_ALLOWED_ORIGINS'] ?? null;
+    }
+    if (is_string($listed) && trim($listed) !== '') {
         $bare = preg_replace('#^https?://#i', '', $origin);
         foreach (explode(',', $listed) as $entry) {
             $entry = rtrim(trim($entry), '/');
@@ -603,13 +728,14 @@ function search_store(string $root, string $term): void
     $folders = [];
     $truncated = false;
     $visited = 0;
+    $thumbnailListings = [];
 
     $contains = static function (string $haystack) use ($needle): bool {
         $lower = function_exists('mb_strtolower') ? mb_strtolower($haystack) : strtolower($haystack);
         return $needle === '' || strpos($lower, $needle) !== false;
     };
 
-    $walk = static function (string $folder, int $depth) use (&$walk, $root, $contains, &$projects, &$folders, &$truncated, &$visited): void {
+    $walk = static function (string $folder, int $depth) use (&$walk, $root, $contains, &$projects, &$folders, &$truncated, &$visited, &$thumbnailListings): void {
         if ($depth > SEARCH_DEPTH_LIMIT || $visited >= SEARCH_FOLDER_LIMIT) {
             $truncated = true;
             return;
@@ -643,8 +769,7 @@ function search_store(string $root, string $term): void
             if ($stat === null) {
                 continue;
             }
-            $revision = revision_for($stat);
-            $hasThumbnail = regular_file_stat(thumbnail_path($folder, $entry, $revision)) !== null;
+            $hasThumbnail = find_thumbnail($folder, $entry, $stat, $thumbnailListings) !== null;
             $projects[] = project_record($entry, $stat, $hasThumbnail, $folderKey);
         }
     };
@@ -708,12 +833,13 @@ function handle_all_designs(string $root): void
 {
     $store = store_designs($root);
     $projects = [];
+    $thumbnailListings = [];
     foreach ($store['designs'] as ['folder' => $folder, 'entry' => $entry]) {
         $stat = regular_file_stat($folder . DIRECTORY_SEPARATOR . $entry);
         if ($stat === null) {
             continue;
         }
-        $hasThumbnail = regular_file_stat(thumbnail_path($folder, $entry, revision_for($stat))) !== null;
+        $hasThumbnail = find_thumbnail($folder, $entry, $stat, $thumbnailListings) !== null;
         $projects[] = project_record($entry, $stat, $hasThumbnail, folder_key($root, $folder));
     }
     send_json([
@@ -728,6 +854,7 @@ function handle_list(string $root, string $folder): void
 {
     $projects = [];
     $folders = [];
+    $thumbnailListings = [];
     foreach (scandir($folder) ?: [] as $entry) {
         if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
             continue;
@@ -744,8 +871,7 @@ function handle_list(string $root, string $folder): void
         if ($stat === null) {
             continue;
         }
-        $revision = revision_for($stat);
-        $hasThumbnail = regular_file_stat(thumbnail_path($folder, $entry, $revision)) !== null;
+        $hasThumbnail = find_thumbnail($folder, $entry, $stat, $thumbnailListings) !== null;
         $projects[] = project_record($entry, $stat, $hasThumbnail, folder_key($root, $folder));
     }
     usort($projects, static fn(array $a, array $b): int => $b['updatedAt'] <=> $a['updatedAt']);
@@ -868,12 +994,15 @@ function handle_download(string $root, string $folder, string $requested): void
         if ($requestedRevision !== '' && $requestedRevision !== $revision) {
             fail('Shared project thumbnail revision is stale', 404);
         }
-        $imagePath = thumbnail_path($folder, $fileName, $revision);
-        if (regular_file_stat($imagePath) === null) {
+        $imagePath = find_thumbnail($folder, $fileName, $stat);
+        if ($imagePath === null) {
             fail('Shared project thumbnail was not found', 404);
         }
         header('Content-Type: image/png');
-        header('Cache-Control: public, max-age=31536000, immutable');
+        // A picture found by size only (#1874) may be replaced by the exact one once the sync program has
+        // brought it, under the same address - so the browser must not keep that one for a year.
+        $exactPicture = $imagePath === thumbnail_path($folder, $fileName, $revision);
+        header('Cache-Control: ' . ($exactPicture ? 'public, max-age=31536000, immutable' : 'no-store'));
         header('ETag: "' . $revision . '"');
         header('Content-Length: ' . (string) filesize($imagePath));
         stream_file($imagePath);
@@ -927,8 +1056,12 @@ function handle_save(string $root, string $folder): void
             fail(upload_error_message($code, 'The project'), in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 400);
         }
         $receivedPath = received_file((string) $_FILES['project']['tmp_name']);
-        if (!isset($_FILES['thumbnail']) || $_FILES['thumbnail']['error'] !== UPLOAD_ERR_OK) {
+        if (!isset($_FILES['thumbnail'])) {
             fail('Shared project upload is missing its thumbnail', 400);
+        }
+        if ($_FILES['thumbnail']['error'] !== UPLOAD_ERR_OK) {
+            $code = (int) $_FILES['thumbnail']['error'];
+            fail(upload_error_message($code, 'The thumbnail'), in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 400);
         }
         $thumbnailBytes = (string) file_get_contents($_FILES['thumbnail']['tmp_name']);
         if (strlen($thumbnailBytes) > MAX_THUMBNAIL_BYTES) {
@@ -982,6 +1115,7 @@ function handle_save(string $root, string $folder): void
     $pendingStat = regular_file_stat($temporaryPath);
     $savedRevision = $pendingStat === null ? '' : revision_for($pendingStat);
 
+    $thumbnailWritten = false;
     if ($thumbnailBytes !== null) {
         $thumbnailsRoot = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
         if (!is_dir($thumbnailsRoot)) {
@@ -990,7 +1124,9 @@ function handle_save(string $root, string $folder): void
         $pendingThumbnail = thumbnail_path($folder, $fileName, $savedRevision);
         // Removed again unless the project below makes it into place.
         cleanup_later($pendingThumbnail);
-        @file_put_contents($pendingThumbnail, $thumbnailBytes);
+        // A picture that could not be written (the folder belongs to someone else) is not announced below:
+        // the design is saved without one instead of showing a broken picture.
+        $thumbnailWritten = @file_put_contents($pendingThumbnail, $thumbnailBytes) !== false;
     }
 
     if (!@rename($temporaryPath, $filePath)) {
@@ -1011,11 +1147,12 @@ function handle_save(string $root, string $folder): void
     if ($thumbnailBytes !== null && $finalRevision !== $savedRevision) {
         @rename(thumbnail_path($folder, $fileName, $savedRevision), thumbnail_path($folder, $fileName, $finalRevision));
     }
-    if ($currentRevision !== null && $currentRevision !== $finalRevision) {
-        @unlink(thumbnail_path($folder, $fileName, $currentRevision));
-    }
+    // Every picture of the contents that were just replaced goes, also one that another computer wrote under
+    // its own time (#1874). The name the new picture was first written under is kept as well: if the rename
+    // above failed, that is where it still is, and it is found there by its size.
+    remove_thumbnails($folder, $fileName, [$finalRevision, $savedRevision]);
 
-    $record = project_record($fileName, $savedStat, $thumbnailBytes !== null, folder_key($root, $folder));
+    $record = project_record($fileName, $savedStat, $thumbnailWritten, folder_key($root, $folder));
     send_json(['project' => $record], $currentStat === null ? 201 : 200, ['ETag' => '"' . $record['revision'] . '"']);
 }
 
@@ -1034,7 +1171,7 @@ function export_file_name(string $requested): ?string
     $stem = preg_replace('/[<>:"\/\\\\|?*\x00-\x1f]/', '_', $stem);
     $stem = preg_replace('/\s+/', ' ', $stem);
     $stem = ltrim(trim($stem), '. ');
-    $stem = function_exists('mb_substr') ? mb_substr($stem, 0, 115) : substr($stem, 0, 115);
+    $stem = first_characters($stem, 115);
     return ($stem === '' ? 'Untitled export' : $stem) . '.' . $extension;
 }
 
@@ -1259,7 +1396,7 @@ function handle_delete(string $root, string $folder): void
     if (!@unlink($filePath)) {
         fail('The project could not be removed', 500);
     }
-    @unlink(thumbnail_path($folder, $fileName, $currentRevision));
+    remove_thumbnails($folder, $fileName);
     send_json(['deleted' => true, 'fileName' => $fileName]);
 }
 
@@ -1319,15 +1456,16 @@ function handle_move(string $root, string $folder, string $requestedTarget): voi
         fail('The project vanished right after it was moved', 500);
     }
     $movedRevision = revision_for($movedStat);
-    $thumbnail = thumbnail_path($folder, $fileName, $currentRevision);
+    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
     $hasThumbnail = false;
-    if (regular_file_stat($thumbnail) !== null) {
+    if ($thumbnail !== null) {
         $thumbnailsRoot = $target . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
         if (!is_dir($thumbnailsRoot)) {
             @mkdir($thumbnailsRoot, 0775, true);
         }
         $hasThumbnail = @rename($thumbnail, thumbnail_path($target, $fileName, $movedRevision));
     }
+    remove_thumbnails($folder, $fileName);
 
     $record = project_record($fileName, $movedStat, $hasThumbnail, folder_key($root, $target));
     send_json([
@@ -1388,11 +1526,12 @@ function handle_rename_file(string $root, string $folder, string $requestedName)
         fail('The project vanished right after it was renamed', 500);
     }
     $renamedRevision = revision_for($renamedStat);
-    $thumbnail = thumbnail_path($folder, $fileName, $currentRevision);
+    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
     $hasThumbnail = false;
-    if (regular_file_stat($thumbnail) !== null) {
+    if ($thumbnail !== null) {
         $hasThumbnail = @rename($thumbnail, thumbnail_path($folder, $newFileName, $renamedRevision));
     }
+    remove_thumbnails($folder, $fileName);
 
     $record = project_record($newFileName, $renamedStat, $hasThumbnail, folder_key($root, $folder));
     send_json([
@@ -1461,9 +1600,9 @@ function handle_copy(string $root, string $folder, string $requestedName): void
         fail('The copy vanished right after it was written', 500);
     }
     $copyRevision = revision_for($copyStat);
-    $thumbnail = thumbnail_path($folder, $fileName, $currentRevision);
+    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
     $hasThumbnail = false;
-    if (regular_file_stat($thumbnail) !== null) {
+    if ($thumbnail !== null) {
         $thumbnailsRoot = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
         if (!is_dir($thumbnailsRoot)) {
             @mkdir($thumbnailsRoot, 0775, true);
@@ -1490,6 +1629,18 @@ foreach ($_GET as $value) {
 
 $root = store_root();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($root === null && is_dir(store_base_path())) {
+    // The folder is there, but a signed-in user's own folder in it could not be made (LAYERLING_USER_HEADER):
+    // the web server cannot write to it, which "create a folder" would not explain.
+    $notWritable = configured_store_path() !== null
+        ? 'The folder named in LAYERLING_SHARED_PROJECTS_DIR exists but the web server cannot write to it.'
+        : 'The "' . STORE_DIRECTORY . '" folder exists but the web server cannot write to it.';
+    if ($method === 'GET' && !isset($_GET['fileName'])) {
+        send_json(['enabled' => true, 'projects' => [], 'error' => $notWritable], 500);
+    }
+    fail($notWritable, 500);
+}
 
 if ($root === null) {
     // Not an error: the folder is the switch, and it is off.

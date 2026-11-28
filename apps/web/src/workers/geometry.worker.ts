@@ -1,10 +1,13 @@
 /// <reference lib="webworker" />
 
+import { splitBoltForShape, type BoltSplitOptions } from "@/lib/boltSplit";
 import { buildMessage } from "@/lib/buildStamp";
 import { checkClearance, type ClearanceOptions } from "@/lib/clearanceCheck";
 import { articulateShapes, type FlexiOptions } from "@/lib/flexiJoints";
-import { lidForShapes, lidTopForShapes, type LidOptions } from "@/lib/lidTool";
+import { lidForShapes, lidRoomsForShapes, lidTopForShapes, type LidOptions } from "@/lib/lidTool";
+import { analyseMoldForShapes, moldForShapes, type MoldOptions } from "@/lib/moldTool";
 import { checkPrint, type PrintCheckOptions } from "@/lib/printCheck";
+import { checkLayers, type LayerCheckOptions } from "@/lib/layerCheck";
 import { buildGroupedShapeFromSelection, exportSolidVolume, faceReadPositions, previewSplitConnectors, splitShapeIfCrossed } from "@/lib/editorBooleans";
 import { getManifoldRuntime, setManifoldAssetBase } from "@/lib/editorMeshCore";
 import { packValue, packedTransfer, unpackValue } from "@/lib/geometryTransfer";
@@ -12,7 +15,7 @@ import { resultMeshes, type GeometryWorkerRequest, type GeometryWorkerResponse }
 import { prepareImportedMeshDisplay } from "@/lib/importedMeshDisplay";
 import { simplifyTrianglePositions, type SimplifyOptions } from "@/lib/meshSimplify";
 import { importedShapesFromObj } from "@/lib/objImport";
-import { importedShapeFromStl, type StlReadOptions } from "@/lib/stlImport";
+import { importedShapeFromStl, type MeshPlacement, type StlReadOptions } from "@/lib/stlImport";
 import { importedShapesFromStepFile } from "@/lib/stepFileImport";
 import { setLanguage } from "@/lib/i18n";
 import type { ModelSplitPlane } from "@/lib/modelSplit";
@@ -57,18 +60,42 @@ self.onmessage = async (event: MessageEvent<GeometryWorkerRequest>) => {
     } else if (request.task === "printCheck") {
       const { source, options } = args as { source: WorkplaneShape[]; options: Partial<PrintCheckOptions> };
       result = await checkPrint(source, options);
+    } else if (request.task === "layerCheck") {
+      // Says how far it got, at most every 100 ms, so the panel's bar moves.
+      const { source, options } = args as { source: WorkplaneShape[]; options: Partial<LayerCheckOptions> };
+      let told = 0;
+      result = await checkLayers(source, options, {
+        progress: (fraction) => {
+          const now = Date.now();
+          if (now - told < 100 && fraction < 1) return;
+          told = now;
+          post({ requestId: request.requestId, progress: fraction });
+        },
+      });
     } else if (request.task === "lid") {
       const { targets, options } = args as { targets: WorkplaneShape[]; options: LidOptions };
       result = await lidForShapes(targets, options);
+    } else if (request.task === "mold") {
+      const { targets, options } = args as { targets: WorkplaneShape[]; options: MoldOptions };
+      result = await moldForShapes(targets, options);
+    } else if (request.task === "moldCheck") {
+      const { targets, options } = args as { targets: WorkplaneShape[]; options: MoldOptions };
+      result = await analyseMoldForShapes(targets, options);
+    } else if (request.task === "boltSplit") {
+      const { shape, options } = args as { shape: WorkplaneShape; options: Partial<BoltSplitOptions> };
+      result = await splitBoltForShape(shape, options);
     } else if (request.task === "lidTop") {
       const { targets } = args as { targets: WorkplaneShape[] };
       result = await lidTopForShapes(targets);
+    } else if (request.task === "lidRooms") {
+      const { targets } = args as { targets: WorkplaneShape[] };
+      result = await lidRoomsForShapes(targets);
     } else if (request.task === "stl") {
       const { fileName, buffer, options } = args as { fileName: string; buffer: ArrayBuffer; options?: StlReadOptions };
       result = importedShapeFromStl(fileName, buffer, options);
     } else if (request.task === "obj") {
-      const { fileName, text, mtlSources } = args as { fileName: string; text: string; mtlSources: string[] };
-      result = importedShapesFromObj(fileName, text, mtlSources);
+      const { fileName, text, mtlSources, placement } = args as { fileName: string; text: string; mtlSources: string[]; placement?: MeshPlacement };
+      result = importedShapesFromObj(fileName, text, mtlSources, placement);
     } else if (request.task === "step") {
       // The CAD kernel loads here the first time a STEP file comes; reading a file of 390 parts held the page for 4 s.
       const { fileName, buffer } = args as { fileName: string; buffer: ArrayBuffer };

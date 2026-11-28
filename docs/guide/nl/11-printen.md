@@ -44,7 +44,7 @@ Een paar vuistregels voor de richting:
 
 In het menu naast het oog ({{ui:editor.group.visibility}}) zet **Overhang tonen** de overhangen aan. Elk vlak dat steiler dan 45° naar beneden wijst, wordt dan rood-wit gearceerd: daar zou de printer support nodig hebben. Wat op de plaat rust, blijft vrij. Zo zie je al tijdens het ontwerpen of een bol, een boog of een liggend gat zonder support te printen is; het [druppelgat](chapter:schroefdraad-en-mechanica) is precies daarvoor gemaakt. Draai het onderdeel of leg het op een ander vlak met {{ui:editor.tool.layFlat}}, en de arcering volgt meteen.
 
-Hoe steil jouw printer aankan, stel je in bij de instellingen onder {{ui:workspace.appearance}}: van 30° (voorzichtig) tot 70° (voor printers met goede koeling). Een vlak dat op een ander lichaam rust, wordt toch gemarkeerd: layerling kijkt alleen naar het vlak zelf.
+Hoe steil jouw printer aankan, stel je in bij de instellingen onder {{ui:workspace.appearance}}: van 30° (voorzichtig) tot 70° (voor printers met goede koeling). Een vlak dat in een ander lichaam ligt of erop rust, kan nog gearceerd zijn, maar telt niet mee in de cijfers onder de weergave en niet in de printcontrole: het wordt geprint als de binnenkant van dat lichaam.
 
 ## Steunribben voor een schuin onderdeel
 
@@ -77,6 +77,17 @@ Met meerdere printers kies je eerst onder {{ui:workspace.printer}} de printer wa
 
 Vanaf dan beginnen nieuwe toepassingen met de speling in plaats van met de ingebouwde waarde: {{ui:lid.gap}} en {{ui:lid.hingePinPlay}} in het gereedschap {{ui:editor.tool.lid}}, de speling van een nieuwe {{ui:shape.dovetail}} en {{ui:shape.snapFit}}, {{ui:prop.clearance}} van een nieuwe moer of een nieuw getapt gat – twee keer de speling, want dat is de ruimte over de hele diameter – en {{ui:clearance.threshold}} bij {{ui:editor.tool.clearance}}. Net zo de {{ui:split.connectorClearance}} van de deuvels, tappen en zwaluwstaarten bij {{ui:editor.tool.split}}. Zolang zo'n veld die waarde nog heeft, zegt "{{ui:printerPlay.fromFitTest}}" ernaast waar het getal vandaan komt. Een scharnier dat in één stuk geprint wordt en de gewrichten van het gereedschap {{ui:editor.tool.flexi}} houden hun 0,4 mm: in één stuk geprint moeten hun spleten ook tussen de lagen open blijven, en dat meet een los geprinte pen niet. Ruimte om een magneet of een Gridfinity-sleutel in te drukken en ruimte voor een gekochte aansluiting of printplaat houden ook hun eigen waarden. Lichamen die al in een ontwerp staan, veranderen nooit, en een ontwerp dat je opent ook niet.
 
+## Maten op papier controleren
+
+Een onderdeel dat ergens op moet passen - een ventilator, een printplaat, een gatenpatroon - controleer je snel op papier voordat je het in 3D print. Een vel papier kost seconden; een proefprint kost tijd en filament, en klopt een maat niet, dan moet hij opnieuw.
+
+1. Selecteer het onderdeel, klik op {{ui:editor.export}} en kies het formaat **2D**, daarna PDF.
+2. Kies bij {{ui:export.drawing.paper}} het papier in je printer, A4, A3, US Letter of US Tabloid. Een grotere tekening wordt over meerdere pagina's verdeeld.
+3. Print op 100 % of "werkelijke grootte", nooit "aanpassen aan pagina".
+4. Meet een totaalmaat op het blad na met een liniaal. Klopt die met het getal ernaast, dan is de afdruk op ware grootte: leg het echte onderdeel erop.
+
+Wat het papier niet laat zien, zijn de afwijkingen van je 3D-printer: het plastic krimpt iets en gaten worden krapper. Dat laat de passingtest hierboven zien. Meer over de tekening in [Bestanden, opslaan en delen](chapter:bestanden-en-opslaan).
+
 ## De print controleren
 
 {{ui:editor.tool.printCheck}}, naast {{ui:editor.tool.clearance}} onder {{ui:editor.group.combine}}, bekijkt de geselecteerde objecten, of alle zichtbare als niets geselecteerd is, en zegt in één venster wat er bij het printen mis zou gaan. Elk van de vijf regels is groen als hij niets vond, en oranje met wat en waar als hij wel iets vond:
@@ -90,6 +101,14 @@ Vanaf dan beginnen nieuwe toepassingen met de speling in plaats van met de ingeb
 ![Een bak waarvan de rechterwand maar 0,6 mm dik is: Print controleren kleurt hem rood en noemt hem in het venster.](shot:print-check)
 
 {{ui:printCheck.show}} bij een regel brengt de camera erheen; het selecteert de zwevende delen, die met weinig houvast en de open meshes, en bij de overhangen zet het **Overhang tonen** aan. Lichamen die overlappen worden samengevoegd gecontroleerd, zoals de slicer ze samenvoegt. Verander je het ontwerp terwijl het venster open is, dan staat er {{ui:printCheck.stale}}; klik daarop of op {{ui:printCheck.checkAgain}}. [[Esc]] sluit het venster. Aan het ontwerp verandert niets. Een AI doet dezelfde controle met `layerling_check_print`. Het venster controleert alleen, het print en bewaart niets: om te printen exporteer je het ontwerp voor je slicer met {{ui:editor.export}} in de groep {{ui:editor.group.file}}. {{ui:printCheck.openExport}} in het venster sluit de controle en opent de export.
+
+### Printanalyse en laagweergave
+
+{{ui:editor.tool.layerCheck}}, naast {{ui:editor.tool.printCheck}}, gaat een stap verder: het snijdt de geselecteerde objecten (of alle zichtbare) in de lagen die je printer legt en vergelijkt elke laag met die eronder, in één keer. Je hoeft niet door lagen te bladeren om een probleem te vinden: het venster toont zijn **bevindingen**, eerst de problemen (rood), dan de hints (geel), van onder naar boven. Elke regel zegt waar en hoe erg, bijvoorbeeld "Laag 83–97 (16,6–19,4 mm): Overhang 62°, 1,4 cm²", en wat helpt. Lagen achter elkaar met hetzelfde probleem op dezelfde plek vormen één bevinding.
+
+Voordat het naar lagen kijkt, controleert het het geheel: een onderdeel dat in het printbed steekt ({{ui:finding.kind.inBed}}; lagen onder het werkvlak tellen niet mee), een onderdeel dat erboven zweeft, een mesh die niet gesloten is, een onderdeel dat groter is dan de printer die in de instellingen is gekozen. Daarna laag voor laag: {{ui:finding.kind.unsupported}} (een plek die begint zonder iets eronder, zoals de armen van een T), {{ui:finding.kind.overhang}} (een hint vanaf 45°, een probleem vanaf 60° van de verticaal), {{ui:finding.kind.bridge}} (een hint vanaf een overspanning van 10 mm), {{ui:finding.kind.thinWall}} (onder twee lijnen van het mondstuk), {{ui:finding.kind.smallIsland}} (een losse plek onder 2 mm² die 2 mm of meer doorloopt) en {{ui:finding.kind.adhesion}}. Kies {{ui:layerCheck.layerHeight}} en {{ui:layerCheck.nozzle}} bovenaan; de grenzen staan onder {{ui:layerCheck.advanced}}. Plekken onder 0,05 mm², zoals een punt of de laatste laag, worden niet beoordeeld. De controle loopt op de achtergrond met een balk; {{ui:layerCheck.stop}} stopt haar meteen.
+
+Klik op een bevinding: de **laagweergave** opent op de eerste laag die het betreft, de camera gaat naar de plek, de plek wordt op de laag rood of geel gekleurd, en de lagen eronder blijven zichtbaar. De schuif staat rechtop naast een profiel van de doorsnede over de hoogte; streepjes ernaast tonen waar bevindingen zijn, een klik op een streepje springt erheen. Op de schuif gaan [[↑]] en [[↓]] één laag verder, [[Page Up]] en [[Page Down]] tien, [[Home]] en [[End]] gaan naar de uiteinden, [[Space]] speelt af, [[N]] gaat naar de volgende bevinding en [[Shift+N]] naar de vorige. {{ui:layerCheck.view.mode}} toont {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} of {{ui:layerCheck.view.mode.range}}; de lagen die nog komen, kunnen als een vage schaduw verschijnen. Waar Layerling een gereedschap voor de bevinding heeft, opent een knop het: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} of {{ui:finding.action.supportRib}}. Na een wijziging is de lijst gemarkeerd als verouderd tot je op {{ui:layerCheck.checkAgain}} klikt. Het venster sluiten zet de camera terug waar ze was. Dit is geen slicervoorbeeld: steun, vulling en printtijd komen uit je slicer.
 
 ## Als je klaar bent
 

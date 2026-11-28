@@ -1,3 +1,4 @@
+import { pressedKey } from "@/lib/keyPressed";
 import { escapeWasHandled } from "@/lib/escapeHandled";
 
 /** What the editor does for each key in sketch mode; the key handling itself lives here. */
@@ -29,7 +30,7 @@ const SKETCH_SWALLOWED_CTRL_KEYS = new Set(["h", "g", "e"]);
 
 /** The editor's keys in sketch mode, as in the 3D editor where the two share a meaning. */
 export function handleSketchEditorKey(event: KeyboardEvent, actions: SketchEditorKeyActions) {
-  const key = (event.key ?? "").toLowerCase();
+  const key = pressedKey(event);
   const shortcut = event.ctrlKey || event.metaKey;
   const run = (action: () => void) => {
     event.preventDefault();
@@ -54,9 +55,9 @@ export function handleSketchEditorKey(event: KeyboardEvent, actions: SketchEdito
     else if (key === "i" && !event.shiftKey) run(actions.addImage);
     else if (SKETCH_SWALLOWED_CTRL_KEYS.has(key)) event.preventDefault();
   } else if (!shortcut && !event.altKey) {
-    // Plain letters by their position as well, as before.
-    if (event.code === "KeyR" || key === "r") run(actions.rotate45);
+    // By the letter, as every other key (a layout in another script is already read by the key's place).
+    if (key === "r") run(actions.rotate45);
     // Shift+N shows or hides the notes, as in 3D; N alone places one.
-    else if (event.code === "KeyN" || key === "n") run(event.shiftKey ? actions.toggleNotes : actions.toggleNoteTool);
+    else if (key === "n") run(event.shiftKey ? actions.toggleNotes : actions.toggleNoteTool);
   }
 }

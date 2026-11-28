@@ -46,7 +46,7 @@ Alcune regole pratiche per scegliere l’orientamento:
 
 Nel menu accanto all’occhio ({{ui:editor.group.visibility}}), attiva **Mostra sbalzi** per visualizzarli. Le facce rivolte verso il basso con un’inclinazione superiore a 45° vengono tratteggiate in rosso e bianco: sono le zone in cui la stampante potrebbe aver bisogno di supporti. Le superfici appoggiate sul piatto restano senza tratteggio. Durante la progettazione puoi così verificare se una sfera, un arco o un foro orizzontale si stampa senza supporti; il [foro teardrop](chapter:threads-and-mechanics) è pensato proprio per questo. Ruota il pezzo o appoggialo su un’altra faccia con {{ui:editor.tool.layFlat}}: il tratteggio si aggiorna subito.
 
-Nelle impostazioni, sotto {{ui:workspace.appearance}}, imposta l’inclinazione massima gestita dalla tua stampante: da 30° (prudente) a 70° (per stampanti con un buon raffreddamento del pezzo). Anche una faccia appoggiata a un altro corpo viene segnalata: layerling considera solo la faccia in sé.
+Nelle impostazioni, sotto {{ui:workspace.appearance}}, imposta l’inclinazione massima gestita dalla tua stampante: da 30° (prudente) a 70° (per stampanti con un buon raffreddamento del pezzo). Una faccia che si trova dentro un altro corpo o vi è appoggiata può restare tratteggiata, ma non conta nelle cifre sotto la vista né nel controllo di stampa: viene stampata come l’interno di quel corpo.
 
 ## Nervature di supporto per un pezzo inclinato
 
@@ -79,6 +79,17 @@ Con più stampanti, scegli prima in {{ui:workspace.printer}} quella su cui stamp
 
 Da quel momento i nuovi utilizzi partono dal gioco invece che dal valore predefinito: {{ui:lid.gap}} e {{ui:lid.hingePinPlay}} nello strumento {{ui:editor.tool.lid}}, il gioco di una nuova {{ui:shape.dovetail}} e di un nuovo {{ui:shape.snapFit}}, {{ui:prop.clearance}} di un nuovo dado o foro filettato – il doppio del gioco, perché è lo spazio su tutto il diametro – e {{ui:clearance.threshold}} in {{ui:editor.tool.clearance}}. Lo stesso vale per il {{ui:split.connectorClearance}} di spine, perni e code di rondine in {{ui:editor.tool.split}}. Finché un campo così mantiene quel valore, “{{ui:printerPlay.fromFitTest}}” accanto dice da dove viene il numero. Una cerniera stampata in un pezzo e le articolazioni dello strumento {{ui:editor.tool.flexi}} mantengono i loro 0,4 mm: stampate in un pezzo unico, le loro fessure devono restare aperte anche tra gli strati, e questo un perno stampato a parte non lo misura. Lo spazio per inserire a pressione un magnete o una chiave Gridfinity e lo spazio per una presa o una scheda acquistate mantengono anch'essi i propri valori. I corpi già presenti in un progetto non cambiano mai, e nemmeno un progetto che apri.
 
+## Controllare le misure su carta
+
+Un pezzo che deve adattarsi a qualcosa - una ventola, una scheda, uno schema di fori - si controlla in fretta su carta prima di stamparlo in 3D. Un foglio richiede pochi secondi; una stampa di prova costa tempo e filamento, e se una misura è sbagliata va rifatta.
+
+1. Seleziona il pezzo, fai clic su {{ui:editor.export}} e scegli il formato **2D**, poi PDF.
+2. In {{ui:export.drawing.paper}} scegli la carta della tua stampante, A4, A3, US Letter o US Tabloid. Un disegno più grande viene diviso su più pagine.
+3. Stampa al 100 % o a «dimensioni effettive», mai con «adatta alla pagina».
+4. Misura con un righello una quota complessiva sul foglio. Se coincide con il numero indicato, la stampa è in scala: appoggiaci il pezzo reale.
+
+La carta non mostra le deviazioni della tua stampante 3D: la plastica si ritira un po' e i fori risultano più stretti. Lo mostra la prova di accoppiamento più sopra. Altro sul disegno in [File, salvataggio e condivisione](chapter:files-and-saving).
+
 ## Controllare la stampa
 
 {{ui:editor.tool.printCheck}}, accanto a {{ui:editor.tool.clearance}} in {{ui:editor.group.combine}}, esamina gli oggetti selezionati, o tutti quelli visibili se non è selezionato nulla, e dice in una finestra cosa andrebbe storto in stampa. Ognuna delle sue cinque righe è verde se non ha trovato nulla, e arancione con cosa e dove se ha trovato qualcosa:
@@ -92,6 +103,14 @@ Da quel momento i nuovi utilizzi partono dal gioco invece che dal valore predefi
 ![Una vaschetta la cui parete destra è spessa solo 0,6 mm: Controlla la stampa la colora di rosso e la segnala nella finestra.](shot:print-check)
 
 {{ui:printCheck.show}} su una riga porta lì la telecamera; seleziona le parti sospese, quelle con poco appoggio e le mesh aperte, e per le sporgenze attiva **Mostra sbalzi**. I corpi che si sovrappongono vengono controllati uniti, come li unisce lo slicer. Se modifichi il progetto mentre la finestra è aperta, compare {{ui:printCheck.stale}}; fai clic lì o su {{ui:printCheck.checkAgain}}. [[Esc]] chiude la finestra. Il progetto non cambia. Un'IA fa lo stesso controllo con `layerling_check_print`. La finestra controlla soltanto, non stampa né salva nulla: per stampare, esporta il progetto per lo slicer con {{ui:editor.export}} nel gruppo {{ui:editor.group.file}}. {{ui:printCheck.openExport}} nella finestra chiude il controllo e apre l'esportazione.
+
+### Analisi di stampa e vista degli strati
+
+{{ui:editor.tool.layerCheck}}, accanto a {{ui:editor.tool.printCheck}}, fa un passo in più: taglia gli oggetti selezionati (o tutti quelli visibili) negli strati che la stampante deposita e confronta ogni strato con quello sotto, tutto in una volta. Non devi sfogliare gli strati per trovare un problema: la finestra elenca i suoi **risultati**, prima i problemi (rosso), poi le indicazioni (giallo), dal basso verso l'alto. Ogni riga dice dove e quanto è grave, per esempio "Strati 83–97 (16,6–19,4 mm): Sporgenza 62°, 1,4 cm²", e cosa aiuta. Strati consecutivi con lo stesso problema nello stesso punto formano un solo risultato.
+
+Prima di guardare gli strati controlla l'insieme: una parte che entra nel piano di stampa ({{ui:finding.kind.inBed}}; gli strati sotto il piano di lavoro non vengono contati), una parte sospesa sopra di esso, una mesh non chiusa, una parte più grande della stampante scelta nelle impostazioni. Poi, strato per strato: {{ui:finding.kind.unsupported}} (un punto che inizia senza niente sotto, come i bracci di una T), {{ui:finding.kind.overhang}} (un'indicazione da 45°, un problema da 60° dalla verticale), {{ui:finding.kind.bridge}} (un'indicazione da una campata di 10 mm), {{ui:finding.kind.thinWall}} (sotto due linee dell'ugello), {{ui:finding.kind.smallIsland}} (un punto separato sotto 2 mm² che prosegue per 2 mm o più) e {{ui:finding.kind.adhesion}}. Scegli in alto {{ui:layerCheck.layerHeight}} e {{ui:layerCheck.nozzle}}; i limiti sono sotto {{ui:layerCheck.advanced}}. I punti sotto 0,05 mm², come una punta o l'ultimo strato, non vengono valutati. Il controllo gira in background con una barra; {{ui:layerCheck.stop}} lo ferma subito.
+
+Fai clic su un risultato: la **vista degli strati** si apre al primo strato interessato, la telecamera va sul punto, il punto viene colorato di rosso o di giallo sullo strato e gli strati sotto restano visibili. Il cursore sta in verticale accanto a un profilo della sezione lungo l'altezza; i segni al suo lato mostrano dove sono i risultati, e un clic su uno ci salta. Sul cursore, [[↑]] e [[↓]] spostano di uno strato, [[Page Up]] e [[Page Down]] di dieci, [[Home]] e [[End]] vanno alle estremità, [[Space]] riproduce, [[N]] va al risultato successivo e [[Shift+N]] a quello precedente. {{ui:layerCheck.view.mode}} mostra {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} o {{ui:layerCheck.view.mode.range}}; gli strati ancora da venire possono comparire come un'ombra leggera. Dove Layerling ha uno strumento per il risultato, un pulsante lo apre: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} o {{ui:finding.action.supportRib}}. Dopo una modifica l'elenco viene segnato come non aggiornato finché non fai clic su {{ui:layerCheck.checkAgain}}. Chiudendo la finestra la telecamera torna dov'era. Non è un'anteprima dello slicer: supporti, riempimento e tempo di stampa vengono dal tuo slicer.
 
 ## Quando il pezzo è pronto
 

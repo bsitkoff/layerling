@@ -46,7 +46,7 @@ Et par tommelfingerregler for retning:
 
 I menuen ved siden af øjet ({{ui:editor.group.visibility}}) slår **Vis overhæng** overhængene til. Hver flade der peger nedad stejlere end 45° skraveres så rød og hvid - det er der printeren ville have brug for støtte. Hvad der hviler på pladen forbliver klart. Så ser du mens du designer om en kugle, en bue eller et vandret hul printer uden støtte; [dråbehullet](chapter:threads-and-mechanics) er lavet netop til det. Vend delen eller læg den på en anden flade med {{ui:editor.tool.layFlat}}, og skraveringen følger med det samme.
 
-Hvor stejlt din printer klarer sættes i indstillingerne under {{ui:workspace.appearance}}: fra 30° (forsigtig) til 70° (for printere med god delkøling). En flade der hviler på en anden form markeres stadig - layerling kigger kun på selve fladen.
+Hvor stejlt din printer klarer sættes i indstillingerne under {{ui:workspace.appearance}}: fra 30° (forsigtig) til 70° (for printere med god delkøling). En flade, der ligger inde i en anden form eller hviler på den, kan stadig være skraveret, men den tæller ikke med i tallene under visningen eller i printtjekket: den printes som det indre af den anden form.
 
 ## Støtteribber til en skrå del
 
@@ -79,6 +79,17 @@ Med flere printere vælger du først den, du printer på, under {{ui:workspace.p
 
 Fra da af starter nye anvendelser med spillerummet i stedet for den indbyggede værdi: {{ui:lid.gap}} og {{ui:lid.hingePinPlay}} i værktøjet {{ui:editor.tool.lid}}, spillerummet for en ny {{ui:shape.dovetail}} og {{ui:shape.snapFit}}, {{ui:prop.clearance}} for en ny møtrik eller et nyt gevindhul – det dobbelte spillerum, da det er pladsen over hele diameteren – og {{ui:clearance.threshold}} i {{ui:editor.tool.clearance}}. Det samme gælder {{ui:split.connectorClearance}} for dyvler, tappe og svalehaler i {{ui:editor.tool.split}}. Så længe et sådant felt stadig har den værdi, siger "{{ui:printerPlay.fromFitTest}}" ved siden af, hvor tallet kommer fra. Et hængsel, der printes i ét stykke, og leddene fra værktøjet {{ui:editor.tool.flexi}} beholder deres 0,4 mm: printet i ét stykke skal deres spalter også holdes åbne mellem lagene, og det måler en stift, der er printet for sig, ikke. Plads til at presse en magnet eller en Gridfinity-nøgle i og plads til et købt stik eller print beholder også deres egne værdier. Legemer, der allerede er i et design, ændrer sig aldrig, og det gør et design, du åbner, heller ikke.
 
+## Kontrollér målene på papir
+
+En del, der skal passe til noget - en ventilator, et printkort, et hulmønster - kontrolleres hurtigt på papir, før du printer den i 3D. Et ark papir tager sekunder; et prøveprint koster tid og filament, og passer et mål ikke, skal det printes igen.
+
+1. Vælg delen, klik på {{ui:editor.export}}, og vælg formatet **2D** og derefter PDF.
+2. Vælg under {{ui:export.drawing.paper}} papiret i din printer, A4, A3, US Letter eller US Tabloid. En større tegning fordeles på flere sider.
+3. Print i 100 % eller "faktisk størrelse", aldrig "tilpas til side".
+4. Mål et samlet mål på arket med en lineal. Passer det med tallet ved siden af, er udskriften i sand størrelse: læg den rigtige del på.
+
+Papiret viser ikke, hvordan din 3D-printer afviger: plasten krymper lidt, og huller bliver snævrere. Det viser pasningstesten ovenfor. Mere om tegningen i [Filer, lagring og deling](chapter:files-and-saving).
+
 ## Tjek printet
 
 {{ui:editor.tool.printCheck}} ved siden af {{ui:editor.tool.clearance}} under {{ui:editor.group.combine}} ser på de valgte objekter, eller på alle synlige, når intet er valgt, og fortæller i ét vindue, hvad der ville gå galt ved print. Hver af dets fem linjer er grøn, når den intet fandt, og orange med hvad og hvor, når den fandt noget:
@@ -92,6 +103,14 @@ Fra da af starter nye anvendelser med spillerummet i stedet for den indbyggede v
 ![En bakke, hvis højre væg kun er 0,6 mm tyk: Tjek print maler den rød og nævner den i vinduet.](shot:print-check)
 
 {{ui:printCheck.show}} ved en linje fører kameraet derhen; den vælger de svævende dele, dem med lille kontakt og de åbne mesh, og ved overhængene slår den **Vis overhæng** til. Legemer, der overlapper, tjekkes samlet, som sliceren samler dem. Ændrer du modellen, mens vinduet er åbent, står der {{ui:printCheck.stale}}; klik på det eller på {{ui:printCheck.checkAgain}}. [[Esc]] lukker vinduet. Intet i modellen ændres. En AI laver samme tjek med `layerling_check_print`. Vinduet tjekker kun, det printer og gemmer ikke noget: For at printe eksporterer du modellen til din slicer med {{ui:editor.export}} i gruppen {{ui:editor.group.file}}. {{ui:printCheck.openExport}} i vinduet lukker tjekket og åbner eksporten.
+
+### Printanalyse og lagvisning
+
+{{ui:editor.tool.layerCheck}}, ved siden af {{ui:editor.tool.printCheck}}, går et skridt videre: den skærer de valgte objekter (eller alle synlige) i de lag, din printer lægger, og sammenligner hvert lag med laget nedenunder, alt sammen på én gang. Du behøver ikke bladre gennem lagene for at finde en fejl: vinduet lister sine **fund**, fejlene (røde) først og så bemærkningerne (gule), fra bunden og op. Hver linje siger hvor og hvor slemt, for eksempel "Lag 83–97 (16,6–19,4 mm): Overhæng 62°, 1,4 cm²", og hvad der hjælper. Lag efter hinanden med samme problem på samme sted bliver til ét fund.
+
+Før den ser på lagene tjekker den det hele: en del, der rækker ned i printpladen ({{ui:finding.kind.inBed}}; lag under arbejdsplanet tælles ikke med), en del, der svæver over arbejdsplanet, et mesh, der ikke er lukket, en del, der er større end printeren i indstillingerne. Så, lag for lag: {{ui:finding.kind.unsupported}} (et sted, der begynder med intet under sig, som armene på et T), {{ui:finding.kind.overhang}} (en bemærkning fra 45°, en fejl fra 60° fra lodret), {{ui:finding.kind.bridge}} (en bemærkning fra en spændvidde på 10 mm), {{ui:finding.kind.thinWall}} (under to linjer fra dysen), {{ui:finding.kind.smallIsland}} (et løst stykke under 2 mm², der fortsætter i 2 mm eller mere) og {{ui:finding.kind.adhesion}}. Vælg {{ui:layerCheck.layerHeight}} og {{ui:layerCheck.nozzle}} øverst; grænserne står under {{ui:layerCheck.advanced}}. Steder under 0,05 mm², som en spids eller det sidste lag, vurderes ikke. Tjekket kører i baggrunden med en bjælke; {{ui:layerCheck.stop}} stopper det med det samme.
+
+Klik på et fund: **lagvisningen** åbner ved det første lag, det gælder, kameraet flytter sig hen til stedet, stedet males rødt eller gult på laget, og lagene nedenunder bliver synlige. Skyderen står lodret ved siden af et profil af tværsnittet over højden; mærker ved siden af den viser, hvor fundene er, og et klik på et springer dertil. På skyderen flytter [[↑]] og [[↓]] ét lag, [[Page Up]] og [[Page Down]] ti, [[Home]] og [[End]] går til enderne, [[Mellemrum]] afspiller, [[N]] går til næste fund og [[Shift]]+[[N]] til det forrige. {{ui:layerCheck.view.mode}} viser {{ui:layerCheck.view.mode.upTo}}, {{ui:layerCheck.view.mode.only}} eller {{ui:layerCheck.view.mode.range}}; de kommende lag kan vises som en svag skygge. Hvor Layerling har et værktøj til fundet, åbner en knap det: {{ui:finding.action.dropToPlate}}, {{ui:finding.action.layFlat}} eller {{ui:finding.action.supportRib}}. Efter en ændring er listen markeret som forældet, indtil du klikker på {{ui:layerCheck.checkAgain}}. Når vinduet lukkes, kommer kameraet tilbage, hvor det var. Det er ikke en forhåndsvisning fra sliceren: støtte, infill og printtid får du fra din slicer.
 
 ## Når du er klar
 

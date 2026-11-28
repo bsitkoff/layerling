@@ -5,6 +5,10 @@ import { useState } from "react";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
 import { Check, LoaderCircle, X } from "lucide-react";
+import { MAX_LID_DRAW_CLAMP, MAX_LID_DRAW_WIDTH, MIN_LID_DRAW_CLAMP, MIN_LID_DRAW_WIDTH, lidDrawLatchMeasures } from "@/lib/lidDrawLatch";
+import { MAX_LID_TURN_LENGTH, MIN_LID_TURN_LENGTH, lidTurnButtonMeasures } from "@/lib/lidTurnButton";
+import { IconOptionSelector } from "@/components/workplane/IconOptionSelector";
+import { LidLatchPicture } from "@/components/workplane/LidLatchPictures";
 import { EdgeModifierSlider } from "@/components/workplane/EdgeModifierPanel";
 import {
   LID_FITS,
@@ -12,6 +16,9 @@ import {
   LID_HINGE_SIDES,
   LID_HINGE_STYLES,
   LID_HINGE_TYPES,
+  LID_CORNER_SCREW_FASTENERS,
+  LID_CORNER_SCREW_HEADS,
+  LID_CORNER_SCREW_SIZES,
   LID_MAGNET_SIZES,
   LID_THREAD_STANDARDS,
   LID_THREAD_STANDARD_SPECS,
@@ -65,12 +72,31 @@ import {
   lidFlipTopFits,
   lidHandleFits,
   lidLatchesFit,
+  lidStackTopFits,
+  LID_LATCH_STYLES,
+  type LidLatchStyle,
+  MAX_LID_SNAP_UNDERCUT,
+  MIN_LID_SNAP_UNDERCUT,
+  lidSnapHookArm,
+  MAX_LID_BOLT_DIAMETER,
+  MAX_LID_BOLT_PLAY,
+  MAX_LID_BOLT_TRAVEL,
+  MAX_LID_LATCH_LABEL,
+  MAX_LID_SLIDER_PLAY,
+  MAX_LID_SLIDER_WIDTH,
+  MIN_LID_BOLT_DIAMETER,
+  MIN_LID_BOLT_PLAY,
+  MIN_LID_BOLT_TRAVEL,
+  MIN_LID_SLIDER_PLAY,
+  MIN_LID_SLIDER_WIDTH,
   lidNeckDiameter,
   lidNeckFit,
   lidTakesExtras,
   lidTakesMagnets,
   lidStandardThread,
   lidTetherFits,
+  cornerScrewPlan,
+  lidThicknessForCornerScrews,
   lidThicknessForMagnets,
   lidThread,
   lidTopEdgeFits,
@@ -78,6 +104,9 @@ import {
   normalizeLidOptions,
   slideFrameNeeded,
   type LidOptions,
+  LID_LABEL_SIDES,
+  MAX_LID_LABEL_LENGTH,
+  lidLabelsFit,
 } from "@/lib/lidTool";
 import { MAX_LID_LATCHES, MAX_LID_LATCH_GRIP, MAX_LID_LATCH_WIDTH, MIN_LID_LATCH_GRIP, MIN_LID_LATCH_WIDTH, lidLatchMeasures } from "@/lib/lidLatch";
 import { numberLocale, t } from "@/lib/i18n";
@@ -100,7 +129,9 @@ import type { WorkplaneWorkspaceSettings } from "@/types/layerling";
  * for a round body too, with an L-shaped slot inside its rim for each of the lugs on the outside of the body's top: pushed
  * down and turned, it locks, as far as its lugs give or as far as set, up to a quarter turn. A slide-in lid (Discussion #1443) is a plate for a box that slides in through the wall picked,
  * its edges in grooves in the other three, like a pencil box's; its click bump and finger grip are its own; with a frame it sits lower, the walls round it at their full height, and goes in through a slot. A screw or bayonet lid can have a tether that keeps the cap with the body when it is off (asked in the
- * Layerling User Group on Facebook), or be a flip-top: a flap in its plate opens a round opening to pour from.
+ * Layerling User Group on Facebook), or be a flip-top: a flap in its plate opens a round opening to pour from. While the
+ * panel is open, a grey preview shows the lid the settings would make beside the body, with its loose parts and what goes
+ * onto the body (Discussion #2130), and follows every change a moment later; it can be switched off.
  */
 export function LidPanel({
   targetName,
@@ -112,6 +143,11 @@ export function LidPanel({
   onApply,
   onCancel,
   neck = null,
+  rooms = null,
+  replaces = false,
+  otherEnd = false,
+  onChangeRooms,
+  preview = null,
 }: {
   targetName: string;
   settings: LidOptions;
@@ -127,6 +163,22 @@ export function LidPanel({
    * body that button cannot resize (`lidNeckFitPatch`); `fitting` while it does.
    */
   neck?: { top: { outer: number; inner: number } | null | undefined; fit: number | null; fitting: boolean; onFit: () => void } | null;
+  /**
+   * With labels, the body's compartments as Make lid numbers them (`lidRoomsForShapes`), seen from above: undefined while
+   * they are measured, null for a body without an opening at the top.
+   */
+  rooms?: { outline: [number, number][][]; rooms: { points: [number, number][]; centre: [number, number] }[] } | null;
+  /** The body has a lid from this tool already: the panel starts from its settings, and Apply changes that lid. */
+  replaces?: boolean;
+  /** The body has a lid on its other end only (it was turned over since): Apply makes a second lid, for this end. */
+  otherEnd?: boolean;
+  /** Opens Hollow on the box to change its compartments: offered for a box Hollow can hollow again. */
+  onChangeRooms?: () => void;
+  /**
+   * The live preview (Discussion #2130): whether it shows, whether the next one is being worked out, whether one is
+   * shown, and why there is none (the reason Make lid would give), with the switch.
+   */
+  preview?: { on: boolean; working: boolean; shown: boolean; note: string | null; onToggle: (on: boolean) => void; onShow: () => void } | null;
 }) {
   useLanguage();
   // The gap and the pin's play say when they are still what the printer's play gave them (printerPlay.ts).
@@ -135,17 +187,24 @@ export function LidPanel({
   // A magnet needs its pocket and a skin above it in the plate: a thinner plate is made thick enough for it.
   // Raised, it says so under the plate's thickness until that is set by hand; set thinner by hand, it says what is needed.
   const [raised, setRaised] = useState(false);
-  const withMagnet = (patch: Partial<LidOptions>) => {
+  // Screws in the corners (Discussion #1938) go the same way: a countersunk head needs its cone and some hole below it.
+  // They sit where the magnets would and hold the lid down all round, so switching them on switches magnets and a hinge
+  // off, and either of those switches the screws off.
+  const withMagnet = (given: Partial<LidOptions>) => {
+    const patch: Partial<LidOptions> = given.cornerScrews
+      ? { ...given, ...(settings.magnets ? { magnets: false } : {}), ...(settings.hinge ? { hinge: false } : {}) }
+      : (given.magnets || given.hinge) && settings.cornerScrews ? { ...given, cornerScrews: false } : given;
     const next = { ...settings, ...patch };
-    const thickness = lidThicknessForMagnets(next);
-    const raise = next.magnets && settings.thickness < thickness;
+    const thickness = next.cornerScrews ? lidThicknessForCornerScrews(next) : lidThicknessForMagnets(next);
+    const raise = (next.magnets || next.cornerScrews) && settings.thickness < thickness;
     if (raise) setRaised(true);
     onChange(raise ? { ...patch, thickness } : patch);
   };
-  const needed = lidThicknessForMagnets(settings);
+  const needed = settings.cornerScrews ? lidThicknessForCornerScrews(settings) : lidThicknessForMagnets(settings);
   // A slide-in lid takes no magnets: its plate lies between the walls, with no rim under it for their pockets.
   const magnetsFit = lidTakesMagnets(settings);
-  const tooThin = settings.magnets && magnetsFit && settings.thickness < needed - 1e-9;
+  const cornerScrews = settings.cornerScrews && magnetsFit;
+  const tooThin = (settings.magnets || settings.cornerScrews) && magnetsFit && settings.thickness < needed - 1e-9;
   const millimetres = (value: number) => value.toLocaleString(numberLocale());
   // A rim round the outside would hit the back wall as the lid swings open: the hinge goes with a lip or a flat lid.
   const hingeFits = LID_HINGE_TYPES.includes(settings.type);
@@ -193,6 +252,8 @@ export function LidPanel({
         <span>{t("lid.help")}</span>
       </div>
 
+      {replaces ? <span className="shell-openings-summary" role="status" data-testid="lid-replaces">{t("lid.replacesHint")}</span> : null}
+      {otherEnd && !replaces ? <span className="shell-openings-summary" role="status" data-testid="lid-other-end">{t("lid.otherEndHint")}</span> : null}
       <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.type")}>
         <span>{t("lid.type")}</span>
         <div className="shell-opening-options">
@@ -279,9 +340,9 @@ export function LidPanel({
         }}
       />
       {tooThin ? (
-        <span className="shell-openings-summary" role="status">{t("lid.error.magnetsThinLid", { thickness: millimetres(needed) })}</span>
-      ) : settings.magnets && magnetsFit && raised ? (
-        <span className="shell-openings-summary" role="status">{t("lid.magnetsThicknessRaised", { thickness: millimetres(settings.thickness) })}</span>
+        <span className="shell-openings-summary" role="status">{t(cornerScrews ? "lid.error.cornerScrewsThinLid" : "lid.error.magnetsThinLid", { thickness: millimetres(needed) })}</span>
+      ) : (settings.magnets || settings.cornerScrews) && magnetsFit && raised ? (
+        <span className="shell-openings-summary" role="status">{t(cornerScrews ? "lid.cornerScrewsThicknessRaised" : "lid.magnetsThicknessRaised", { thickness: millimetres(settings.thickness) })}</span>
       ) : null}
 
       {settings.type === "flat" ? null : (<>
@@ -629,11 +690,63 @@ export function LidPanel({
         <span className="shell-openings-summary">{t("lid.magnetsHint")}</span>
       </>) : null}
 
+      {/* Screws in the corners (Discussion #1938): posts in the body for inserts or screws, and holes for them in the lid. */}
       <label className="edge-modifier-field offset-copy">
-        <input type="checkbox" checked={settings.hinge && hingeFits} disabled={busy || !hingeFits} onChange={(event) => onChange({ hinge: event.target.checked })} />
+        <input type="checkbox" checked={cornerScrews} disabled={busy || !magnetsFit} onChange={(event) => withMagnet({ cornerScrews: event.target.checked })} />
+        <span>{t("lid.cornerScrews")}</span>
+      </label>
+      {cornerScrews ? (<>
+        <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.cornerScrewFastener")}>
+          <span>{t("lid.cornerScrewFastener")}</span>
+          <div className="shell-opening-options">
+            {LID_CORNER_SCREW_FASTENERS.map((fastener) => (
+              <button key={fastener} type="button" role="radio" aria-checked={settings.cornerScrewFastener === fastener} className={settings.cornerScrewFastener === fastener ? "active" : ""} disabled={busy} onClick={() => withMagnet({ cornerScrewFastener: fastener })}>
+                {t(`lid.cornerScrewFastener.${fastener}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.cornerScrewSize")}>
+          <span>{t("lid.cornerScrewSize")}</span>
+          <div className="shell-opening-options">
+            {LID_CORNER_SCREW_SIZES.map((size) => (
+              <button key={size} type="button" role="radio" aria-checked={settings.cornerScrewSize === size} className={settings.cornerScrewSize === size ? "active" : ""} disabled={busy} onClick={() => withMagnet({ cornerScrewSize: size })}>
+                {size}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.cornerScrewHead")}>
+          <span>{t("lid.cornerScrewHead")}</span>
+          <div className="shell-opening-options">
+            {LID_CORNER_SCREW_HEADS.map((head) => (
+              <button key={head} type="button" role="radio" aria-checked={settings.cornerScrewHead === head} className={settings.cornerScrewHead === head ? "active" : ""} disabled={busy} onClick={() => withMagnet({ cornerScrewHead: head })}>
+                {t(`lid.cornerScrewHead.${head}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <span className="shell-openings-summary">{t("lid.cornerScrewsHint", { hole: millimetres(cornerScrewPlan(settings).hole), depth: millimetres(cornerScrewPlan(settings).depth) })}</span>
+      </>) : null}
+
+      <label className="edge-modifier-field offset-copy">
+        <input type="checkbox" checked={settings.hinge && hingeFits} disabled={busy || !hingeFits} onChange={(event) => withMagnet({ hinge: event.target.checked })} />
         <span>{t("lid.hinge")}</span>
       </label>
       {!hingeFits && extras && !slide ? <span className="shell-openings-summary">{t("lid.hingeTypeHint")}</span> : null}
+      {/* An opening right through the body, such as a tube's bore in the middle of a round box, stays open in the lid (Discussion #1988). */}
+      <label className="edge-modifier-field offset-copy" title={t("lid.leaveOpeningsHint")}>
+        <input type="checkbox" checked={settings.leaveOpenings} disabled={busy} onChange={(event) => onChange({ leaveOpenings: event.target.checked })} />
+        <span>{t("lid.leaveOpenings")}</span>
+      </label>
+      {/* A stacking top: the lid prints upright with a foot and carries the next stackable box in a tray on top. */}
+      {lidStackTopFits(settings) ? (<>
+        <label className="edge-modifier-field offset-copy">
+          <input type="checkbox" checked={settings.stackTop} disabled={busy} onChange={(event) => onChange({ stackTop: event.target.checked })} />
+          <span>{t("lid.stackTop")}</span>
+        </label>
+        {settings.stackTop ? <span className="shell-openings-summary">{t("lid.stackTopHint")} {t("lid.outcomeUpright")}</span> : null}
+      </>) : null}
       {settings.hinge && hingeFits ? (<>
         {/* Where it sits: behind the back, in the wall (the box keeps its size), or a lid that turns on two pins. */}
         <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.hingeStyle")}>
@@ -758,35 +871,83 @@ export function LidPanel({
         />
         {!latchesFit ? <span className="shell-openings-summary">{t("lid.error.latchLidType")}</span> : null}
         {settings.latches > 0 && latchesFit ? (<>
+          {/* The kinds as picture tiles, as the shape card's: a side section of each, closed, its own part in the accent colour. */}
+          <IconOptionSelector
+            label={t("lid.latchStyle")}
+            options={LID_LATCH_STYLES.map((style) => ({ value: style, label: t(`lid.latchStyle.${style}`), preview: <LidLatchPicture kind={style} /> }))}
+            value={settings.latchStyle}
+            columns={3}
+            disabled={busy}
+            onChange={(style) => onChange({ latchStyle: style as LidLatchStyle })}
+          />
           {settings.hinge ? null : (
             <label className="edge-modifier-field offset-copy">
               <input type="checkbox" checked={settings.latchBack} disabled={busy} onChange={(event) => onChange({ latchBack: event.target.checked })} />
               <span>{t("lid.latchBack")}</span>
             </label>
           )}
-          <EdgeModifierSlider
-            label={t("lid.latchWidth")}
-            value={settings.latchWidth}
-            min={MIN_LID_LATCH_WIDTH}
-            max={MAX_LID_LATCH_WIDTH}
-            step={0.5}
-            workspace={workspace}
-            length
-            disabled={busy}
-            onChange={(value) => onChange({ latchWidth: value })}
-          />
-          <EdgeModifierSlider
-            label={t("lid.latchGrip")}
-            value={settings.latchGrip}
-            min={MIN_LID_LATCH_GRIP}
-            max={MAX_LID_LATCH_GRIP}
-            step={0.05}
-            workspace={workspace}
-            length
-            disabled={busy}
-            onChange={(value) => onChange({ latchGrip: value })}
-          />
-          <span className="shell-openings-summary">{t(settings.hinge ? "lid.latchHintHinge" : "lid.latchHint", { pin: millimetres(Math.round(2 * lidLatchMeasures(settings.latchWidth, settings.latchGrip).pin * 10) / 10) })}</span>
+          {settings.latchStyle === "bolt" ? (<>
+            <EdgeModifierSlider label={t("lid.boltDiameter")} value={settings.boltDiameter} min={MIN_LID_BOLT_DIAMETER} max={MAX_LID_BOLT_DIAMETER} step={0.5} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ boltDiameter: value })} />
+            <EdgeModifierSlider label={t("lid.boltTravel")} value={settings.boltTravel} min={MIN_LID_BOLT_TRAVEL} max={MAX_LID_BOLT_TRAVEL} step={0.5} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ boltTravel: value })} />
+            <EdgeModifierSlider label={t("lid.boltPlay")} value={settings.boltPlay} min={MIN_LID_BOLT_PLAY} max={MAX_LID_BOLT_PLAY} step={0.05} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ boltPlay: value })} />
+            <label className="edge-modifier-field lid-latch-label">
+              <span>{t("lid.latchLabel")}</span>
+              <input type="text" value={settings.latchLabel} maxLength={MAX_LID_LATCH_LABEL} disabled={busy} onChange={(event) => onChange({ latchLabel: event.target.value })} />
+            </label>
+            <span className="shell-openings-summary">{t("lid.boltHint")}</span>
+          </>) : settings.latchStyle === "slider" ? (<>
+            <EdgeModifierSlider label={t("lid.sliderWidth")} value={settings.sliderWidth} min={MIN_LID_SLIDER_WIDTH} max={MAX_LID_SLIDER_WIDTH} step={1} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ sliderWidth: value })} />
+            <EdgeModifierSlider label={t("lid.sliderPlay")} value={settings.sliderPlay} min={MIN_LID_SLIDER_PLAY} max={MAX_LID_SLIDER_PLAY} step={0.05} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ sliderPlay: value })} />
+            <label className="edge-modifier-field lid-latch-label">
+              <span>{t("lid.latchLabel")}</span>
+              <input type="text" value={settings.latchLabel} maxLength={MAX_LID_LATCH_LABEL} disabled={busy} onChange={(event) => onChange({ latchLabel: event.target.value })} />
+            </label>
+            <span className="shell-openings-summary">{t("lid.sliderHint")}</span>
+          </>) : settings.latchStyle === "snap" ? (<>
+            {/* Snap hooks (Discussion #2047): the shape library's snap-fit, printed with the lid. */}
+            <EdgeModifierSlider label={t("prop.snapFitWidth")} value={settings.latchWidth} min={MIN_LID_LATCH_WIDTH} max={MAX_LID_LATCH_WIDTH} step={0.5} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ latchWidth: value })} />
+            <EdgeModifierSlider label={t("lid.snapUndercut")} value={settings.snapUndercut} min={MIN_LID_SNAP_UNDERCUT} max={MAX_LID_SNAP_UNDERCUT} step={0.1} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ snapUndercut: value })} />
+            <span className="shell-openings-summary">{t("lid.snapHint", { arm: millimetres(lidSnapHookArm(settings.snapUndercut)) })}</span>
+          </>) : settings.latchStyle === "turn" ? (<>
+            {/* Turn buttons (Discussion #2047): a bar on a pin on a ledge below the rim, turned over the lid's edge. */}
+            <EdgeModifierSlider label={t("lid.turnLength")} value={settings.turnLength} min={MIN_LID_TURN_LENGTH} max={MAX_LID_TURN_LENGTH} step={1} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ turnLength: value })} />
+            <span className="shell-openings-summary">{t("lid.turnHint", { overlap: millimetres(Math.round(lidTurnButtonMeasures(settings.turnLength).overlap * 10) / 10) })}</span>
+          </>) : settings.latchStyle === "draw" ? (<>
+            {/* Draw latches (Discussion #2047): an over-centre toggle latch printed in place on the box. */}
+            <EdgeModifierSlider label={t("prop.snapFitWidth")} value={Math.max(MIN_LID_DRAW_WIDTH, settings.latchWidth)} min={MIN_LID_DRAW_WIDTH} max={MAX_LID_DRAW_WIDTH} step={0.5} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ latchWidth: value })} />
+            <EdgeModifierSlider label={t("lid.drawClamp")} value={settings.drawClamp} min={MIN_LID_DRAW_CLAMP} max={MAX_LID_DRAW_CLAMP} step={0.05} workspace={workspace} length disabled={busy} onChange={(value) => onChange({ drawClamp: value })} />
+            <span className="shell-openings-summary">{t("lid.drawHint", { pin: millimetres(Math.round(2 * lidDrawLatchMeasures(settings.latchWidth, settings.drawClamp).pin * 10) / 10) })}</span>
+          </>) : (<>
+            <EdgeModifierSlider
+              label={t("lid.latchWidth")}
+              value={settings.latchWidth}
+              min={MIN_LID_LATCH_WIDTH}
+              max={MAX_LID_LATCH_WIDTH}
+              step={0.5}
+              workspace={workspace}
+              length
+              disabled={busy}
+              onChange={(value) => onChange({ latchWidth: value })}
+            />
+            <EdgeModifierSlider
+              label={t("lid.latchGrip")}
+              value={settings.latchGrip}
+              min={MIN_LID_LATCH_GRIP}
+              max={MAX_LID_LATCH_GRIP}
+              step={0.05}
+              workspace={workspace}
+              length
+              disabled={busy}
+              onChange={(value) => onChange({ latchGrip: value })}
+            />
+            {settings.stackTop ? null : (
+              <label className="edge-modifier-field offset-copy">
+                <input type="checkbox" checked={settings.latchInPlace} disabled={busy} onChange={(event) => onChange({ latchInPlace: event.target.checked })} />
+                <span>{t("lid.latchInPlace")}</span>
+              </label>
+            )}
+            <span className="shell-openings-summary">{t(settings.latchInPlace && !settings.stackTop ? "lid.latchInPlaceHint" : settings.hinge ? "lid.latchHintHinge" : "lid.latchHint", { pin: millimetres(Math.round(2 * lidLatchMeasures(settings.latchWidth, settings.latchGrip).pin * 10) / 10) })}</span>
+          </>)}
         </>) : null}
       </>) : null}
 
@@ -838,6 +999,73 @@ export function LidPanel({
         ) : null}
       </div>
 
+      {/* A label for each compartment, cut into the plate: outside on its top, inside over the compartment. */}
+      {lidLabelsFit(settings) ? (
+        <div className="edge-modifier-field shell-openings lid-labels" data-testid="lid-labels">
+          <span>{t("lid.labels")}</span>
+          <div className="shell-opening-options" role="radiogroup" aria-label={t("lid.labels")}>
+            {LID_LABEL_SIDES.map((side) => (
+              <button
+                key={side}
+                type="button"
+                role="radio"
+                data-testid={`lid-label-side-${side}`}
+                aria-checked={settings.labelSide === side}
+                className={settings.labelSide === side ? "active" : ""}
+                disabled={busy}
+                onClick={() => onChange({ labelSide: side })}
+              >
+                {t(`lid.labelSide.${side}`)}
+              </button>
+            ))}
+          </div>
+          {settings.labelSide !== "none" ? (<>
+            {rooms === undefined ? <span className="shell-openings-summary" role="status">{t("lid.labelsMeasuring")}</span> : !rooms?.rooms.length ? <span className="shell-openings-summary" role="status">{t("lid.labelsNoRooms")}</span> : (<>
+              <LidRoomsPlan rooms={rooms} labels={settings.labels} />
+              {rooms.rooms.map((_, index) => (
+                <label className="lid-label-row" key={index}>
+                  <span>{t("lid.labelRoom", { number: index + 1 })}</span>
+                  <input
+                    type="text"
+                    data-testid={`lid-label-text-${index}`}
+                    value={settings.labels[index] ?? ""}
+                    maxLength={MAX_LID_LABEL_LENGTH}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const labels = Array.from({ length: Math.max(settings.labels.length, index + 1) }, (_unused, at) => (at === index ? event.target.value : settings.labels[at] ?? ""));
+                      onChange({ labels });
+                    }}
+                  />
+                </label>
+              ))}
+            </>)}
+            <span className="shell-openings-summary">{t(settings.stackTop ? "lid.labelsHintStack" : settings.labelSide === "outside" ? "lid.labelsHintOutside" : "lid.labelsHintInside")}</span>
+          </>) : null}
+          {onChangeRooms ? (
+            <button type="button" className="secondary lid-change-rooms" data-testid="lid-change-rooms" disabled={busy} onClick={onChangeRooms}>
+              {t("boxActions.hollow")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {preview ? (
+        <div className="lid-preview" data-testid="lid-preview">
+          <label className="edge-modifier-field offset-copy">
+            <input type="checkbox" checked={preview.on} disabled={busy} onChange={(event) => preview.onToggle(event.target.checked)} data-testid="lid-preview-toggle" />
+            <span>{t("lid.preview")}</span>
+          </label>
+          {preview.on ? (
+            <span className="shell-openings-summary lid-preview-status" role="status" data-testid="lid-preview-status">
+              {preview.working ? <LoaderCircle className="edge-modifier-spinner" size={13} aria-hidden="true" /> : null}
+              {preview.working ? t("lid.preview.working") : preview.note ? t("lid.preview.none", { reason: preview.note }) : preview.shown ? t("lid.preview.hint") : null}
+            </span>
+          ) : null}
+          {preview.on && preview.shown ? (
+            <button type="button" className="lid-preview-show" onClick={preview.onShow} data-testid="lid-preview-show">{t("lid.preview.show")}</button>
+          ) : null}
+        </div>
+      ) : null}
       {error ? <div className="edge-modifier-error" role="alert">{error}</div> : null}
       <div className="edge-modifier-footer">
         <button type="button" className="secondary" onClick={onCancel}>{t("common.cancel")}</button>
@@ -849,5 +1077,32 @@ export function LidPanel({
       </div>
       </>)}
     </MovableToolPanel>
+  );
+}
+
+/** The body from above with its compartments numbered as their labels are, each with its label where it has one. */
+function LidRoomsPlan({ rooms, labels }: { rooms: { outline: [number, number][][]; rooms: { points: [number, number][]; centre: [number, number] }[] }; labels: readonly string[] }) {
+  const all = [...rooms.outline.flat(), ...rooms.rooms.flatMap((room) => room.points)];
+  const minX = Math.min(...all.map(([x]) => x));
+  const maxX = Math.max(...all.map(([x]) => x));
+  const minZ = Math.min(...all.map(([, z]) => z));
+  const maxZ = Math.max(...all.map(([, z]) => z));
+  const width = Math.max(1, maxX - minX);
+  const depth = Math.max(1, maxZ - minZ);
+  const path = (points: readonly [number, number][]) => `M${points.map(([x, z]) => `${(x - minX).toFixed(2)} ${(z - minZ).toFixed(2)}`).join("L")}Z`;
+  // The numbers as large as the smallest compartment allows, in the drawing's own millimetres.
+  const letter = Math.max(2, Math.min(width, depth) / 9);
+  return (
+    <svg className="lid-rooms-plan" data-testid="lid-rooms-plan" viewBox={`${-1} ${-1} ${width + 2} ${depth + 2}`} role="img" aria-label={t("lid.labels")}>
+      <path className="lid-rooms-plan-body" d={rooms.outline.map(path).join("")} />
+      {rooms.rooms.map((room, index) => (
+        <g key={index}>
+          <path className="lid-rooms-plan-room" d={path(room.points)} />
+          <text x={room.centre[0] - minX} y={room.centre[1] - minZ} fontSize={letter} textAnchor="middle" dominantBaseline="central">
+            {labels[index]?.trim() ? `${index + 1} · ${labels[index].trim()}` : index + 1}
+          </text>
+        </g>
+      ))}
+    </svg>
   );
 }
