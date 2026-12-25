@@ -60,3 +60,22 @@ html[data-courseware-embed="on"] .property-card:not([data-help-section-all]):has
 html[data-courseware-embed="on"] .property-defaults-actions {
   display: none;
 }
+
+/*
+ * HELD WHILE A LAYERLING UNIT RUNS (added with 1.197.0; the Grade 8 unit ends Jan 15). These arrived after 1.165.2 and push
+ * controls students already know to a new place, or cover them. Hidden in lessons only. Between units, delete this block and
+ * the line in boxFrameProperties (ShapeInspector.tsx) to let them in, and update the tutorials that draw the view bar and the
+ * shape library.
+ */
+/* View bar: these three make it taller than a 768 px screen and shift every button below them. */
+html[data-courseware-embed="on"] .camera-controls .detail-control-group,
+html[data-courseware-embed="on"] .camera-controls button[aria-label="Sketch from face"],
+html[data-courseware-embed="on"] .camera-controls button[aria-label="Sketch from outline"],
+/* Shape library: the Roof tile moves every shape after Wedge along by one. */
+html[data-courseware-embed="on"] .shape-menu-item[data-favorite-id="shape-roof"],
+/* The small print about percentages under the sizes. */
+html[data-courseware-embed="on"] .field-input-hint,
+/* The "works offline" card sits on the shape panel, Snap Grid and Apply for its first 20 seconds. */
+html[data-courseware-embed="on"] .offline-ready-notice {
+  display: none;
+}
