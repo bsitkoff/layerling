@@ -35,30 +35,64 @@ function hasSpikeCorner(path: OrderedCadSketchPath): boolean {
   return false;
 }
 
-/** The area inside an outline as a flat prism `height` tall, the outline moved out by `delta` (in by a negative one). Null when the kernel cannot move it. */
-function filledLoop(cad: OcctKernel, path: OrderedCadSketchPath, delta: number, join: number, height: number): ShapeHandle | null {
-  const wire = pathWire(cad, path);
-  const base = cad.makeFace(wire);
-  if (delta === 0) return cad.extrude(base, 0, height, 0);
-  const offset = cad.offsetWire2D(wire, delta, join);
-  const face = cad.makeFace(offset);
-  // A long outline that runs close past itself, as a traced QR code does, can come out crossing itself: the fuse then drops
-  // the piece without a word and the rest is still a valid solid (#1195). The polygon stroke does it then.
-  if (!cad.isValid(face)) return null;
-  const baseArea = cad.getSurfaceArea(base);
-  const area = cad.getSurfaceArea(face);
-  // Out must be wider, in narrower and not gone: a collapsed or turned-inside-out offset is no result.
-  if (!(area > 1e-9) || (delta > 0 ? area <= baseArea : area >= baseArea)) return null;
-  return cad.extrude(face, 0, height, 0);
+/**
+ * The area inside an outline as a flat prism `height` tall, the outline moved out by `delta` (in by a negative one). Null when
+ * the kernel cannot move it. An outline with a neck thinner than twice the way in comes back as several wires, one for each
+ * piece the neck parts: a prism each, together. Moved out, a slot that closes leaves a wire around what it shut in: a hole.
+ */
+function filledLoop(cad: OcctKernel, path: OrderedCadSketchPath, delta: number, join: number, height: number): ShapeHandle | null | "closed" {
+  const owned: ShapeHandle[] = [];
+  const keep = (handle: ShapeHandle) => {
+    owned.push(handle);
+    return handle;
+  };
+  try {
+    const wire = keep(pathWire(cad, path));
+    const base = keep(cad.makeFace(wire));
+    if (delta === 0) return cad.extrude(base, 0, height, 0);
+    const offset = keep(cad.offsetWire2D(wire, delta, join));
+    const pieces = cad.isWire(offset) ? [offset] : cad.getSubShapes(offset, "wire").map(keep);
+    // Moved in so far that nothing is left: the kernel gives an empty compound. The caller decides what that means.
+    if (pieces.length === 0) return delta < 0 ? "closed" : null;
+    let faces = pieces.map((piece) => keep(cad.makeFace(piece)));
+    // A long outline that runs close past itself, as a traced QR code does, can come out crossing itself: the fuse then drops
+    // the piece without a word and the rest is still a valid solid (#1195). The polygon stroke does it then.
+    if (faces.some((face) => !cad.isValid(face))) return null;
+    if (delta > 0 && faces.length > 1) {
+      const bySize = faces.map((face) => ({ face, area: cad.getSurfaceArea(face) })).sort((a, b) => b.area - a.area);
+      faces = [bySize.slice(1).reduce((whole, inner) => keep(cad.cut(whole, inner.face)), bySize[0].face)];
+      if (!cad.isValid(faces[0])) return null;
+    }
+    const baseArea = cad.getSurfaceArea(base);
+    const area = faces.reduce((sum, face) => sum + cad.getSurfaceArea(face), 0);
+    // Out must be wider, in narrower and not gone: a collapsed or turned-inside-out offset is no result.
+    if (!(area > 1e-9) || (delta > 0 ? area <= baseArea : area >= baseArea)) return null;
+    if (faces.length === 1) return cad.extrude(faces[0], 0, height, 0);
+    const prisms = faces.map((face) => keep(cad.extrude(face, 0, height, 0)));
+    // The pieces lie apart, so the fuse only puts them side by side; the last one is the result and stays.
+    return prisms.slice(2).reduce((whole, prism) => cad.fuse(keep(whole), prism), cad.fuse(prisms[0], prisms[1]));
+  } finally {
+    for (const handle of owned) {
+      try {
+        cad.release(handle);
+      } catch {
+        // Already gone.
+      }
+    }
+  }
 }
 
 /** The material of one region - its outline and the holes in it - moved out by `delta` (the holes shrink then). */
 function regionPrism(cad: OcctKernel, region: ReturnType<typeof cadSketchRegions>[number], delta: number, join: number, height: number): ShapeHandle | null {
-  let solid = filledLoop(cad, region.outer, delta, join, height);
-  if (!solid) return null;
+  const filled = filledLoop(cad, region.outer, delta, join, height);
+  if (!filled || filled === "closed") return null;
+  let solid = filled;
   for (const hole of region.holes) {
     const hollow = filledLoop(cad, hole, -delta, join, height + 2);
-    if (!hollow) return null;
+    // A hole the widening has closed leaves nothing to cut, as in the widened text (cadProfileSolid.ts); before, the whole
+    // exact body was given up for the polygon stroke (Antigravity round 32). An outline that vanishes stays a failure.
+    if (hollow === "closed" && delta > 0) continue;
+    if (!hollow || hollow === "closed") return null;
     solid = cad.cut(solid, cad.translate(hollow, 0, -1, 0));
   }
   return solid;
@@ -151,8 +185,11 @@ function topRims(cad: OcctKernel, solid: ShapeHandle, height: number) {
     const box = cad.getBoundingBox(face, false);
     if (Math.abs(box.ymin - height) > TOP_TOLERANCE || Math.abs(box.ymax - height) > TOP_TOLERANCE) continue;
     // The outer wire of a flat face reaches furthest; the holes in it lie inside.
-    const wires = cad.getSubShapes(face, "wire").map((wire) => cad.getSubShapes(wire, "edge")).filter((edges) => edges.length);
-    wires.sort((a, b) => spread(b) - spread(a));
+    // Each wire's reach measured once, not in every comparison of the sort (a plate with many holes asked it thousands of times).
+    const wires = cad.getSubShapes(face, "wire").map((wire) => cad.getSubShapes(wire, "edge")).filter((edges) => edges.length)
+      .map((edges) => ({ edges, reach: spread(edges) }))
+      .sort((a, b) => b.reach - a.reach)
+      .map((entry) => entry.edges);
     if (wires.length) outer.push(...wires[0]);
     wires.slice(1).forEach((edges) => inner.push(...edges));
   }

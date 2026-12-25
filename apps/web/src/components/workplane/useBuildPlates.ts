@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { t } from "@/lib/i18n";
 import {
   packOntoPlates,
+  packedOnItsOwn,
   plateCenterX,
   plateCenterZ,
   plateCount,
@@ -20,8 +21,10 @@ import {
 import { normalizePlateNames, MAX_BUILD_PLATES } from "@/lib/buildPlateNames";
 import { placementWorkplaneIsBase, type PlacementPoint, type PlacementWorkplane } from "@/lib/placementWorkplane";
 import type { BedOverhang } from "@/lib/printBed";
+import { isNonSolidShape } from "@/lib/workplaneShapes";
 import type { GridSize, WorkplaneShape, WorkplaneWorkspaceSettings } from "@/types/layerling";
 import type { PlateBarPlate } from "@/components/workplane/PlateBar";
+import { historyPlateChange, type HistoryPlateChange } from "@/lib/editorHistory";
 
 /** "Plate 2", or "Plate 2: Lid" for a plate with a name of its own. */
 export function plateDisplayLabel(workspace: Pick<WorkplaneWorkspaceSettings, "width" | "depth" | "plates">, index: number) {
@@ -57,7 +60,11 @@ export function useBuildPlates({
   selectedCount: number;
   overhangs: readonly BedOverhang[];
   roundPlate: boolean;
-  commitShapes: (next: WorkplaneShape[], selection?: string | string[] | null, message?: string) => void;
+  /**
+   * `plateChange`: what the step did to the plates, so Undo puts them back with the bodies (Antigravity round 24).
+   * Returns false when the step was refused (History view, a shape lock): the plates are then left as they were.
+   */
+  commitShapes: (next: WorkplaneShape[], selection?: string | string[] | null, message?: string, plateChange?: HistoryPlateChange) => boolean | void;
   updateWorkspace: (settings: { workspace: WorkplaneWorkspaceSettings; snap: GridSize }) => void;
   setNotice: (message: string, warn?: boolean) => void;
 }) {
@@ -130,9 +137,14 @@ export function useBuildPlates({
   }, [workspaceRef, writePlates]);
 
   const move = useCallback((index: number, to: number) => {
+    // Named before the plates are written: afterwards another plate stands at `index`.
+    const label = plateDisplayLabel(workspaceRef.current, index);
+    const platesBefore = workspaceRef.current.plates;
     const result = platesMoved(workspaceRef.current, shapesRef.current, index, to);
+    // The bodies first: a refused step (History view, a shape lock) left the plates moved under bodies that were not
+    // (Antigravity round 32). The plates are only names, so writing them after the bodies changes nothing else.
+    if (commitShapes(result.shapes, selectedIdsRef.current, t("status.plateMoved", { plate: label, number: to + 1 }), historyPlateChange(platesBefore, normalizePlateNames(result.plates))) === false) return;
     writePlates(result.plates);
-    commitShapes(result.shapes, selectedIdsRef.current, t("status.plateMoved", { plate: plateDisplayLabel(workspaceRef.current, index), number: to + 1 }));
     activeRef.current = to;
     setActive(to);
     frame(to);
@@ -144,10 +156,10 @@ export function useBuildPlates({
     const label = plateDisplayLabel(before, index);
     const onIt = shapesRef.current.filter((shape) => plateOfShape(before, shape) === index).length;
     const result = platesRemoved(before, shapesRef.current, index, "move");
-    writePlates(result.plates);
-    commitShapes(result.shapes, selectedIdsRef.current, onIt > 0
+    if (commitShapes(result.shapes, selectedIdsRef.current, onIt > 0
       ? t("status.plateRemovedMoved", { plate: label, count: onIt, target: plateDisplayLabel({ ...before, plates: result.plates }, 0) })
-      : t("status.plateRemoved", { plate: label }));
+      : t("status.plateRemoved", { plate: label }), historyPlateChange(before.plates, normalizePlateNames(result.plates))) === false) return;
+    writePlates(result.plates);
     const next = Math.max(0, Math.min(index, plateCount({ ...before, plates: result.plates }) - 1));
     activeRef.current = next;
     setActive(next);
@@ -158,47 +170,102 @@ export function useBuildPlates({
     const ids = new Set(only ?? selectedIdsRef.current);
     if (!ids.size) return null;
     let workspaceNow = workspaceRef.current;
+    const platesBefore = workspaceNow.plates;
     let index = target;
+    let added: string[] | null = null;
     if (target < 0) {
-      const names = platesWithAdded(workspaceNow);
-      if (!names) {
+      added = platesWithAdded(workspaceNow);
+      if (!added) {
         setNotice(t("plates.full", { max: MAX_BUILD_PLATES }), true);
         return null;
       }
-      workspaceNow = { ...workspaceNow, plates: names };
-      writePlates(names);
-      index = names.length - 1;
+      workspaceNow = { ...workspaceNow, plates: added };
+      index = added.length - 1;
+    }
+    const next = shapesMovedToPlate(workspaceNow, shapesRef.current, ids, index);
+    // The new plate is written only once the bodies went onto it (a refused step left an empty plate behind).
+    if (commitShapes(next, [...ids], t("status.movedToPlate", { count: ids.size, plate: plateDisplayLabel(workspaceNow, index) }), historyPlateChange(platesBefore, added ? normalizePlateNames(added) : platesBefore)) === false) return null;
+    if (added) {
+      writePlates(added);
       setWanted(true);
       setHidden(false);
     }
-    const next = shapesMovedToPlate(workspaceNow, shapesRef.current, ids, index);
-    commitShapes(next, [...ids], t("status.movedToPlate", { count: ids.size, plate: plateDisplayLabel(workspaceNow, index) }));
     activeRef.current = index;
     setActive(index);
     frame(index);
     return index;
   }, [commitShapes, frame, selectedIdsRef, setNotice, shapesRef, workspaceRef, writePlates]);
 
-  /** "Arrange on plates": the selection, or every body, row by row onto the plates, adding plates as needed. */
+  /**
+   * "Arrange on plates": the selection, or every body, row by row onto the plates, adding plates as needed.
+   * Arranging a selection starts on the plate the selected bodies share, or the active plate when they span
+   * several plates, so work on plate 2 stays on plate 2 instead of jumping back to plate 1.
+   */
   const arrange = useCallback((only?: readonly string[]) => {
     const workspaceNow = workspaceRef.current;
     const selection = only ? [...only] : selectedIdsRef.current;
     const ids = new Set(selection.length ? selection : shapesRef.current.map((shape) => shape.id));
-    const packed = packOntoPlates(workspaceNow, shapesRef.current, ids, { round: roundPlate });
-    const moved = ids.size - packed.leftOver.length;
+    // Only solid, unlocked, visible bodies are packed: notes, rulers, locked or hidden bodies and loose holes are not counted as moved.
+    const packableShapes = shapesRef.current.filter((shape) => ids.has(shape.id) && packedOnItsOwn(shape));
+    const packable = packableShapes.length;
+    let startPlate = 0;
+    if (selection.length > 0 && packable > 0) {
+      const selectionPlates = new Set(packableShapes.map((shape) => plateOfShape(workspaceNow, shape)));
+      startPlate = selectionPlates.size === 1
+        ? [...selectionPlates][0]
+        : Math.min(activeRef.current, plateCount(workspaceNow) - 1);
+    }
+    const onto = startPlate > 0
+      ? Array.from({ length: MAX_BUILD_PLATES - startPlate }, (_, index) => startPlate + index)
+      : undefined;
+    const packed = packOntoPlates(workspaceNow, shapesRef.current, ids, { round: roundPlate, onto });
+    const moved = packable - packed.leftOver.length;
+    // Left over for want of room on the plates from `startPlate` on, not for being larger than a plate.
+    const noRoom = packed.noRoom.length;
+    const tooLarge = packed.leftOver.length - noRoom;
     if (moved <= 0) {
-      setNotice(t("status.platesArrangeNothing"), true);
+      const onlyLocked = packable === 0 && shapesRef.current.some((shape) => ids.has(shape.id) && !isNonSolidShape(shape) && shape.locked);
+      setNotice(t(onlyLocked ? "status.objectLocked" : noRoom > 0 ? "status.platesArrangeNoRoom" : "status.platesArrangeNothing"), true);
       return { arranged: 0, plates: plateCount(workspaceNow), leftOver: packed.leftOver };
     }
     const names = Array.from({ length: packed.plateCount }, (_, index) => plateName(workspaceNow, index));
-    if (packed.plateCount !== plateCount(workspaceNow)) writePlates(names);
-    const leftOver = packed.leftOver.length ? ` ${t("status.platesArrangedLeftOver", { count: packed.leftOver.length })}` : "";
-    commitShapes(packed.shapes, selection, t("status.platesArranged", { count: moved, plates: packed.plateCount }) + leftOver);
+    const platesChange = packed.plateCount !== plateCount(workspaceNow);
+    const afterWorkspace = { ...workspaceNow, plates: names };
+    const leftOverSet = new Set(packed.leftOver);
+    const movedPlates = [...new Set(packed.shapes
+      .filter((shape) => ids.has(shape.id) && packedOnItsOwn(shape) && !leftOverSet.has(shape.id))
+      .map((shape) => plateOfShape(afterWorkspace, shape)))].sort((a, b) => a - b);
+    const leftOver = (tooLarge > 0 ? ` ${t("status.platesArrangedLeftOver", { count: tooLarge })}` : "")
+      + (noRoom > 0 ? ` ${t("status.platesArrangedNoRoom", { count: noRoom })}` : "");
+    // A selection names the plates it went onto: "on Plate 2", not the design's plate count.
+    const arranged = selection.length > 0 && movedPlates.length === 1
+      ? t("status.platesArrangedOnPlate", { count: moved, plate: plateDisplayLabel(afterWorkspace, movedPlates[0]) })
+      : t("status.platesArranged", { count: moved, plates: selection.length > 0 ? movedPlates.length : packed.plateCount });
+    // Plates written after the bodies, and only when the step was taken (Antigravity round 32).
+    if (commitShapes(packed.shapes, selection, arranged + leftOver, historyPlateChange(workspaceNow.plates, platesChange ? normalizePlateNames(names) : workspaceNow.plates)) === false) {
+      return { arranged: 0, plates: plateCount(workspaceNow), leftOver: packed.leftOver };
+    }
+    if (platesChange) writePlates(names);
     setWanted(true);
     setHidden(false);
-    frame(0, packed.plateCount - 1);
+    if (selection.length > 0 && movedPlates.length > 0) {
+      frame(movedPlates[0], movedPlates[movedPlates.length - 1]);
+    } else {
+      frame(0, packed.plateCount - 1);
+    }
     return { arranged: moved, plates: packed.plateCount, leftOver: packed.leftOver };
   }, [commitShapes, frame, roundPlate, selectedIdsRef, setNotice, shapesRef, workspaceRef, writePlates]);
+
+  /**
+   * Before an action lays bodies out on plates of their own (Split to fit the printer, Discussion #2242): the plates'
+   * names written when there are new ones, and the bar opened on all of them.
+   */
+  const showPlates = useCallback((names: string[]) => {
+    if (names.length !== plateCount(workspaceRef.current)) writePlates(names);
+    setWanted(true);
+    setHidden(false);
+    frame(0, names.length - 1);
+  }, [frame, workspaceRef, writePlates]);
 
   /** How many plates stand in a row, 0 for all of them (Discussion #2073); the bodies move with their plates. */
   const setPerRow = useCallback((perRow: number) => {
@@ -252,6 +319,7 @@ export function useBuildPlates({
     remove,
     moveSelectionToPlate,
     arrange,
+    showPlates,
     /** The plates in a row, 0 while all of them stand in one. */
     perRow: platesPerRow(workspace) < count ? platesPerRow(workspace) : 0,
     setPerRow,

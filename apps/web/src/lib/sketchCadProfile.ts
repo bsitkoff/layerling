@@ -1,27 +1,260 @@
 import { isConstructionSegment } from "@/lib/sketchConstruction";
 import { nestOutlines, polygonInside } from "@/lib/sketchContainment";
+import { walkClosesRing } from "@/lib/sketchRingClosed";
 import type { SketchPoint, SketchProfile, SketchSegment } from "@/types/layerling";
 
 export type OrderedCadSketchStep = { segment: SketchSegment; from: SketchPoint; to: SketchPoint };
 export type OrderedCadSketchPath = { id: string; points: SketchPoint[]; steps: OrderedCadSketchStep[]; closed: boolean };
 export type CadSketchRegion = { outer: OrderedCadSketchPath; holes: OrderedCadSketchPath[] };
 
-export function orderedCadSketchPaths(profile: SketchProfile): OrderedCadSketchPath[] {
+/** A straight side shorter than this has no length: the kernel refuses to make an edge of it, in mm. */
+const EMPTY_SIDE = 1e-4;
+
+/**
+ * The sketch without sides of no length - a point dragged onto its neighbour, a curve drawn together to a spot - whose two ends become one point, so
+ * the outline stays closed and the kernel is never asked for an edge it cannot make (it answered
+ * "makeLineEdge: construction failed").
+ */
+function withoutEmptySides(profile: SketchProfile): SketchProfile {
   const pointById = new Map(profile.points.map((point) => [point.id, point]));
+  const mergedInto = new Map<string, string>();
+  const kept = (id: string) => {
+    let at = id;
+    while (mergedInto.has(at)) at = mergedInto.get(at)!;
+    return at;
+  };
+  const dropped = new Set<string>();
+  const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) <= EMPTY_SIDE;
+  for (const segment of profile.segments) {
+    if (isConstructionSegment(segment)) continue;
+    const from = kept(segment.startId);
+    const to = kept(segment.endId);
+    const a = pointById.get(from);
+    const b = pointById.get(to);
+    if (!a || !b || !near(a, b)) continue;
+    // A curve drawn together to nothing - its ends and both its handles on one spot - is no edge either (round 31);
+    // one whose handles reach out is a loop and stays. A curve without both handles is built as a line.
+    if ((segment.kind ?? "line") !== "line") {
+      const first = pointById.get(segment.startId)?.handleOut;
+      const second = pointById.get(segment.endId)?.handleIn;
+      if (first && second && !(near(first, a) && near(second, a))) continue;
+    }
+    dropped.add(segment.id);
+    if (from !== to) mergedInto.set(to, from);
+  }
+  if (!dropped.size) return profile;
+  const segments = profile.segments.filter((segment) => !dropped.has(segment.id)).map((segment) => ({ ...segment, startId: kept(segment.startId), endId: kept(segment.endId) }));
+  // A curve reads the handle out of the point it starts at and the handle in of the point it ends at, and a point
+  // has one of each. A curve at a point that went reads them from the point that stayed now, so they are handed over.
+  type Slot = "handleIn" | "handleOut";
+  const curved = (segment: SketchSegment) => (segment.kind ?? "line") !== "line";
+  const handles = new Map<string, Partial<Record<Slot, SketchPoint["handleIn"]>>>();
+  const taken = new Set<string>();
+  const give = (id: string, slot: Slot, handle: SketchPoint["handleIn"]) => {
+    taken.add(`${slot}/${id}`);
+    handles.set(id, { ...handles.get(id), [slot]: handle });
+  };
+  const handleOf = (id: string, slot: Slot) => {
+    const given = handles.get(id);
+    return given && slot in given ? given[slot] : pointById.get(id)?.[slot];
+  };
+  const moved: Array<{ segment: SketchSegment; end: "startId" | "endId"; handle: SketchPoint["handleIn"] }> = [];
+  profile.segments.forEach((drawn) => {
+    if (dropped.has(drawn.id) || !curved(drawn)) return;
+    if (mergedInto.has(drawn.startId)) moved.push({ segment: drawn, end: "startId", handle: pointById.get(drawn.startId)?.handleOut });
+    else taken.add(`handleOut/${drawn.startId}`);
+    if (mergedInto.has(drawn.endId)) moved.push({ segment: drawn, end: "endId", handle: pointById.get(drawn.endId)?.handleIn });
+    else taken.add(`handleIn/${drawn.endId}`);
+  });
+  const turnedRound: typeof moved = [];
+  for (const entry of moved) {
+    const slot: Slot = entry.end === "startId" ? "handleOut" : "handleIn";
+    const id = kept(entry.segment[entry.end]);
+    if (taken.has(`${slot}/${id}`)) turnedRound.push(entry);
+    else give(id, slot, entry.handle);
+  }
+  // Two curves drawn away from the two points, or towards them, both want the same handle of the one point left.
+  // The second is turned round where that is free: it then reads the point's other handle, and the other of its far end.
+  for (const entry of turnedRound) {
+    const segment = segments.find((candidate) => candidate.id === entry.segment.id);
+    const farEnd = entry.end === "startId" ? "endId" : "startId";
+    if (!segment || mergedInto.has(entry.segment[farEnd]) || segment.startId === segment.endId) continue;
+    const slot: Slot = entry.end === "startId" ? "handleIn" : "handleOut";
+    const farSlot: Slot = entry.end === "startId" ? "handleOut" : "handleIn";
+    const here = segment[entry.end];
+    const far = segment[farEnd];
+    if (taken.has(`${slot}/${here}`) || taken.has(`${farSlot}/${far}`)) continue;
+    give(far, farSlot, handleOf(far, entry.end === "startId" ? "handleIn" : "handleOut"));
+    give(here, slot, entry.handle);
+    segment.startId = entry.end === "startId" ? far : here;
+    segment.endId = entry.end === "startId" ? here : far;
+  }
+  return {
+    ...profile,
+    points: profile.points.filter((point) => !mergedInto.has(point.id)).map((point) => (handles.has(point.id) ? { ...point, ...handles.get(point.id) } : point)),
+    segments,
+  };
+}
+
+/** What the sides of a sketch with junctions are: closed loops, loose lines, and junctions no loop can be told from. */
+export type SketchJunctions = {
+  /** Loops that are plainly outlines: every point on them has two of their sides. Each a list of segment ids. */
+  loops: string[][];
+  /** Sides on no loop: ends that stick out, and lines between two loops. */
+  loose: Set<string>;
+  /** Points where three or more sides meet in a way that leaves it open which of them are the outline. */
+  ambiguous: string[];
+};
+
+/**
+ * Sorts the sides of a sketch where three or more meet somewhere (reported by Making Layers): the sketch is cut into
+ * the parts that hang together by more than one point. Such a part that is a plain ring is an outline, also where it
+ * shares one point with another, like a figure eight. A part of one side is a loose line. Any other part - two corners
+ * of a rectangle joined by a second way round, say - could be read as several outlines, so its junctions are
+ * ambiguous.
+ */
+export function sketchJunctions(sides: ReadonlyArray<Pick<SketchSegment, "id" | "startId" | "endId">>): SketchJunctions {
+  const at = new Map<string, number[]>();
+  sides.forEach((side, index) => {
+    for (const end of [side.startId, side.endId]) {
+      const list = at.get(end);
+      if (list) list.push(index);
+      else at.set(end, [index]);
+    }
+  });
+  const found: SketchJunctions = { loops: [], loose: new Set(), ambiguous: [] };
+  const ambiguous = new Set<string>();
+  const order = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: number[] = [];
+  const used = new Array<boolean>(sides.length).fill(false);
+  const take = (block: number[]) => {
+    if (block.length === 1) {
+      found.loose.add(sides[block[0]].id);
+      return;
+    }
+    const degree = new Map<string, number>();
+    for (const index of block) {
+      for (const end of [sides[index].startId, sides[index].endId]) degree.set(end, (degree.get(end) ?? 0) + 1);
+    }
+    const junctions = [...degree].filter(([, count]) => count > 2).map(([point]) => point);
+    if (junctions.length) junctions.forEach((point) => ambiguous.add(point));
+    else found.loops.push(block.map((index) => sides[index].id));
+  };
+  // Tarjan's search for the parts held together by more than one point, without recursion: a traced drawing is long.
+  for (const root of at.keys()) {
+    if (order.has(root)) continue;
+    order.set(root, order.size);
+    low.set(root, order.get(root)!);
+    const walk: Array<{ point: string; via: number; next: number }> = [{ point: root, via: -1, next: 0 }];
+    while (walk.length) {
+      const here = walk[walk.length - 1];
+      const index = at.get(here.point)![here.next];
+      if (index !== undefined) {
+        here.next += 1;
+        if (used[index]) continue;
+        used[index] = true;
+        const side = sides[index];
+        const there = side.startId === here.point ? side.endId : side.startId;
+        stack.push(index);
+        if (!order.has(there)) {
+          order.set(there, order.size);
+          low.set(there, order.get(there)!);
+          walk.push({ point: there, via: index, next: 0 });
+        } else {
+          low.set(here.point, Math.min(low.get(here.point)!, order.get(there)!));
+        }
+        continue;
+      }
+      walk.pop();
+      const parent = walk[walk.length - 1];
+      if (!parent) continue;
+      low.set(parent.point, Math.min(low.get(parent.point)!, low.get(here.point)!));
+      if (low.get(here.point)! >= order.get(parent.point)!) take(stack.splice(stack.lastIndexOf(here.via)));
+    }
+  }
+  found.ambiguous = [...ambiguous];
+  return found;
+}
+
+/** The sides an outline can be made of: not construction lines, with two ends that are points of the sketch. */
+function outlineSides(profile: SketchProfile) {
+  const ids = new Set(profile.points.map((point) => point.id));
+  return profile.segments.filter((segment) => !isConstructionSegment(segment) && segment.startId !== segment.endId && ids.has(segment.startId) && ids.has(segment.endId));
+}
+
+/**
+ * What finishing a sketch would not take as drawn: the points where it cannot tell the outline (the sketch is not
+ * built then), and how many lines lie on no closed outline and would be left out of the body.
+ */
+export function sketchFinishProblems(profile: SketchProfile): { ambiguous: SketchPoint[]; leftOut: number } {
+  const clean = withoutEmptySides(profile);
+  if (takesEverySide(walkSketchPaths(clean, clean.segments))) return { ambiguous: [], leftOut: 0 };
+  const junctions = sketchJunctions(outlineSides(clean));
+  if (junctions.ambiguous.length) {
+    const marked = new Set(junctions.ambiguous);
+    return { ambiguous: clean.points.filter((point) => marked.has(point.id)), leftOut: 0 };
+  }
+  const paths = orderedCadSketchPaths(clean);
+  // Only lines beside a closed outline count as left out; a sketch with none says so by itself.
+  const leftOut = paths.some((path) => path.closed) ? paths.filter((path) => !path.closed).reduce((sum, path) => sum + path.steps.length, 0) : 0;
+  return { ambiguous: [], leftOut };
+}
+
+/** Whether the plain walk put every line on a closed outline, so nothing goes missing. */
+function takesEverySide(paths: OrderedCadSketchPath[]) {
+  return paths.every((path) => path.closed);
+}
+
+export function orderedCadSketchPaths(drawn: SketchProfile): OrderedCadSketchPath[] {
+  const profile = withoutEmptySides(drawn);
+  // Where the plain walk loses nothing - outlines pushed over each other, say - it stays as it always was.
+  const plain = walkSketchPaths(profile, profile.segments);
+  if (takesEverySide(plain)) return plain;
+  const sides = outlineSides(profile);
+  const degree = new Map<string, number>();
+  for (const side of sides) for (const end of [side.startId, side.endId]) degree.set(end, (degree.get(end) ?? 0) + 1);
+  if (![...degree.values()].some((count) => count > 2)) return plain;
+  // With junctions each plain ring is walked on its own, so an end that sticks out or a second ring at a shared point
+  // does not lead the walk astray; whatever is left is walked as before.
+  const { loops } = sketchJunctions(sides);
+  const inLoop = new Set(loops.flat());
+  // Each ring is walked on its own; the points are looked up once for all of them, not again for every ring.
+  const pointById = sketchPointsById(profile);
+  const rings = loops.flatMap((loop) => {
+    const own = new Set(loop);
+    return walkSketchPaths(profile, profile.segments.filter((segment) => own.has(segment.id)), pointById);
+  });
+  return [...rings, ...walkSketchPaths(profile, profile.segments.filter((segment) => !inLoop.has(segment.id)), pointById)];
+}
+
+function sketchPointsById(profile: SketchProfile) {
+  return new Map(profile.points.map((point) => [point.id, point]));
+}
+
+function walkSketchPaths(profile: SketchProfile, segments: readonly SketchSegment[], pointById = sketchPointsById(profile)): OrderedCadSketchPath[] {
+  // Only the points the segments meet get a list of neighbours; a point no segment reaches is never walked to.
   const adjacency = new Map<string, Array<{ pointId: string; segment: SketchSegment }>>();
-  profile.points.forEach((point) => adjacency.set(point.id, []));
-  const valid = profile.segments.filter((segment) => {
+  const neighbours = (id: string) => {
+    let list = adjacency.get(id);
+    if (!list) adjacency.set(id, (list = []));
+    return list;
+  };
+  const valid = segments.filter((segment) => {
     if (isConstructionSegment(segment) || segment.startId === segment.endId || !pointById.has(segment.startId) || !pointById.has(segment.endId)) return false;
-    adjacency.get(segment.startId)?.push({ pointId: segment.endId, segment });
-    adjacency.get(segment.endId)?.push({ pointId: segment.startId, segment });
+    neighbours(segment.startId).push({ pointId: segment.endId, segment });
+    neighbours(segment.endId).push({ pointId: segment.startId, segment });
     return true;
   });
   const unvisited = new Set(valid.map((segment) => segment.id));
+  // The first segment of each id, as valid.find gave it, without walking the list for every path.
+  const validById = new Map<string, SketchSegment>();
+  valid.forEach((segment) => { if (!validById.has(segment.id)) validById.set(segment.id, segment); });
   const paths: OrderedCadSketchPath[] = [];
 
   while (unvisited.size > 0) {
     const seedId = unvisited.values().next().value as string;
-    const seed = valid.find((segment) => segment.id === seedId);
+    const seed = validById.get(seedId);
     if (!seed) break;
     const component = new Set<string>();
     const queue = [seed.startId, seed.endId];
@@ -52,7 +285,7 @@ export function orderedCadSketchPaths(profile: SketchProfile): OrderedCadSketchP
       if (currentId === startId) break;
       points.push(to);
     }
-    paths.push({ id: seed.id, points, steps, closed: currentId === startId && steps.length >= 3 });
+    paths.push({ id: seed.id, points, steps, closed: currentId === startId && walkClosesRing(steps) });
   }
   return paths;
 }
@@ -64,7 +297,7 @@ function sampledPath(path: OrderedCadSketchPath) {
     const forward = segment.startId === from.id;
     const first = forward ? from.handleOut : from.handleIn;
     const second = forward ? to.handleIn : to.handleOut;
-    if (segment.kind === "line" || !first || !second) {
+    if ((segment.kind ?? "line") === "line" || !first || !second) {
       samples.push({ x: to.x, z: to.z });
       return;
     }
@@ -87,6 +320,25 @@ function signedArea(points: Array<{ x: number; z: number }>) {
   }, 0) / 2;
 }
 
+type OutlineBox = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+function outlineBox(polygon: ReadonlyArray<{ x: number; z: number }>): OutlineBox {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const point of polygon) {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.z < minZ) minZ = point.z;
+    if (point.z > maxZ) maxZ = point.z;
+  }
+  return { minX, maxX, minZ, maxZ };
+}
+
+/** Can the outline in `inner` lie inside `outer` at all, by their boxes (with the slack of nestOutlines)? */
+function boxWithin(inner: OutlineBox, outer: OutlineBox) {
+  const slack = 1e-4;
+  return inner.minX >= outer.minX - slack && inner.maxX <= outer.maxX + slack && inner.minZ >= outer.minZ - slack && inner.maxZ <= outer.maxZ + slack;
+}
+
 /**
  * The sketch without its holes (#197, the usual Silhouette): only the closed outlines no larger
  * one holds stay, with the open lines; every outline inside them - holes and islands in holes -
@@ -101,8 +353,13 @@ export function silhouetteSketchProfile(profile: SketchProfile): SketchProfile {
     })
     .filter((record) => record.polygon.length >= 3 && record.area > 1e-8);
   const dropped = new Set<string>();
-  closed.forEach((record) => {
-    const held = closed.some((other) => other !== record && other.area > record.area && polygonInside(record.polygon, other.polygon));
+  // An outline reaching past another's box by more than the touching tolerance (1e-5) is not inside it: the boxes tell it at
+  // once, as in nestOutlines; an SVG with many holes asked every pair corner by corner (Antigravity, round 34).
+  const boxes = closed.map((record) => outlineBox(record.polygon));
+  closed.forEach((record, index) => {
+    const box = boxes[index];
+    const held = closed.some((other, otherIndex) => other !== record && other.area > record.area
+      && boxWithin(box, boxes[otherIndex]) && polygonInside(record.polygon, other.polygon));
     if (held) record.path.steps.forEach((step) => dropped.add(step.segment.id));
   });
   if (!dropped.size) return profile;
@@ -113,7 +370,8 @@ export function silhouetteSketchProfile(profile: SketchProfile): SketchProfile {
 
 export function cadSketchRegions(profile: SketchProfile): CadSketchRegion[] {
   const allPaths = orderedCadSketchPaths(profile);
-  const openCount = allPaths.filter((path) => !path.closed).length;
+  // A ring of two sides, left where a third had no length, is no outline, but it has no open end either.
+  const openCount = allPaths.filter((path) => !path.closed && path.steps[path.steps.length - 1]?.to.id !== path.points[0]?.id).length;
   const records = allPaths
     .filter((path) => path.closed)
     .map((path) => {

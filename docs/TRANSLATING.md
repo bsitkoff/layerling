@@ -1,6 +1,6 @@
 # Translating layerling
 
-layerling speaks English, German, Dutch, French, Russian, Czech, Slovenian and Swedish in full; Danish, Spanish, Italian, Polish, Brazilian and European Portuguese, Arabic, Hungarian, Simplified and Traditional Chinese, Turkish, Japanese and Hebrew are nearly there or on their way (`npm run i18n:status` shows how far each one is). Further languages are welcome (see the
+layerling speaks English, German, Dutch, French, Russian, Czech, Slovenian and Swedish in full; Danish, Finnish, Spanish, Italian, Korean, Norwegian, Polish, Brazilian and European Portuguese, Romanian, Arabic, Hungarian, Thai, Simplified and Traditional Chinese, Turkish, Japanese, Hebrew and Malay are nearly there or on their way (`npm run i18n:status` shows how far each one is). Further languages are welcome (see the
 [discussion](https://github.com/henmedia/layerling/discussions/141)); this page is how to add one. You do not have to
 finish it in one go: a language may start with a few hundred sentences and one chapter of the guide, and everything
 it does not have yet shows in English.
@@ -10,7 +10,7 @@ A language is three things:
 1. **An entry** in `apps/web/src/lib/languages.ts`: its name, how it writes numbers, its quotation marks, where its
    community meets, and the words of the guide pages.
 2. **The sentences of the interface**, in `apps/web/src/lib/messages.<code>.ts` (about 3,000 of them; `npm run i18n:status` gives the current count).
-3. **The user guide**, in `docs/guide/<code>/` (17 chapters).
+3. **The user guide**, in `docs/guide/<code>/` (18 chapters).
 
 ## Adding a language
 
@@ -55,8 +55,6 @@ A language is three things:
   the same `{placeholders}` as the English one. The tests check this for every language, finished or not.
 - A language marked `complete: true` in `languages.ts` has every sentence and every chapter, and the tests then
   insist on it. Mark it only when it is.
-- **Two readers** are wanted for a language before it goes into a release: people who speak it and have read each
-  other's work. It is a strong wish, not a rule; say in the discussion who has read it.
 
 ## What stays English
 

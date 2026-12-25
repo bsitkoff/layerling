@@ -1,4 +1,5 @@
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { EdgeTable } from "@/lib/edgeTable";
 
 export type SimplifiedMesh = {
   /** Triangle soup, nine numbers per triangle, in the frame of the input. */
@@ -45,6 +46,7 @@ const STRAIGHT_ANGLE = 1;
  * The count is a target, not a promise: the simplifier stops early rather
  * than change the topology (close a hole, merge two walls), and with
  * `keepEdges` rather than move a sharp edge or let a round face stray from its shape.
+ * Triangles without area are left out first, and the target is held to what is left (#2163).
  */
 export async function simplifyTrianglePositions(positions: ArrayLike<number>, targetTriangles: number, options: SimplifyOptions = {}): Promise<SimplifiedMesh> {
   const cornerCount = Math.floor(positions.length / 9) * 3;
@@ -55,6 +57,25 @@ export async function simplifyTrianglePositions(positions: ArrayLike<number>, ta
   }
 
   await MeshoptSimplifier.ready;
+  return simplifySource(readSource(positions), targetTriangles, options);
+}
+
+/**
+ * A mesh as the simplifier takes it, read once: its corners welded, and what each way of simplifying makes of them
+ * first (splitAtEdges, compacted). None of it depends on the count asked for, and for a large mesh it is most of the
+ * work: at every rest of the slider it was all done again.
+ */
+type SimplifySource = {
+  positions: ArrayLike<number>;
+  cornerCount: number;
+  vertices: Float32Array;
+  welded: number[];
+  edges?: ReturnType<typeof splitAtEdges>;
+  plain?: ReturnType<typeof compacted>;
+};
+
+function readSource(positions: ArrayLike<number>): SimplifySource {
+  const cornerCount = Math.floor(positions.length / 9) * 3;
   const vertices = new Float32Array(cornerCount * 3);
   for (let index = 0; index < vertices.length; index += 1) vertices[index] = positions[index];
 
@@ -68,8 +89,55 @@ export async function simplifyTrianglePositions(positions: ArrayLike<number>, ta
     // A triangle folded onto a line or a point has no area to keep.
     if (a !== b && b !== c && a !== c) welded.push(a, b, c);
   }
+  return { positions, cornerCount, vertices, welded };
+}
 
-  const prepared = options.keepEdges ? splitAtEdges(welded, vertices) : compacted(welded, vertices);
+const keptSources = new Map<number, SimplifySource>();
+
+/**
+ * simplifyTrianglePositions for a mesh that is asked about again and again (the panel's slider): read under `key`
+ * the first time, found there afterwards, when `positions` may be left out. One mesh is kept, the last one. Without
+ * the positions and with nothing kept under the key, the answer is `missing` and the caller sends them.
+ */
+export async function simplifyKeptSource(key: number, positions: ArrayLike<number> | undefined, targetTriangles: number, options: SimplifyOptions = {}): Promise<SimplifiedMesh | { missing: true }> {
+  let source = keptSources.get(key);
+  if (!source) {
+    if (!positions) return { missing: true };
+    await MeshoptSimplifier.ready;
+    source = readSource(positions);
+    keptSources.clear();
+    keptSources.set(key, source);
+  }
+  return simplifySource(source, targetTriangles, options);
+}
+
+/** The mesh kept for the panel is let go (the panel closed). */
+export function forgetSimplifySources() {
+  keptSources.clear();
+}
+
+function simplifySource(source: SimplifySource, targetTriangles: number, options: SimplifyOptions): SimplifiedMesh {
+  const { positions, cornerCount, vertices, welded } = source;
+  const sourceTriangles = cornerCount / 3;
+  const target = Math.max(4, Math.min(sourceTriangles, Math.round(targetTriangles)));
+  if (sourceTriangles <= 4 || target >= sourceTriangles) {
+    return { positions: Array.from(positions).slice(0, cornerCount * 3), triangleCount: sourceTriangles };
+  }
+  // The simplifier refuses a target above the triangles it is given: with the ones without area gone, a target
+  // just below the soup's count can be more than is left (#2163). Then there is nothing to take but those.
+  const weldedTriangles = welded.length / 3;
+  if (target >= weldedTriangles) {
+    const result = new Array<number>(welded.length * 3);
+    for (let index = 0; index < welded.length; index += 1) {
+      const source = welded[index] * 3;
+      result[index * 3] = positions[source];
+      result[index * 3 + 1] = positions[source + 1];
+      result[index * 3 + 2] = positions[source + 2];
+    }
+    return { positions: result, triangleCount: weldedTriangles };
+  }
+
+  const prepared = options.keepEdges ? (source.edges ??= splitAtEdges(welded, vertices)) : (source.plain ??= compacted(welded, vertices));
   const [kept] = options.keepEdges
     // Round faces may only move by a small share of the mesh's size: a bore stays a fine cylinder, not a few wide
     // strips across it, and flat faces, which lose nothing by it, still lose most of their triangles.
@@ -78,14 +146,76 @@ export async function simplifyTrianglePositions(positions: ArrayLike<number>, ta
     // count alone decide where to stop.
     : MeshoptSimplifier.simplify(prepared.indices, prepared.vertices, 3, target * 3, 1);
 
-  const result = new Array<number>(kept.length * 3);
-  for (let index = 0; index < kept.length; index += 1) {
-    const source = prepared.sourceOfVertex[kept[index]] * 3;
-    result[index * 3] = positions[source];
-    result[index * 3 + 1] = positions[source + 1];
-    result[index * 3 + 2] = positions[source + 2];
+  // Each corner as the welded point it stands for: the split copies of a sharp edge's points are one point again.
+  const points = new Uint32Array(kept.length);
+  for (let index = 0; index < kept.length; index += 1) points[index] = prepared.sourceOfVertex[kept[index]];
+  const triangles = trianglesWithoutFlaps(points);
+  const result = new Array<number>(triangles.length * 9);
+  triangles.forEach((triangle, at) => {
+    for (let corner = 0; corner < 3; corner += 1) {
+      const source = points[triangle * 3 + corner] * 3;
+      result[at * 9 + corner * 3] = positions[source];
+      result[at * 9 + corner * 3 + 1] = positions[source + 1];
+      result[at * 9 + corner * 3 + 2] = positions[source + 2];
+    }
+  });
+  return { positions: result, triangleCount: triangles.length };
+}
+
+/**
+ * The triangles to keep, without the flaps the simplifier can leave (#1562): two triangles on the same three
+ * points, facing opposite ways. A collapse in a tight spot folds the surface back onto itself like that, and the
+ * edge where the flap hangs then has four triangles - an open or non-manifold mesh that Offset, Hollow and the
+ * other tools refuse. The two hold no volume between them, so taking both away closes the surface again.
+ */
+export function trianglesWithoutFlaps(points: Uint32Array): number[] {
+  const triangleCount = points.length / 3;
+  // The triangles not yet paired off, by their three points in the order they turn, starting at the lowest: chains
+  // through flat tables, the newest first, instead of a Map with a text and a small list per triangle. This runs at
+  // every stop of the slider, and the texts took a quarter of a second for 150,000 triangles.
+  let buckets = 16;
+  while (buckets < triangleCount * 2) buckets <<= 1;
+  const mask = buckets - 1;
+  const head = new Int32Array(buckets).fill(-1);
+  const nextInChain = new Int32Array(triangleCount);
+  const keyLowest = new Uint32Array(triangleCount);
+  const keyNext = new Uint32Array(triangleCount);
+  const keyLast = new Uint32Array(triangleCount);
+  const bucketOf = (lowest: number, second: number, third: number) => {
+    let hash = Math.imul(lowest, 0x9e3779b1);
+    hash = Math.imul(hash ^ second, 0x85ebca6b);
+    hash = Math.imul(hash ^ third, 0xc2b2ae35);
+    hash ^= hash >>> 16;
+    return hash & mask;
+  };
+  const flap = new Uint8Array(triangleCount);
+  for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+    const a = points[triangle * 3];
+    const b = points[triangle * 3 + 1];
+    const c = points[triangle * 3 + 2];
+    const first = a < b ? (a < c ? 0 : 2) : (b < c ? 1 : 2);
+    const lowest = first === 0 ? a : first === 1 ? b : c;
+    const next = first === 0 ? b : first === 1 ? c : a;
+    const last = first === 0 ? c : first === 1 ? a : b;
+    // The same three points facing the other way turn the other way round. Of several such triangles the newest
+    // still open is taken, as the list's last was; one already paired off is a flap and is passed over.
+    let reversed = head[bucketOf(lowest, last, next)];
+    while (reversed !== -1 && (flap[reversed] || keyLowest[reversed] !== lowest || keyNext[reversed] !== last || keyLast[reversed] !== next)) reversed = nextInChain[reversed];
+    if (reversed !== -1) {
+      flap[triangle] = 1;
+      flap[reversed] = 1;
+      continue;
+    }
+    const bucket = bucketOf(lowest, next, last);
+    keyLowest[triangle] = lowest;
+    keyNext[triangle] = next;
+    keyLast[triangle] = last;
+    nextInChain[triangle] = head[bucket];
+    head[bucket] = triangle;
   }
-  return { positions: result, triangleCount: kept.length / 3 };
+  const kept: number[] = [];
+  for (let triangle = 0; triangle < triangleCount; triangle += 1) if (!flap[triangle]) kept.push(triangle);
+  return kept;
 }
 
 type PreparedMesh = {
@@ -147,31 +277,35 @@ function splitAtEdges(welded: number[], vertices: Float32Array): PreparedMesh {
     normals[triangle * 3 + 2] = nz / length;
   }
 
-  // The triangles on each edge, keyed by its two welded ends.
-  const edgeKey = (a: number, b: number) => (a < b ? a * vertexCount + b : b * vertexCount + a);
-  const edgeTriangles = new Map<number, number[]>();
+  // The triangles on each edge, by its two welded ends, in the flat edge table: how many, and the first two.
+  const edges = new EdgeTable(welded.length);
+  const edgeUses = new Uint8Array(edges.capacity);
+  const edgeFirst = new Int32Array(edges.capacity);
+  const edgeSecond = new Int32Array(edges.capacity);
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
     for (let side = 0; side < 3; side += 1) {
-      const key = edgeKey(welded[triangle * 3 + side], welded[triangle * 3 + (side + 1) % 3]);
-      const list = edgeTriangles.get(key);
-      if (list) list.push(triangle);
-      else edgeTriangles.set(key, [triangle]);
+      const slot = edges.slot(welded[triangle * 3 + side], welded[triangle * 3 + (side + 1) % 3]);
+      if (edgeUses[slot] === 0) edgeFirst[slot] = triangle;
+      else if (edgeUses[slot] === 1) edgeSecond[slot] = triangle;
+      if (edgeUses[slot] < 3) edgeUses[slot] += 1;
     }
   }
   const creaseCos = Math.cos(SIMPLIFY_EDGE_ANGLE * Math.PI / 180);
-  const sharp = new Set<number>();
-  edgeTriangles.forEach((list, key) => {
-    // An open rim or an edge shared by more than two faces counts as sharp, too.
-    if (list.length !== 2) {
-      sharp.add(key);
-      return;
+  // 1 for a sharp edge. An open rim or an edge shared by more than two faces counts as sharp, too.
+  const sharp = new Uint8Array(edges.capacity);
+  for (let slot = 0; slot < edges.capacity; slot += 1) {
+    if (edgeUses[slot] === 0) continue;
+    if (edgeUses[slot] !== 2) {
+      sharp[slot] = 1;
+      continue;
     }
-    const [first, second] = list;
+    const first = edgeFirst[slot];
+    const second = edgeSecond[slot];
     const dot = normals[first * 3] * normals[second * 3]
       + normals[first * 3 + 1] * normals[second * 3 + 1]
       + normals[first * 3 + 2] * normals[second * 3 + 2];
-    if (dot < creaseCos) sharp.add(key);
-  });
+    if (dot < creaseCos) sharp[slot] = 1;
+  }
 
   // The triangles around each welded vertex, as offsets into one list.
   const start = new Uint32Array(vertexCount + 1);
@@ -185,7 +319,7 @@ function splitAtEdges(welded: number[], vertices: Float32Array): PreparedMesh {
   const splitOfCorner = new Uint32Array(welded.length);
   const sourceOfVertex: number[] = [];
   const locked: number[] = [];
-  const parent: number[] = [];
+  let parent = new Int32Array(64);
   const find = (index: number): number => {
     let root = index;
     while (parent[root] !== root) root = parent[root];
@@ -197,36 +331,51 @@ function splitAtEdges(welded: number[], vertices: Float32Array): PreparedMesh {
     return root;
   };
   const straightCos = Math.cos(STRAIGHT_ANGLE * Math.PI / 180);
+  // What is noted per neighbour and per group round one vertex, in lists used again for every vertex: a Map and two
+  // Sets made anew for each of 150,000 vertices were a good part of the time. `seenFor` and `sharpFor` say for which
+  // vertex a neighbour's note was written, so nothing has to be cleared.
+  const seenFor = new Int32Array(vertexCount).fill(-1);
+  const seenLocal = new Int32Array(vertexCount);
+  const sharpFor = new Int32Array(vertexCount).fill(-1);
+  const sharpNeighbours: number[] = [];
+  let splitOfRoot = new Int32Array(64);
+  const splits: number[] = [];
   for (let vertex = 0; vertex < vertexCount; vertex += 1) {
     const from = start[vertex];
     const to = start[vertex + 1];
     if (from === to) continue;
-    parent.length = 0;
-    for (let local = 0; local < to - from; local += 1) parent.push(local);
+    if (parent.length < to - from) parent = new Int32Array((to - from) * 2);
+    for (let local = 0; local < to - from; local += 1) parent[local] = local;
     // Triangles that share an edge that is not sharp lie on the same side of every sharp edge here.
-    const byNeighbour = new Map<number, number>();
-    const sharpNeighbours = new Set<number>();
+    sharpNeighbours.length = 0;
     for (let local = 0; local < to - from; local += 1) {
       const triangle = around[from + local];
       for (let slot = 0; slot < 3; slot += 1) {
         const neighbour = welded[triangle * 3 + slot];
         if (neighbour === vertex) continue;
-        if (sharp.has(edgeKey(vertex, neighbour))) {
-          sharpNeighbours.add(neighbour);
+        if (sharp[edges.slot(vertex, neighbour)]) {
+          if (sharpFor[neighbour] !== vertex) {
+            sharpFor[neighbour] = vertex;
+            sharpNeighbours.push(neighbour);
+          }
           continue;
         }
-        const seen = byNeighbour.get(neighbour);
-        if (seen === undefined) byNeighbour.set(neighbour, local);
-        else parent[find(local)] = find(seen);
+        if (seenFor[neighbour] !== vertex) {
+          seenFor[neighbour] = vertex;
+          seenLocal[neighbour] = local;
+        } else parent[find(local)] = find(seenLocal[neighbour]);
       }
     }
-    const splitOfRoot = new Map<number, number>();
+    if (splitOfRoot.length < to - from) splitOfRoot = new Int32Array((to - from) * 2);
+    splitOfRoot.fill(-1, 0, to - from);
+    splits.length = 0;
     for (let local = 0; local < to - from; local += 1) {
       const root = find(local);
-      let split = splitOfRoot.get(root);
-      if (split === undefined) {
+      let split = splitOfRoot[root];
+      if (split === -1) {
         split = sourceOfVertex.length;
-        splitOfRoot.set(root, split);
+        splitOfRoot[root] = split;
+        splits.push(split);
         sourceOfVertex.push(vertex);
       }
       const triangle = around[from + local];
@@ -234,8 +383,8 @@ function splitAtEdges(welded: number[], vertices: Float32Array): PreparedMesh {
         if (welded[triangle * 3 + slot] === vertex) splitOfCorner[triangle * 3 + slot] = split;
       }
     }
-    if (sharpNeighbours.size === 0 || straightThrough(vertex, sharpNeighbours, vertices, straightCos)) continue;
-    splitOfRoot.forEach((split) => locked.push(split));
+    if (sharpNeighbours.length === 0 || straightThrough(vertex, sharpNeighbours, vertices, straightCos)) continue;
+    for (const split of splits) locked.push(split);
   }
 
   const splitVertices = new Float32Array(sourceOfVertex.length * 3);
@@ -246,9 +395,9 @@ function splitAtEdges(welded: number[], vertices: Float32Array): PreparedMesh {
 }
 
 /** Whether a point lies in the middle of one straight sharp edge: two edge lines, in opposite directions. */
-function straightThrough(vertex: number, neighbours: Set<number>, vertices: Float32Array, straightCos: number) {
-  if (neighbours.size !== 2) return false;
-  const [first, second] = [...neighbours];
+function straightThrough(vertex: number, neighbours: readonly number[], vertices: Float32Array, straightCos: number) {
+  if (neighbours.length !== 2) return false;
+  const [first, second] = neighbours;
   const direction = (other: number) => {
     const x = vertices[other * 3] - vertices[vertex * 3];
     const y = vertices[other * 3 + 1] - vertices[vertex * 3 + 1];

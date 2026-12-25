@@ -301,7 +301,28 @@ describe("layerling .lyl project packages", () => {
     await expect(importLylProject(await exportLylProject(input([broken])))).rejects.toThrow(/inset/);
   });
 
-  it("keeps the side of a swept section that runs along the path, and refuses another word (#732)", async () => {
+  it("opens a project whose sketch has a line without its point, and leaves that line out (#2259)", async () => {
+    const plate = shape("mesh", "plate", {
+      name: "Sketch extrusion",
+      sketchOperation: "extrude",
+      sketchProfile: {
+        points: [{ id: "p1", x: 0, z: 0 }, { id: "p2", x: 40, z: 0 }, { id: "p3", x: 40, z: 30 }],
+        segments: [
+          { id: "s1", startId: "p1", endId: "p2", kind: "line" },
+          { id: "s2", startId: "p2", endId: "p3", kind: "line" },
+          { id: "s3", startId: "p3", endId: "p1", kind: "line" },
+          // What the editor saved after a click on a locked line: a start that was never added.
+          { id: "s4", startId: "gone", endId: "p2", kind: "line" },
+        ],
+      },
+      importedMesh: { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], baseWidth: 40, baseDepth: 30, baseHeight: 3, triangleCount: 1, sourceFormat: "json" },
+    });
+    const restored = await importLylProject(await exportLylProject(input([plate])));
+    expect(restored.shapes[0].sketchProfile?.points).toHaveLength(3);
+    expect(restored.shapes[0].sketchProfile?.segments.map((segment) => segment.id)).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("keeps the side of a swept section on the path (#732) and its end size (#2263), and refuses what is neither", async () => {
     const sweep = shape("mesh", "rail", {
       name: "Sketch sweep",
       sketchOperation: "sweep",
@@ -322,6 +343,12 @@ describe("layerling .lyl project packages", () => {
     expect((await importLylProject(await exportLylProject(input([middle])))).shapes[0].sketchProfile?.sweepAnchor).toBeUndefined();
     const broken = { ...sweep, sketchProfile: { ...sweep.sketchProfile!, sweepAnchor: "top" as never } };
     await expect(importLylProject(await exportLylProject(input([broken])))).rejects.toThrow(/sweepAnchor/);
+    const horn = { ...sweep, sketchProfile: { ...sweep.sketchProfile!, sweepEndSize: 30 } };
+    expect((await importLylProject(await exportLylProject(input([horn])))).shapes[0].sketchProfile?.sweepEndSize).toBe(30);
+    const same = { ...sweep, sketchProfile: { ...sweep.sketchProfile!, sweepEndSize: 100 } };
+    expect((await importLylProject(await exportLylProject(input([same])))).shapes[0].sketchProfile?.sweepEndSize).toBeUndefined();
+    const huge = { ...sweep, sketchProfile: { ...sweep.sketchProfile!, sweepEndSize: 900 } };
+    await expect(importLylProject(await exportLylProject(input([huge])))).rejects.toThrow(/sweepEndSize/);
   });
 
   it("preserves nested groups, holes, intersection metadata, edge history, B-Rep, and undo/redo", async () => {
@@ -932,5 +959,76 @@ describe("history timestamps", () => {
     const restored = await importLylProject(exported);
     expect(restored.history[0].at).toBeUndefined();
     expect(restored.history[1].at).toBe(Date.UTC(2026, 9, 7, 12, 30));
+  });
+});
+
+// A history at its limit drops its oldest step with every new one, and every state moves down a place (29.11.2026).
+describe("a history that rolls on", () => {
+  const stateOf = (index: number) => [shape("box", "box-1", { x: index }), shape("cylinder", "cylinder-1", { z: index * 2, cadBrep: `BREP of state ${index}` })];
+  const serializedStates = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.filter(([value]) => Boolean(value) && typeof value === "object" && "rootNodeIds" in (value as object)).length;
+
+  it("serializes only the new state, and writes the very file a first save of that history writes", async () => {
+    const entries = [0, 1, 2, 3, 4].map((index) => editorHistoryEntry(stateOf(index), []));
+    const first = entries.slice(0, 4);
+    await exportLylProject(input(first[3].shapes, { history: first, historyIndex: 3 }));
+    // One step on: the oldest is gone, so every state that stays has moved down a place.
+    const rolled = entries.slice(1, 5);
+    const stringify = vi.spyOn(JSON, "stringify");
+    const warm = await exportLylProject(input(rolled[3].shapes, { history: rolled, historyIndex: 3 }));
+    expect(serializedStates(stringify)).toBe(1);
+    stringify.mockRestore();
+    // The same history from shapes nothing has seen yet: nothing remembered, everything made anew.
+    const fresh = [1, 2, 3, 4].map((index) => editorHistoryEntry(stateOf(index), []));
+    const cold = await exportLylProject(input(fresh[3].shapes, { history: fresh, historyIndex: 3 }));
+    const warmFiles = unzipSync(warm);
+    const coldFiles = unzipSync(cold);
+    expect(Object.keys(warmFiles).sort()).toEqual(Object.keys(coldFiles).sort());
+    expect(strFromU8(warmFiles["project.json"])).toBe(strFromU8(coldFiles["project.json"]));
+    const { document } = packageDocument(warm);
+    expect(document.states.map((state) => state.id)).toEqual(["state-1", "state-2", "state-3", "state-4"]);
+    expect(document.states.every((state) => state.nodes.every((node) => node.nodeId.startsWith(`${state.id}/object/`)))).toBe(true);
+    expect(document.sceneStateId).toBe("state-4");
+    const restored = await importLylProject(warm);
+    expect(restored.history.map((entry) => entry.shapes[0].x)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keeps the indexes of the active state right when it is active again under another id", async () => {
+    const sketchState = (index: number) => [shape("box", "box-1", { x: index }), shape("box", "group-1", { groupedShapes: [shape("box", "part-a"), shape("cylinder", "part-b", { hole: true })] })];
+    const entries = [0, 1, 2].map((index) => editorHistoryEntry(sketchState(index), []));
+    // Active as the third state first, then - one step dropped - as the second.
+    await exportLylProject(input(entries[2].shapes, { history: entries, historyIndex: 2 }));
+    await exportLylProject(input(entries[2].shapes, { history: entries, historyIndex: 2 }));
+    const rolled = entries.slice(1);
+    const { document } = packageDocument(await exportLylProject(input(rolled[1].shapes, { history: rolled, historyIndex: 1 })));
+    expect(document.sceneStateId).toBe("state-2");
+    expect(document.groups.length).toBeGreaterThan(0);
+    expect(document.groups.every((group) => group.nodeId.startsWith("state-2/") && group.memberNodeIds.every((id) => id.startsWith("state-2/")))).toBe(true);
+  });
+});
+
+describe("a design read back shares what its history states share", () => {
+  it("makes the text of a stored body and the address of a stored picture once, however many states name them", async () => {
+    const brep = `BREP ${"exact body ".repeat(4000)}`;
+    const dataUrl = `data:image/png;base64,${Buffer.from(Uint8Array.from({ length: 6000 }, (_unused, index) => index % 251)).toString("base64")}`;
+    const stateOf = (index: number) => [
+      shape("box", "body-1", { x: index, cadBrep: brep }),
+      shape("box", "plate-1", { z: index, imagePlate: { dataUrl, mimeType: "image/png", pixelWidth: 2, pixelHeight: 2 } }),
+    ];
+    const entries = [0, 1, 2, 3, 4, 5].map((index) => editorHistoryEntry(stateOf(index), []));
+    const bytes = await exportLylProject(input(entries[5].shapes, { history: entries, historyIndex: 5 }));
+    const decode = vi.spyOn(TextDecoder.prototype, "decode");
+    const encode = vi.spyOn(globalThis, "btoa");
+    const restored = await importLylProject(bytes);
+    const brepDecodes = decode.mock.results.filter((result) => result.value === brep).length;
+    const pictureEncodes = encode.mock.results.filter((result) => typeof result.value === "string" && dataUrl.endsWith(result.value)).length;
+    decode.mockRestore();
+    encode.mockRestore();
+    expect(restored.history).toHaveLength(6);
+    for (const entry of restored.history) {
+      expect(entry.shapes[0].cadBrep).toBe(brep);
+      expect(entry.shapes[1].imagePlate?.dataUrl).toBe(dataUrl);
+    }
+    expect(brepDecodes).toBe(1);
+    expect(pictureEncodes).toBe(1);
   });
 });

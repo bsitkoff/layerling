@@ -14,8 +14,15 @@ export function revolveAxisOffset(profile: SketchProfile, settings?: Partial<Ske
   const normalized = normalizeSketchRevolveSettings(settings);
   const radii = sketchProfileToRevolvePolygons(profile, normalized).flatMap((polygon) => polygon.map((point) => point[0]));
   if (radii.length === 0 || Math.abs(normalized.sweepAngle) >= 360) return { x: 0, z: 0 };
-  const inner = Math.max(0, Math.min(...radii));
-  const outer = Math.max(0, Math.max(...radii));
+  // Loops, not spreads: a long outline overflows the call stack.
+  let smallest = Number.POSITIVE_INFINITY;
+  let largest = Number.NEGATIVE_INFINITY;
+  for (const radius of radii) {
+    smallest = Math.min(smallest, radius);
+    largest = Math.max(largest, radius);
+  }
+  const inner = Math.max(0, smallest);
+  const outer = Math.max(0, largest);
   const sweep = Math.abs(normalized.sweepAngle);
   const first = normalized.sweepAngle < 0 ? normalized.startAngle + normalized.sweepAngle : normalized.startAngle;
   const last = first + sweep;
@@ -62,4 +69,22 @@ export function revolveAxisShift(
   const toWorld = (offset: { x: number; z: number }, sx: number, sz: number) => new THREE.Vector3(offset.x * sx, 0, offset.z * sz).multiply(mirror).applyQuaternion(turn);
   const shift = toWorld(before, scaleX, scaleZ).sub(toWorld(after, nextScaleX, nextScaleZ));
   return { x: shift.x, y: shift.y, z: shift.z };
+}
+
+/**
+ * Where a revolved body's axis stands in the world's x/z, taking its turn, mirror and resizing into account
+ * (Discussion #2344): for a full turn this is the body's own x/z, and for a partial sweep it follows the axis offset.
+ */
+export function revolveAxisWorld(shape: WorkplaneShape, profile: SketchProfile | undefined = shape.sketchProfile): { x: number; z: number } {
+  if (!profile) return { x: shape.x, z: shape.z };
+  const offset = revolveAxisOffset(profile, shape.sketchRevolve);
+  if (Math.abs(offset.x) < 1e-9 && Math.abs(offset.z) < 1e-9) return { x: shape.x, z: shape.z };
+  const baseWidth = shape.cadBrep && shape.cadBrepFrame ? shape.cadBrepFrame.width : shape.importedMesh?.baseWidth;
+  const baseDepth = shape.cadBrep && shape.cadBrepFrame ? shape.cadBrepFrame.depth : shape.importedMesh?.baseDepth;
+  const scaleX = baseWidth && baseWidth > 1e-3 ? shape.width / baseWidth : 1;
+  const scaleZ = baseDepth && baseDepth > 1e-3 ? shape.depth / baseDepth : 1;
+  const mirror = new THREE.Vector3(mirrorSign(shape.mirrorX), mirrorSign(shape.mirrorY), mirrorSign(shape.mirrorZ));
+  const turn = quaternionForShape(shape);
+  const worldOffset = new THREE.Vector3(offset.x * scaleX, 0, offset.z * scaleZ).multiply(mirror).applyQuaternion(turn);
+  return { x: shape.x + worldOffset.x, z: shape.z + worldOffset.z };
 }

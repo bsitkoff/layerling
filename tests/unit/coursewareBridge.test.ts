@@ -68,7 +68,7 @@ describe("lesson tool lists in the simple mode", () => {
 
 describe("no way round a lesson's tool list", () => {
   afterEach(() => setSimpleModeLists(null, null));
-  const press = (key: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean } = {}) =>
+  const press = (key: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean } = {}) =>
     comboFromKeyPress({ key, code: `Key${key.toUpperCase()}`, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...modifiers } as KeyboardEvent);
 
   it("blocks the built-in key of a hidden ribbon tool and lets the others through", () => {
@@ -79,6 +79,11 @@ describe("no way round a lesson's tool list", () => {
     expect(simpleModeHiddenToolOfKey(press("g", { ctrlKey: true }), COMMAND_SHORTCUTS)).toBeNull();
     expect(simpleModeHiddenToolOfKey(press("z", { ctrlKey: true }), COMMAND_SHORTCUTS)).toBeNull();
     expect(simpleModeHiddenToolOfKey(null, COMMAND_SHORTCUTS)).toBeNull();
+    expect(simpleModeHiddenToolOfKey(press("v", { altKey: true }), COMMAND_SHORTCUTS)).toBe("surface-texture-paste");
+    expect(simpleModeKeepsMenuItem("pasteTexture")).toBe(false);
+    setSimpleModeLists(["surfaceTexture"], null);
+    expect(simpleModeHiddenToolOfKey(press("v", { altKey: true }), COMMAND_SHORTCUTS)).toBeNull();
+    expect(simpleModeKeepsMenuItem("pasteTexture")).toBe(true);
   });
 
   it("knows the key of every tool it guards", () => {
@@ -88,6 +93,8 @@ describe("no way round a lesson's tool list", () => {
   it("keeps the right-click menu's everyday entries and drops the tools the lesson hides", () => {
     setSimpleModeLists(["undo", "fillet"], ["box"]);
     expect(simpleModeKeepsMenuItem("copy")).toBe(true);
+    // The editor's own filter of the right-click menu asks this one (CONTEXT_MENU_RIBBON_TOOLS in LayerlingEditor.tsx).
+    for (const id of ["copy", "paste", "duplicate", "delete"]) expect(simpleModeKeepsTool(id)).toBe(true);
     expect(simpleModeKeepsMenuItem("hole")).toBe(true);
     expect(simpleModeKeepsMenuItem("hide")).toBe(true);
     expect(simpleModeKeepsMenuItem("fillet")).toBe(true);

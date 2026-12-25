@@ -65,9 +65,9 @@ function viewOf(shapes: WorkplaneShape[], camera: THREE.Camera = fromAbove()) {
   } as unknown as ThreeState;
 }
 
-function overlayOf(shape: WorkplaneShape, camera?: THREE.Camera, dragged: GridfinityDividerDrag | null = null) {
+function overlayOf(shape: WorkplaneShape, camera?: THREE.Camera, dragged: GridfinityDividerDrag | null = null, arrows: { x: number; y: number }[] = []) {
   let overlay: GridfinityDividersOverlayState | null = null;
-  syncGridfinityDividersOverlay(viewOf([shape], camera), shape, { current: null }, (next) => { overlay = next as GridfinityDividersOverlayState | null; }, dragged);
+  syncGridfinityDividersOverlay(viewOf([shape], camera), shape, { current: null }, (next) => { overlay = next as GridfinityDividersOverlayState | null; }, dragged, arrows);
   return overlay as GridfinityDividersOverlayState | null;
 }
 
@@ -119,6 +119,7 @@ function mount(start: WorkplaneShape, options: { camera?: THREE.Camera } = {}) {
 }
 
 const grips = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>('[data-testid="gridfinity-dividers-overlay-grip"]')];
+const partGrips = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>('[data-testid="gridfinity-dividers-overlay-part-grip"]')];
 const placeOf = (element: HTMLElement) => ({ x: Number.parseFloat(element.style.left), y: Number.parseFloat(element.style.top) });
 function pointer(element: Element, type: string, x: number, y: number, altKey = false, pointerId = 1) {
   act(() => {
@@ -148,6 +149,20 @@ describe("gridfinity dividers dragged in the view", () => {
     // In whole millimetres, as Hollow's sizes are: 26.4 x 19.2.
     expect(overlay.compartments.map((entry) => entry.text)).toEqual(Array.from({ length: 6 }, () => "26 × 19"));
     expect(overlay.compartments[0].at).toEqual(near({ x: 89.6, y: 159.2 }));
+  });
+
+  it("moves a size the move arrows would cover just clear of them inside its compartment, or leaves it out (Discussion #1799)", () => {
+    // The back middle compartment runs from 120.8 to 197.6 on the screen, its size at 200, 159.2. An arrow at 200, 150 puts
+    // the size 31 px under it (22 px clear of the arrow's middle and half the 18 px label), as above it would leave the compartment.
+    const plain = overlayOf(bin())!.compartments;
+    const middle = plain.findIndex((entry) => Math.abs(entry.at.x - 200) < 1 && Math.abs(entry.at.y - 159.2) < 1);
+    const moved = overlayOf(bin(), undefined, null, [{ x: 200, y: 150 }])!.compartments;
+    expect(moved[middle].at).toEqual(near({ x: 200, y: 181 }));
+    expect(moved.filter((_, index) => index !== middle)).toEqual(plain.filter((_, index) => index !== middle));
+    // With arrows above and below its middle there is no room left in the compartment, and the size is left out.
+    expect(overlayOf(bin(), undefined, null, [{ x: 200, y: 140 }, { x: 200, y: 180 }])!.compartments).toEqual(plain.filter((_, index) => index !== middle));
+    // An arrow 20 px past the end of the size's box (7 characters, 61 px with its padding) covers it as well.
+    expect(overlayOf(bin(), undefined, null, [{ x: 250, y: 159.2 }])!.compartments).toEqual(plain.filter((_, index) => index !== middle));
   });
 
   it("shows the sizes in inches in an inch workspace, to the nearest eighth or to two decimals", () => {
@@ -180,15 +195,91 @@ describe("gridfinity dividers dragged in the view", () => {
     }
   });
 
-  it("draws the walls between the parts of a split compartment without a grip, and leaves out a size its compartment has no room for", () => {
-    // The middle compartment at the back split in three: parts of 8 mm, 32 pixels, narrower than the 48 a size needs.
+  it("puts a grip on each wall between the parts of a split compartment, and leaves out a size its compartment has no room for", () => {
+    // The middle compartment at the back split in three: parts of 8 mm, 32 pixels, narrower than the 48 a size needs;
+    // its walls at -4.6 and 4.6, their grips half way along them, at the back row's middle (z -10.2).
     const overlay = overlayOf(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 3 }] }))!;
     expect(overlay.dividers).toHaveLength(3);
     expect(overlay.parts).toHaveLength(2);
     expect(overlay.parts[0].from).toEqual(near({ x: 181.6, y: 120.8 }));
     expect(overlay.parts[0].to).toEqual(near({ x: 181.6, y: 197.6 }));
     expect(overlay.parts[1].from).toEqual(near({ x: 218.4, y: 120.8 }));
+    expect(overlay.parts.map((part) => part.grip)).toEqual([near({ x: 181.6, y: 159.2 }), near({ x: 218.4, y: 159.2 })]);
     expect(overlay.compartments.map((entry) => entry.text)).toEqual(Array.from({ length: 5 }, () => "26 × 19"));
+    const { panel } = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 3 }] }));
+    expect(partGrips(panel).map((grip) => grip.getAttribute("aria-label"))).toEqual(["Divider 1 from the left in the split compartment", "Divider 2 from the left in the split compartment"]);
+  });
+
+  it("moves the wall between a compartment's parts whose grip is dragged, and only that compartment's, as one interaction", () => {
+    // The middle compartment at the back split in two: its wall 13.2 mm from its left face, at x 0. 20 pixels are 5 mm,
+    // 18.2 lands on 18.
+    const { panel, updates, active, shape } = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 2 }, { column: 0, row: 1, z: 2 }] }));
+    drag(partGrips(panel)[0], [[202, 159.2], [220, 160]]);
+    expect(updates).toHaveLength(1);
+    expect(shape().gridfinityCompartmentSplits).toEqual([{ column: 1, row: 0, x: 2, positionsX: [18] }, { column: 0, row: 1, z: 2 }]);
+    expect(shape().gridfinityDividerPositionsX).toBeUndefined();
+    expect(active).toEqual([true, false]);
+    // The grip went with it, and a second drag starts from where the wall is now: 18 - 4.8 = 13.2 lands on 13.
+    expect(placeOf(partGrips(panel)[0])).toEqual(near({ x: 219.2, y: 159.2 }));
+    drag(partGrips(panel)[0], [[200, 159.2]]);
+    expect(shape().gridfinityCompartmentSplits).toEqual([{ column: 1, row: 0, x: 2, positionsX: [13] }, { column: 0, row: 1, z: 2 }]);
+  });
+
+  it("keeps the wall's grip being dragged while the view turns it too flat, and only that compartment's", () => {
+    // The left compartments split in two, their walls at -27.6 across: the back one's grip at 89.6, 159.2. Orbited during
+    // the drag to 39 mm over the dividers' top and 100 mm to the right, the middle is seen 21.3 degrees up, both walls'
+    // grips, 128 mm away, 16.9 degrees: the other compartment's goes.
+    const { panel, active, view } = mount(bin({ gridfinityCompartmentSplits: [{ column: 0, row: 0, x: 2 }, { column: 0, row: 1, x: 2 }] }));
+    const grip = partGrips(panel)[0];
+    pointer(grip, "pointerdown", 89.6, 159.2);
+    pointer(grip, "pointermove", 109.6, 159.2);
+    view(aim(eyeCamera(), [100, 20.15 + 39, 0], [0, 20.15, 0]));
+    expect(partGrips(panel)).toEqual([grip]);
+    pointer(grip, "pointerup", 109.6, 159.2);
+    expect(active).toEqual([true, false]);
+  });
+
+  it("starts each wall's drag from its own place and its own compartment's list, the way it runs", () => {
+    // Three parts in the middle compartment: the second wall at 17.8 from its face, 6 px left is 1.5 mm, 16.3 lands on 16.5.
+    const three = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 3 }] }));
+    const second = partGrips(three.panel)[1];
+    drag(second, [[placeOf(second).x - 6, placeOf(second).y]]);
+    expect(three.shape().gridfinityCompartmentSplits![0].positionsX!.map((p) => Number(p.toFixed(6)))).toEqual([8.6, 16.5]);
+    // The front middle compartment's wall, below the back one's moved to 10: from 13.2, 8 px right lands on 15.
+    const column = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 2, positionsX: [10] }, { column: 1, row: 1, x: 2 }] }));
+    const front = partGrips(column.panel)[1];
+    drag(front, [[placeOf(front).x + 8, placeOf(front).y]]);
+    expect(column.shape().gridfinityCompartmentSplits![1].positionsX).toEqual([15]);
+    // A wall deep, 9.6 from the back face: 8 px to the front lands on 11.5.
+    const both = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 2, z: 2 }] }));
+    const deep = partGrips(both.panel)[1];
+    drag(deep, [[placeOf(deep).x, placeOf(deep).y + 8]]);
+    expect(both.shape().gridfinityCompartmentSplits![0].positionsZ).toEqual([11.5]);
+    // Out and back, a wall across leaves its compartment's lists as they were, the one across and the one deep.
+    const moved = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 2, z: 2, positionsX: [10], positionsZ: [8] }] }));
+    const across = partGrips(moved.panel)[0];
+    const { x, y } = placeOf(across);
+    drag(across, [[x + 8, y], [x, y]]);
+    expect(moved.shape().gridfinityCompartmentSplits).toEqual([{ column: 1, row: 0, x: 2, z: 2, positionsX: [10], positionsZ: [8] }]);
+  });
+
+  it("keeps only the dragged wall's grip in a flat view, not the one of the same number in the next compartment", () => {
+    const shape = bin({ gridfinityCompartmentsX: 4, gridfinityCompartmentSplits: [{ column: 0, row: 0, x: 2 }, { column: 1, row: 0, x: 2 }] });
+    const flat = aim(eyeCamera(), [100, 20.15 + 39, 0], [0, 20.15, 0]);
+    expect(overlayOf(shape, flat)!.parts).toEqual([]);
+    const dragged = { axis: "x", index: 0, compartment: { column: 0, row: 0 } } as GridfinityDividerDrag;
+    expect(overlayOf(shape, flat, dragged)!.parts.map((part) => part.compartment)).toEqual([{ column: 0, row: 0 }]);
+  });
+
+  it("ends a wall's drag when its compartment gets a new number of parts from outside", () => {
+    const { panel, active, dragRef, change } = mount(bin({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 2 }] }));
+    const grip = partGrips(panel)[0];
+    pointer(grip, "pointerdown", 200, 159.2);
+    pointer(grip, "pointermove", 210, 159.2);
+    expect(dragRef.current?.compartment).toEqual({ column: 1, row: 0 });
+    change({ gridfinityCompartmentSplits: [{ column: 1, row: 0, x: 3 }] });
+    expect(dragRef.current).toBeNull();
+    expect(active).toEqual([true, false]);
   });
 
   it("moves the divider whose grip is dragged, in steps of 0.5 mm, as one interaction", () => {

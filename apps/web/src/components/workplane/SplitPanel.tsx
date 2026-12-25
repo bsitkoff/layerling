@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, LoaderCircle, MousePointerClick, X } from "lucide-react";
+import { ArrowLeftRight, Check, LoaderCircle, MousePointerClick, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useWheelField } from "@/lib/useWheelField";
 import { wheelBaseStep, wheelNextValue } from "@/lib/wheelValueStep";
 import { displayStepFromMillimeters, displayToMillimeters, formatMeasurementNumber, lengthDisplayUnit, millimetersToDisplay, parseMeasurementInput } from "@/lib/measurementUnits";
-import { SPLIT_AXIS_DISPLAY_ORDER, splitAxisLabel, splitRotationAxes, type SplitRotation } from "@/lib/modelSplit";
+import { MAX_SPLIT_PIECES, SPLIT_AXIS_DISPLAY_ORDER, clampSplitPieces, splitAxisLabel, splitPositionFromShown, splitRotationAxes, splitShownPosition, type SplitRotation } from "@/lib/modelSplit";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { EdgeModifierSlider } from "@/components/workplane/EdgeModifierPanel";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
@@ -21,6 +21,7 @@ import {
   MAX_DOVETAIL_DEPTH,
   MAX_DOVETAIL_TURN,
   MAX_DOVETAIL_WIDTH,
+  MAX_LIP_WIDTH,
   MIN_CONNECTOR_DEPTH,
   MIN_CONNECTOR_DIAMETER,
   MIN_DOVETAIL_ANGLE,
@@ -36,19 +37,33 @@ import {
   type SplitTongueOutline,
 } from "@/lib/splitConnectors";
 import { useLanguage } from "@/lib/useLanguage";
+import { SPLIT_FIT_BED_MAX, SPLIT_FIT_BED_MIN, SPLIT_FIT_MARGIN_MAX, splitFitConnectorNeedsOneDirection, splitFitDirections, type SplitFitBed, type SplitFitPlan } from "@/lib/splitFit";
 import { usePrinterPlay } from "@/lib/usePrinterPlay";
 import { selectWholeValue } from "@/lib/numberField";
+import { markEscapeHandled } from "@/lib/escapeHandled";
 import type { AlignAxis, WorkplaneWorkspaceSettings } from "@/types/layerling";
+import { PATTERN_PERIOD_MAX, type StretchFill } from "@/lib/stretchPattern";
 
 export type SplitWorkplaneDirection = "parallel" | "acrossX" | "acrossY";
 
-/** Cut in two, or make the selection longer or shorter at the plane (Discussions #506, #1569). */
-export type SplitMode = "split" | "stretch";
+/**
+ * Cut in two, make the selection longer or shorter at the plane (Discussions #506, #1569), or cut it into as few pieces
+ * as fit the printer (splitFit.ts).
+ */
+export type SplitMode = "split" | "stretch" | "fit";
 
 const SPLIT_MODES = [
   { mode: "split", label: "split.modeSplit", hint: "split.modeSplitHint" },
   { mode: "stretch", label: "split.modeStretch", hint: "split.modeStretchHint" },
+  { mode: "fit", label: "split.modeFit", hint: "split.modeFitHint" },
 ] as const satisfies ReadonlyArray<{ mode: SplitMode; label: string; hint: string }>;
+
+/** What fills a stretch's length (Discussions #2493, #2494), with the button's label and hint. */
+const STRETCH_FILLS = [
+  { fill: "cut", label: "split.fillCut", hint: "split.fillCutHint" },
+  { fill: "pattern", label: "split.fillPattern", hint: "split.fillPatternHint" },
+  { fill: "replace", label: "split.fillReplace", hint: "split.fillReplaceHint" },
+] as const satisfies ReadonlyArray<{ fill: StretchFill; label: string; hint: string }>;
 
 /** How far the Stretch slider reaches either way, in mm; the field takes the same. */
 const STRETCH_SLIDER_LIMIT = 200;
@@ -72,8 +87,11 @@ export type SplitConnectorPreviewState =
     holes: number;
     points: Array<[number, number, number]>;
     tongues?: SplitTongueOutline[];
+    lips?: Array<Array<[number, number, number]>>;
     /** The size a dovetail's tongues were given and whether they turned across, where the face had no room as set. */
-    dovetail?: { dovetailWidth: number; dovetailDepth: number; turned: boolean };
+    dovetail?: { dovetailWidth: number; dovetailDepth: number; turned: boolean; upright?: boolean };
+    /** The normal of the plane each point lies on, where the planes face different ways (mergeSplitConnectorPreviews). */
+    normals?: Array<[number, number, number]>;
   };
 
 /**
@@ -91,30 +109,113 @@ export function splitConnectorSummary(
   if (preview.state !== "done") return [];
   const { tally, holes } = preview;
   const dovetail = kind === "dovetail";
+  const lipNoDepth = kind === "lip" && tally.faces > 0 && tally.placed === 0 && tally.tooSmall === 0 && tally.tooThin > 0;
   const lines: string[] = [];
   if (tally.faces > 0 && tally.placed === 0) {
-    lines.push(t(dovetail ? "split.dovetailNoRoom" : "split.connectorsNoRoom"));
+    lines.push(t(dovetail ? "split.dovetailNoRoom" : lipNoDepth ? "split.lipNoDepth" : kind === "lip" ? "split.lipNoRoom" : "split.connectorsNoRoom"));
     if (filamentTip && kind === "dowels") lines.push(t("split.dowelFilamentTip", { label: t("split.dowelFilament") }));
   } else if (tally.placed > 0) {
     lines.push(tally.faces === 1 ? t("split.connectorsFitOne", { count: tally.placed }) : t("split.connectorsFitMany", { count: tally.placed, faces: tally.faces }));
     // Where the face had no room for the tongues as set, what they were made instead (Discussion #2129).
     const chosen = dovetail ? preview.dovetail : undefined;
-    if (chosen?.turned) lines.push(t("split.dovetailTurnedAcross"));
+    if (chosen?.upright) lines.push(t("split.dovetailUpright"));
+    else if (chosen?.turned) lines.push(t("split.dovetailTurnedAcross"));
     if (chosen && asSet && (chosen.dovetailWidth < asSet.dovetailWidth - 1e-6 || chosen.dovetailDepth < asSet.dovetailDepth - 1e-6)) {
       lines.push(t("split.dovetailMadeSmaller", { width: chosen.dovetailWidth.toFixed(1), depth: chosen.dovetailDepth.toFixed(1) }));
     }
-    if (tally.tooSmall === 1) lines.push(t(dovetail ? "split.dovetailTooSmallOne" : "split.connectorsTooSmallOne"));
-    else if (tally.tooSmall > 1) lines.push(t(dovetail ? "split.dovetailTooSmallMany" : "split.connectorsTooSmallMany", { count: tally.tooSmall }));
+    if (kind === "lip" && tally.lipDepth !== undefined) {
+      lines.push(t("split.lipMadeShallower", { depth: tally.lipDepth.toFixed(1) }));
+    }
+    if (tally.tooSmall === 1) lines.push(t(dovetail ? "split.dovetailTooSmallOne" : kind === "lip" ? "split.lipTooSmallOne" : "split.connectorsTooSmallOne"));
+    else if (tally.tooSmall > 1) lines.push(t(dovetail ? "split.dovetailTooSmallMany" : kind === "lip" ? "split.lipTooSmallMany" : "split.connectorsTooSmallMany", { count: tally.tooSmall }));
   }
-  if (tally.tooThin > 0) lines.push(t("split.connectorsTooThin", { count: tally.tooThin }));
+  if (tally.tooThin > 0 && !lipNoDepth) lines.push(t(kind === "lip" ? "split.lipTooThin" : "split.connectorsTooThin", { count: tally.tooThin }));
   if (holes > 0) lines.push(t("split.connectorsHoles"));
   return lines;
+}
+
+/** A length for the panel's fields with the sums' last digits dropped: anything within a ten-thousandth of 0 is 0 (#2282). */
+export function splitDisplayNumber(value: number): number {
+  return Number.isFinite(value) && Math.abs(value) >= 1e-4 ? value : 0;
+}
+
+/**
+ * How far the plane stands from the face Pick face laid it on (Discussion #2282). It starts at 0; type -25 and the plane
+ * goes 25 below the face, while the position above it keeps saying where the plane really is.
+ */
+function SplitFaceOffsetField({ value, unit, accuracy, step, disabled, onCommit }: {
+  value: number;
+  unit: string;
+  accuracy: WorkplaneWorkspaceSettings["accuracy"];
+  step: number;
+  disabled: boolean;
+  onCommit: (value: number) => void;
+}) {
+  const formatted = formatMeasurementNumber(value, accuracy, step);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(formatted);
+  useEffect(() => {
+    if (!editing) setDraft(formatted);
+  }, [formatted, editing]);
+  // Escape drops what was typed: the blur it ends with must not take the draft after all (Antigravity round 32).
+  const cancelledRef = useRef(false);
+  const commit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      setEditing(false);
+      return;
+    }
+    const parsed = parseMeasurementInput(draft);
+    if (Number.isFinite(parsed)) onCommit(parsed);
+    setEditing(false);
+  };
+  return (
+    <span className="split-position-face">
+      <strong title={t("split.fromFaceHint")}>{t("split.fromFace")}</strong>
+      <span className="split-position-value">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={editing ? draft : formatted}
+          aria-label={t("split.fromFaceAria")}
+          title={t("split.fromFaceHint")}
+          disabled={disabled}
+          onFocus={(event) => {
+            setDraft(formatted);
+            setEditing(true);
+            selectWholeValue(event.currentTarget);
+          }}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.blur();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              markEscapeHandled(event.nativeEvent);
+              setDraft(formatted);
+              setEditing(false);
+              // Out of the field, so the arrow keys move the plane again and the next Escape closes the panel.
+              cancelledRef.current = true;
+              event.currentTarget.blur();
+              cancelledRef.current = false;
+            }
+          }}
+        />
+        <small>{unit}</small>
+      </span>
+    </span>
+  );
 }
 
 export function SplitPanel({
   axis,
   rotation,
   position,
+  facePosition = null,
   min,
   max,
   targetCount,
@@ -126,6 +227,23 @@ export function SplitPanel({
   connectorPreview,
   mode = "split",
   stretch = 10,
+  stretchFlipped = false,
+  onStretchFlip = () => undefined,
+  stretchFill = "cut",
+  onStretchFillChange = () => undefined,
+  stretchPeriod = 0,
+  onStretchPeriodChange = () => undefined,
+  workplaneAlignable = true,
+  pieces = 2,
+  onPiecesChange = () => undefined,
+  fitBed = null,
+  fitBedSource = "",
+  fitMargin = 0,
+  fitPlan = null,
+  fitOverhang = 0,
+  fitRefusal = null,
+  onFitBedChange = () => undefined,
+  onFitMarginChange = () => undefined,
   onModeChange = () => undefined,
   onStretchChange = () => undefined,
   onPickToggle,
@@ -133,6 +251,7 @@ export function SplitPanel({
   onAlignToWorkplane,
   onRotationChange,
   onPositionChange,
+  onSwapSides = () => undefined,
   onConnectorsChange,
   onApply,
   onCancel,
@@ -140,6 +259,8 @@ export function SplitPanel({
   axis: AlignAxis;
   rotation: SplitRotation;
   position: number;
+  /** Where the face Pick face laid the plane on lies, in mm like `position`, while the plane keeps its turn (#2282). */
+  facePosition?: number | null;
   min: number;
   max: number;
   targetCount: number;
@@ -154,6 +275,34 @@ export function SplitPanel({
   mode?: SplitMode;
   /** How much longer the bodies get at the plane in Stretch, in mm; minus makes them shorter. */
   stretch?: number;
+  /** Stretch moves the part behind the plane, against the arrow as it first stood (Discussion #2428). */
+  stretchFlipped?: boolean;
+  onStretchFlip?: () => void;
+  /** What fills the length: the cut drawn out, the pattern repeated (Discussion #2493), or a stretch replaced (#2494). */
+  stretchFill?: StretchFill;
+  onStretchFillChange?: (fill: StretchFill) => void;
+  /** The pattern's spacing set by hand, in mm; 0 finds it. */
+  stretchPeriod?: number;
+  onStretchPeriodChange?: (period: number) => void;
+  /**
+   * The workplane is moved or turned (Discussion #2428): only then does "Align to workplane" do something X, Y and Z do
+   * not, so only then is it shown.
+   */
+  workplaneAlignable?: boolean;
+  /** How many pieces Split cuts into (Discussion #2244): 2 is the one plane, more spreads the planes evenly. */
+  pieces?: number;
+  onPiecesChange?: (pieces: number) => void;
+  /** Split to fit (splitFit.ts): the plate the pieces must fit, where it comes from, and the margin to its edges. */
+  fitBed?: SplitFitBed | null;
+  fitBedSource?: string;
+  fitMargin?: number;
+  /** Where the plate puts the planes, and why it cannot cut when it cannot (`fitRefusal`). */
+  fitPlan?: SplitFitPlan | null;
+  /** How far the connectors chosen stand out of a piece, in mm: taken off its room. */
+  fitOverhang?: number;
+  fitRefusal?: string | null;
+  onFitBedChange?: (patch: Partial<SplitFitBed>) => void;
+  onFitMarginChange?: (margin: number) => void;
   onModeChange?: (mode: SplitMode) => void;
   onStretchChange?: (stretch: number) => void;
   onPickToggle: () => void;
@@ -162,6 +311,8 @@ export function SplitPanel({
   onAlignToWorkplane: (direction: SplitWorkplaneDirection) => void;
   onRotationChange: (index: 0 | 1, rotation: number) => void;
   onPositionChange: (position: number) => void;
+  /** Turns the plane round by 180 degrees in place so the two halves swap roles (Discussion #2560). */
+  onSwapSides?: () => void;
   onConnectorsChange: (patch: Partial<SplitConnectorOptions>) => void;
   onApply: () => void;
   onCancel: () => void;
@@ -170,18 +321,26 @@ export function SplitPanel({
   // The clearance says when it is still what the printer's play gave it (printerPlay.ts).
   const printerPlay = usePrinterPlay();
   // A cut across Y counts towards the back like the position fields (#182); inside it runs along z.
-  const sign = axis === "z" ? -1 : 1;
-  const displayPosition = millimetersToDisplay(sign * position, workspace) || 0;
-  const displayMin = millimetersToDisplay(sign > 0 ? min : -max, workspace);
-  const displayMax = millimetersToDisplay(sign > 0 ? max : -min, workspace);
+  const shown = (value: number) => splitShownPosition(axis, value);
+  // A plane through a centred part stands at 0 give or take the sums' last digits: that reads 0.00, not -0.00002 (#2282).
+  const displayPosition = splitDisplayNumber(millimetersToDisplay(shown(position), workspace));
+  const displayFace = facePosition === null ? null : splitDisplayNumber(millimetersToDisplay(shown(facePosition), workspace));
+  const displayMin = millimetersToDisplay(Math.min(shown(min), shown(max)), workspace);
+  const displayMax = millimetersToDisplay(Math.max(shown(min), shown(max)), workspace);
   const displayStep = displayStepFromMillimeters(0.1, workspace);
   const unit = lengthDisplayUnit(workspace).label;
   const formattedPosition = formatMeasurementNumber(displayPosition, workspace.accuracy, displayStep);
   const rotationAxes = splitRotationAxes(axis);
+  // Into more pieces the planes stand where the count puts them, so the position is not used (Discussion #2244).
+  const evenly = mode === "split" && pieces > 2;
+  const positionLocked = busy || evenly;
+  const fit = mode === "fit";
+  // A dovetail and a lip run across the whole cut face: to fit the printer only on a part cut in one direction.
+  const fitCrossed = fit && splitFitDirections(fitPlan) > 1;
   const [positionEditing, setPositionEditing] = useState(false);
   const [positionDraft, setPositionDraft] = useState(formattedPosition);
   const applyDisplayPosition = (value: number) => {
-    if (Number.isFinite(value)) onPositionChange(sign * displayToMillimeters(value, workspace));
+    if (Number.isFinite(value)) onPositionChange(splitPositionFromShown(axis, displayToMillimeters(value, workspace)));
   };
   useEffect(() => {
     if (!positionEditing) setPositionDraft(formattedPosition);
@@ -198,7 +357,14 @@ export function SplitPanel({
     setPositionDraft(shown);
     applyDisplayPosition(next);
   });
+  const positionCancelledRef = useRef(false);
   const commitPositionDraft = () => {
+    if (positionCancelledRef.current) {
+      positionCancelledRef.current = false;
+      positionWheelShownRef.current = null;
+      setPositionEditing(false);
+      return;
+    }
     if (positionWheelShownRef.current !== null && positionDraft === positionWheelShownRef.current) {
       positionWheelShownRef.current = null;
       setPositionEditing(false);
@@ -216,7 +382,7 @@ export function SplitPanel({
       <div className="split-panel-header movable" title={t("panel.moveHint")} {...handleProps}>
         <div>
           <strong id="split-panel-title">{t("split.title")}</strong>
-          <span>{t(mode === "stretch" ? "split.stretchSubtitle" : "split.subtitle")}</span>
+          <span>{fit ? t("split.fitSubtitle") : evenly ? t("split.piecesSubtitle", { count: pieces }) : t(mode === "stretch" ? "split.stretchSubtitle" : "split.subtitle")}</span>
         </div>
         <div className="panel-header-actions">
           <GuideHelpLink section="splitting" />
@@ -226,7 +392,7 @@ export function SplitPanel({
 
       <div className="split-panel-target">
         <strong>{targetCount === 1 ? t("split.targetOne") : t("split.targetMany", { count: targetCount })}</strong>
-        <span>{t(mode === "stretch" ? "split.stretchTargetHint" : "split.targetHint")}</span>
+        <span>{fit ? t("split.fitTargetHint") : evenly ? t("split.piecesTargetHint", { count: pieces }) : t(mode === "stretch" ? "split.stretchTargetHint" : "split.targetHint")}</span>
       </div>
 
       <fieldset className="split-axis-control split-mode-control" disabled={busy}>
@@ -247,6 +413,20 @@ export function SplitPanel({
         </div>
       </fieldset>
 
+      {fit && fitBed ? (
+        <SplitFitSection
+          bed={fitBed}
+          source={fitBedSource}
+          margin={fitMargin}
+          plan={fitPlan}
+          overhang={fitOverhang}
+          refusal={fitRefusal}
+          workspace={workspace}
+          busy={busy}
+          onBedChange={onFitBedChange}
+          onMarginChange={onFitMarginChange}
+        />
+      ) : (<>
       <fieldset className="split-axis-control" disabled={busy}>
         <legend>{t("split.orientation")}</legend>
         <div>
@@ -264,16 +444,19 @@ export function SplitPanel({
         </div>
       </fieldset>
 
-      <fieldset className="split-axis-control split-workplane-control" disabled={busy}>
-        <legend>{t("split.workplane")}</legend>
-        <div>
-          {SPLIT_WORKPLANE_DIRECTIONS.map(({ direction, label, hint }) => (
-            <button type="button" key={direction} title={t(hint)} onClick={() => onAlignToWorkplane(direction)}>
-              {t(label)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {/* On the plate's own workplane the row did what X, Y and Z do (Discussion #2428): shown only for a workplane of one's own. */}
+      {workplaneAlignable ? (
+        <fieldset className="split-axis-control split-workplane-control" disabled={busy}>
+          <legend>{t("split.workplane")}</legend>
+          <div>
+            {SPLIT_WORKPLANE_DIRECTIONS.map(({ direction, label, hint }) => (
+              <button type="button" key={direction} title={t(hint)} onClick={() => onAlignToWorkplane(direction)}>
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
 
       <div className="split-position-control">
         <span>
@@ -286,7 +469,7 @@ export function SplitPanel({
               value={positionEditing ? positionDraft : formattedPosition}
               aria-label={t("split.positionAria")}
               aria-describedby="split-position-unit"
-              disabled={busy}
+              disabled={positionLocked}
               onFocus={(event) => {
                 positionWheelShownRef.current = null;
                 setPositionDraft(formattedPosition);
@@ -306,8 +489,12 @@ export function SplitPanel({
                 } else if (event.key === "Escape") {
                   event.preventDefault();
                   event.stopPropagation();
+                  markEscapeHandled(event.nativeEvent);
                   setPositionDraft(formattedPosition);
                   setPositionEditing(false);
+                  positionCancelledRef.current = true;
+                  event.currentTarget.blur();
+                  positionCancelledRef.current = false;
                 }
               }}
             />
@@ -326,6 +513,16 @@ export function SplitPanel({
           <MousePointerClick size={17} aria-hidden="true" />
           <span>{t("split.pickFace")}</span>
         </button>
+        {displayFace !== null && !evenly ? (
+          <SplitFaceOffsetField
+            value={splitDisplayNumber(displayPosition - displayFace)}
+            unit={unit}
+            accuracy={workspace.accuracy}
+            step={displayStep}
+            disabled={positionLocked}
+            onCommit={(offset) => applyDisplayPosition(displayFace + offset)}
+          />
+        ) : null}
         <input
           type="range"
           min={displayMin}
@@ -334,7 +531,7 @@ export function SplitPanel({
           value={displayPosition}
           aria-label={t("split.positionSliderAria")}
           aria-valuetext={t("split.positionValue", { value: formattedPosition, unit })}
-          disabled={busy}
+          disabled={positionLocked}
           onChange={(event) => applyDisplayPosition(event.currentTarget.valueAsNumber)}
         />
       </div>
@@ -349,12 +546,69 @@ export function SplitPanel({
           onChange={(value) => onRotationChange(index as 0 | 1, rotationAxis === "z" ? -value || 0 : value)}
         />
       ))}
+      </>)}
+
+      {mode === "split" ? (<>
+        <EdgeModifierSlider
+          label={t("split.pieces")}
+          value={pieces}
+          min={2}
+          max={MAX_SPLIT_PIECES}
+          step={1}
+          decimals={0}
+          workspace={workspace}
+          disabled={busy}
+          onChange={(value) => onPiecesChange(clampSplitPieces(value))}
+        />
+        {evenly ? <p className="split-panel-help">{t("split.piecesHelp", { count: pieces })}</p> : null}
+        {/* Which half gets the pegs, lip or dovetail tongue (Discussion #2560): turns the plane round in place. */}
+        <button
+          type="button"
+          className="split-position-pick split-swap-sides"
+          title={t(connectors.kind === "none" ? "split.swapSidesPlainHint" : "split.swapSidesHint")}
+          disabled={busy}
+          onClick={onSwapSides}
+        >
+          <ArrowLeftRight size={17} aria-hidden="true" />
+          <span>{t("split.swapSides")}</span>
+        </button>
+      </>) : null}
 
       {mode === "stretch" ? (<>
+        {/* Which side moves (Discussion #2428): the arrow turns round and the other side moves, the other way. */}
+        <button
+          type="button"
+          className={`split-position-pick split-stretch-flip ${stretchFlipped ? "active" : ""}`}
+          aria-pressed={stretchFlipped}
+          title={t("split.stretchFlipHint")}
+          disabled={busy}
+          onClick={onStretchFlip}
+        >
+          <ArrowLeftRight size={17} aria-hidden="true" />
+          <span>{t("split.stretchFlip")}</span>
+        </button>
+        {/* What fills the length (Discussions #2493, #2494): the cut drawn out, the pattern repeated, or a stretch replaced. */}
+        <fieldset className="split-axis-control split-stretch-fill" disabled={busy}>
+          <legend>{t("split.fill")}</legend>
+          <div>
+            {STRETCH_FILLS.map((entry) => (
+              <button
+                type="button"
+                className={stretchFill === entry.fill ? "active" : ""}
+                aria-pressed={stretchFill === entry.fill}
+                key={entry.fill}
+                title={t(entry.hint)}
+                onClick={() => onStretchFillChange(entry.fill)}
+              >
+                {t(entry.label)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <EdgeModifierSlider
-          label={t("split.stretchLength")}
+          label={t(stretchFill === "replace" ? "split.replaceLength" : "split.stretchLength")}
           value={stretch}
-          min={-STRETCH_SLIDER_LIMIT}
+          min={stretchFill === "cut" ? -STRETCH_SLIDER_LIMIT : 0}
           max={STRETCH_SLIDER_LIMIT}
           step={0.5}
           decimals={2}
@@ -363,7 +617,22 @@ export function SplitPanel({
           disabled={busy}
           onChange={onStretchChange}
         />
-        <p className="split-panel-help">{t("split.stretchHelp")}</p>
+        {stretchFill === "pattern" ? (
+          <EdgeModifierSlider
+            label={t("split.patternPeriod")}
+            value={stretchPeriod}
+            min={0}
+            max={PATTERN_PERIOD_MAX}
+            step={0.01}
+            coarse={{ step: 0.1, max: 50 }}
+            decimals={2}
+            workspace={workspace}
+            length
+            disabled={busy}
+            onChange={onStretchPeriodChange}
+          />
+        ) : null}
+        <p className="split-panel-help">{t(stretchFill === "pattern" ? "split.fillPatternHelp" : stretchFill === "replace" ? "split.fillReplaceHelp" : "split.stretchHelp")}</p>
       </>) : (<>
       <fieldset className="split-axis-control split-connector-control" disabled={busy}>
         <legend>{t("split.connectors")}</legend>
@@ -374,7 +643,8 @@ export function SplitPanel({
               className={connectors.kind === kind ? "active" : ""}
               aria-pressed={connectors.kind === kind}
               key={kind}
-              title={t(`split.connectors.${kind}Hint`)}
+              title={t(fitCrossed && splitFitConnectorNeedsOneDirection(kind) ? "split.fitOneDirection" : `split.connectors.${kind}Hint`)}
+              disabled={fitCrossed && splitFitConnectorNeedsOneDirection(kind)}
               onClick={() => onConnectorsChange({ kind })}
             >
               {t(`split.connectors.${kind}`)}
@@ -384,18 +654,45 @@ export function SplitPanel({
       </fieldset>
       {connectors.kind === "none" ? null : (<>
         <p className="split-panel-help">{t(`split.connectors.${connectors.kind}Hint`)}</p>
-        <EdgeModifierSlider
-          label={t("split.connectorCount")}
-          value={connectors.count}
-          min={0}
-          max={MAX_CONNECTOR_COUNT}
-          step={1}
-          decimals={0}
-          workspace={workspace}
-          disabled={busy}
-          onChange={(value) => onConnectorsChange({ count: value })}
-        />
-        {connectors.kind === "dovetail" ? (<>
+        {/* A lip is one ring on each hollow cut face: nothing to count. */}
+        {connectors.kind === "lip" ? null : (
+          <EdgeModifierSlider
+            label={t("split.connectorCount")}
+            value={connectors.count}
+            min={0}
+            max={MAX_CONNECTOR_COUNT}
+            step={1}
+            decimals={0}
+            workspace={workspace}
+            disabled={busy}
+            onChange={(value) => onConnectorsChange({ count: value })}
+          />
+        )}
+        {connectors.kind === "lip" ? (<>
+          <EdgeModifierSlider
+            label={t("split.lipDepth")}
+            value={connectors.depth}
+            min={MIN_CONNECTOR_DEPTH}
+            max={MAX_CONNECTOR_DEPTH}
+            step={0.5}
+            workspace={workspace}
+            length
+            disabled={busy}
+            onChange={(value) => onConnectorsChange({ depth: value })}
+          />
+          <EdgeModifierSlider
+            label={t("split.lipWidth")}
+            value={connectors.lipWidth}
+            min={0}
+            max={MAX_LIP_WIDTH}
+            step={0.2}
+            workspace={workspace}
+            length
+            disabled={busy}
+            onChange={(value) => onConnectorsChange({ lipWidth: value })}
+          />
+          {connectors.lipWidth === 0 ? <span className="shell-openings-summary">{t("split.lipWidthAuto")}</span> : null}
+        </>) : connectors.kind === "dovetail" ? (<>
           <EdgeModifierSlider
             label={t("split.dovetailWidth")}
             value={connectors.dovetailWidth}
@@ -429,17 +726,29 @@ export function SplitPanel({
             disabled={busy}
             onChange={(value) => onConnectorsChange({ dovetailAngle: value })}
           />
-          <EdgeModifierSlider
-            label={t("split.dovetailTurn")}
-            value={connectors.dovetailTurn}
-            min={-MAX_DOVETAIL_TURN}
-            max={MAX_DOVETAIL_TURN}
-            step={1}
-            unit="°"
-            workspace={workspace}
-            disabled={busy}
-            onChange={(value) => onConnectorsChange({ dovetailTurn: value })}
-          />
+          {/* The chamfers help the halves find each other; off, the joint ends flush, as one in wood (Discussion #2258). */}
+          <label className="edge-modifier-check" title={t("split.dovetailChamfersHint")}>
+            <input type="checkbox" checked={connectors.dovetailChamfers} disabled={busy} onChange={(event) => onConnectorsChange({ dovetailChamfers: event.currentTarget.checked })} />
+            <span>{t("split.dovetailChamfers")}</span>
+          </label>
+          {/* A switch of its own, so that 0 can be asked for: lengthwise, whatever the face has room for (Discussion #2201). */}
+          <label className="edge-modifier-check" title={t("split.dovetailAutoTurnHint")}>
+            <input type="checkbox" checked={connectors.dovetailAutoTurn} disabled={busy} onChange={(event) => onConnectorsChange({ dovetailAutoTurn: event.currentTarget.checked })} />
+            <span>{t("split.dovetailAutoTurn")}</span>
+          </label>
+          {connectors.dovetailAutoTurn ? null : (
+            <EdgeModifierSlider
+              label={t("split.dovetailTurn")}
+              value={connectors.dovetailTurn}
+              min={-MAX_DOVETAIL_TURN}
+              max={MAX_DOVETAIL_TURN}
+              step={1}
+              unit="°"
+              workspace={workspace}
+              disabled={busy}
+              onChange={(value) => onConnectorsChange({ dovetailTurn: value })}
+            />
+          )}
         </>) : connectors.kind === "magnets" ? (<>
           <label className="edge-modifier-field">
             <span>{t("magnetPocket.size")}</span>
@@ -543,18 +852,72 @@ export function SplitPanel({
       </>)}
       </>)}
 
-      <p className="split-panel-help">{t("split.help")}</p>
+      {/* The plane's arrow, Pick face and the tilts: none of them is there when the plate puts the planes. */}
+      {fit ? null : <p className="split-panel-help">{t("split.help")}</p>}
+      {fit || evenly ? null : <p className="split-panel-help">{t("split.arrowKeysHint")}</p>}
       {error ? <div className="split-panel-error" role="alert">{error}</div> : null}
 
       <div className="split-panel-footer">
         <button type="button" className="secondary" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>
-        <button type="button" className="primary" disabled={busy || max - min <= 0.0001 || (mode === "stretch" && Math.abs(stretch) < 0.001)} onClick={onApply}>
+        <button type="button" className="primary" disabled={busy || max - min <= 0.0001 || (fit && fitRefusal !== null) || (mode === "stretch" && (Math.abs(stretch) < 0.001 || (stretchFill !== "cut" && stretch < 0)))} onClick={onApply}>
           {busy ? <LoaderCircle className="split-panel-spinner" size={17} /> : <Check size={17} />}
-          {mode === "stretch" ? (busy ? t("split.stretchApplying") : t("split.stretchApply")) : busy ? t("split.applying") : t("split.apply")}
+          {mode === "stretch" ? (stretchFill === "replace" ? busy ? t("split.replaceApplying") : t("split.replaceApply") : busy ? t("split.stretchApplying") : t("split.stretchApply")) : busy ? t("split.applying") : t("split.apply")}
         </button>
       </div>
       </>)}
     </MovableToolPanel>
+  );
+}
+
+/**
+ * Split to fit's settings (splitFit.ts): the plate the pieces must fit, taken from the printer chosen or the workplane
+ * and changed here, the margin each piece keeps from its edges, and what the plate makes of the selection - the grid, the
+ * longest a piece is, and the room the connectors take - or why it cannot cut.
+ */
+function SplitFitSection({ bed, source, margin, plan, overhang, refusal, workspace, busy, onBedChange, onMarginChange }: {
+  bed: SplitFitBed;
+  source: string;
+  margin: number;
+  plan: SplitFitPlan | null;
+  overhang: number;
+  refusal: string | null;
+  workspace: WorkplaneWorkspaceSettings;
+  busy: boolean;
+  onBedChange: (patch: Partial<SplitFitBed>) => void;
+  onMarginChange: (margin: number) => void;
+}) {
+  const unit = lengthDisplayUnit(workspace).label;
+  const shown = (value: number) => formatMeasurementNumber(millimetersToDisplay(value, workspace), workspace.accuracy, displayStepFromMillimeters(0.1, workspace));
+  const ready = plan && plan.status === "ready" ? plan : null;
+  const count = (axis: AlignAxis) => ready?.axes.find((entry) => entry.axis === axis)?.count ?? 1;
+  return (
+    <div className="split-fit-control">
+      <p className="split-panel-help">{source}</p>
+      <EdgeModifierSlider label={t(bed.round ? "split.fitDiameter" : "split.fitWidth")} value={bed.width} min={SPLIT_FIT_BED_MIN} max={SPLIT_FIT_BED_MAX} step={1} workspace={workspace} length disabled={busy} onChange={(value) => onBedChange(bed.round ? { width: value, depth: value } : { width: value })} />
+      {bed.round ? null : (
+        <EdgeModifierSlider label={t("split.fitDepth")} value={bed.depth} min={SPLIT_FIT_BED_MIN} max={SPLIT_FIT_BED_MAX} step={1} workspace={workspace} length disabled={busy} onChange={(value) => onBedChange({ depth: value })} />
+      )}
+      <EdgeModifierSlider label={t("split.fitHeight")} value={bed.height} min={0} max={SPLIT_FIT_BED_MAX} step={1} workspace={workspace} length disabled={busy} onChange={(value) => onBedChange({ height: value })} />
+      <EdgeModifierSlider label={t("split.fitMargin")} value={margin} min={0} max={SPLIT_FIT_MARGIN_MAX} step={0.5} workspace={workspace} length disabled={busy} onChange={onMarginChange} />
+      <div className="split-connector-summary split-fit-summary" role="status">
+        {ready ? (
+          <span>{t("split.fitPlan", {
+            x: count("x"),
+            y: count("z"),
+            z: count("y"),
+            count: ready.total,
+            width: shown(ready.pieceSize.x),
+            depth: shown(ready.pieceSize.y),
+            height: shown(ready.pieceSize.z),
+            unit,
+          })}</span>
+        ) : null}
+        {ready?.turned ? <span>{t("split.fitTurned")}</span> : null}
+        {ready && overhang > 0 ? <span>{t("split.fitOverhang", { length: shown(overhang), unit })}</span> : null}
+        {refusal ? <span>{refusal}</span> : null}
+      </div>
+      <p className="split-panel-help">{t("split.fitHelp")}</p>
+    </div>
   );
 }
 
@@ -587,7 +950,14 @@ function SplitRotationControl({
     setDraft(shown);
     onChange(next);
   });
+  const cancelledRef = useRef(false);
   const commitDraft = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      wheelShownRef.current = null;
+      setEditing(false);
+      return;
+    }
     if (wheelShownRef.current !== null && draft === wheelShownRef.current) {
       wheelShownRef.current = null;
       setEditing(false);
@@ -631,8 +1001,12 @@ function SplitRotationControl({
               } else if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
+                markEscapeHandled(event.nativeEvent);
                 setDraft(formatted);
                 setEditing(false);
+                cancelledRef.current = true;
+                event.currentTarget.blur();
+                cancelledRef.current = false;
               }
             }}
           />

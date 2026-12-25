@@ -64,17 +64,18 @@ function mount(connectors: Partial<SplitConnectorOptions>, connectorPreview: Spl
 
 const text = (panel: HTMLElement) => panel.textContent ?? "";
 const kindButtons = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLButtonElement>(".split-connector-control button")];
-const fieldLabels = (panel: HTMLElement) => [...panel.querySelectorAll(".split-panel .range-property-name")].map((label) => label.textContent);
+// The connectors' own fields: Pieces stands above them for every split (Discussion #2244).
+const fieldLabels = (panel: HTMLElement) => [...panel.querySelectorAll(".split-panel .range-property-name")].map((label) => label.textContent).filter((label) => label !== "Pieces");
 const summary = (panel: HTMLElement) => [...panel.querySelectorAll(".split-connector-summary span")].map((line) => line.textContent);
-const done = (tally: Partial<{ placed: number; faces: number; tooSmall: number; tooThin: number }>, holes = 0): SplitConnectorPreviewState => ({
+const done = (tally: Partial<{ placed: number; faces: number; tooSmall: number; tooThin: number; lipDepth?: number }>, holes = 0): SplitConnectorPreviewState => ({
   state: "done", tally: { placed: 0, faces: 1, tooSmall: 0, tooThin: 0, ...tally }, holes, points: [],
 });
 
 describe("the Split panel's connectors", () => {
-  it("offers None, Dowels, Plugs, Dovetail and Magnets, with None chosen and nothing more shown", () => {
+  it("offers None, Dowels, Plugs, Lip, Dovetail and Magnets, with None chosen and nothing more shown", () => {
     const { panel, changes } = mount({});
-    expect(kindButtons(panel).map((button) => button.textContent)).toEqual(["None", "Dowels", "Plugs", "Dovetail", "Magnets"]);
-    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false"]);
+    expect(kindButtons(panel).map((button) => button.textContent)).toEqual(["None", "Dowels", "Plugs", "Lip", "Dovetail", "Magnets"]);
+    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "false"]);
     expect(fieldLabels(panel)).toEqual([]);
     expect(panel.querySelector(".split-connector-summary")).toBeNull();
     act(() => kindButtons(panel)[1].click());
@@ -145,7 +146,7 @@ describe("the Split panel's connectors", () => {
 
   it("shows the magnets' size, their well and the pocket they get, and hands a listed size over in one go", () => {
     const { panel, changes } = mount({ kind: "magnets" }, done({ placed: 2, faces: 1 }));
-    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "false", "true"]);
+    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "false", "false", "true"]);
     expect(fieldLabels(panel)).toEqual(["Per cut face (0 = automatic)", "Magnet diameter (mm)", "Magnet height (mm)", "Clearance per side"]);
     expect(text(panel)).toContain("Glue well below the pocket");
     expect(text(panel)).toContain("Pocket Ø 6.4 mm, 2.2 mm deep, glue well Ø 3 mm, 1 mm deep");
@@ -160,20 +161,65 @@ describe("the Split panel's connectors", () => {
 
   it("shows the dovetail's measures, and says in its own words when a cut face has no room for one", () => {
     const { panel, changes } = mount({ kind: "dovetail" }, done({ placed: 1, faces: 2, tooSmall: 1 }));
-    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "true", "false"]);
-    expect(fieldLabels(panel)).toEqual(["Per cut face (0 = automatic)", "Width at the cut face", "Depth into the other half", "Flank angle", "Direction (0 = automatic)", "Clearance per side"]);
+    expect(kindButtons(panel).map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "false", "true", "false"]);
+    expect(fieldLabels(panel)).toEqual(["Per cut face (0 = automatic)", "Width at the cut face", "Depth into the other half", "Flank angle", "Clearance per side"]);
     expect(text(panel)).toContain("Slide the halves together from the side");
     expect(summary(panel)).toEqual(["Room for 1 on 2 cut faces.", "One cut face is too small for a dovetail."]);
-    const direction = [...panel.querySelectorAll<HTMLInputElement>(".split-panel input[type=range]")].find((input) => input.min === "-90");
+    // Automatic to begin with; the slider comes with the switch off, so that 0 can be asked for (Discussion #2201).
+    const auto = [...panel.querySelectorAll<HTMLLabelElement>(".split-panel label.edge-modifier-check")].find((label) => label.textContent === "Automatic direction")!.querySelector("input")!;
+    expect(auto.checked).toBe(true);
+    act(() => auto.click());
+    expect(changes).toContainEqual({ dovetailAutoTurn: false });
+    // The chamfers on to begin with; off, the joint ends flush (Discussion #2258).
+    const chamfers = [...panel.querySelectorAll<HTMLLabelElement>(".split-panel label.edge-modifier-check")].find((label) => label.textContent === "Chamfered ends")!.querySelector("input")!;
+    expect(chamfers.checked).toBe(true);
+    act(() => chamfers.click());
+    expect(changes).toContainEqual({ dovetailChamfers: false });
+    act(() => root?.unmount());
+    const own = mount({ kind: "dovetail", dovetailAutoTurn: false }, done({ placed: 1, faces: 2, tooSmall: 1 }));
+    expect(fieldLabels(own.panel)).toEqual(["Per cut face (0 = automatic)", "Width at the cut face", "Depth into the other half", "Flank angle", "Direction", "Clearance per side"]);
+    const direction = [...own.panel.querySelectorAll<HTMLInputElement>(".split-panel input[type=range]")].find((input) => input.min === "-90");
     expect(direction?.max).toBe("90");
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(direction, "90");
       direction!.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(changes).toContainEqual({ dovetailTurn: 90 });
+    expect(own.changes).toContainEqual({ dovetailTurn: 90 });
     act(() => root?.unmount());
     const none = mount({ kind: "dovetail" }, done({ placed: 0, faces: 1, tooSmall: 1 }));
     expect(summary(none.panel)).toEqual(["No dovetail fits on the cut face, so the parts will be split without. A narrower or shallower tongue may fit."]);
+  });
+
+  it("shows a lip's measures without a number, and says why a cut face gets none (Discussion #2181)", () => {
+    const { panel } = mount({ kind: "lip" }, done({ placed: 1, faces: 2, tooSmall: 1 }));
+    expect(fieldLabels(panel)).toEqual(["Lip depth", "Lip width", "Clearance per side"]);
+    expect(text(panel)).toContain("0: half of the wall, up to 3 mm.");
+    expect(summary(panel)).toEqual(["Room for 1 on 2 cut faces.", "One cut face has no opening or too thin a wall for a lip."]);
+    act(() => root?.unmount());
+    const none = mount({ kind: "lip", lipWidth: 2 }, done({ placed: 0, faces: 1, tooSmall: 1 }));
+    expect(text(none.panel)).not.toContain("0: half of the wall");
+    expect(summary(none.panel)[0]).toContain("No lip fits");
+    act(() => root?.unmount());
+    // When the lip was made shallower to stay inside a narrowing wall, the panel reports the depth used.
+    const shallower = mount({ kind: "lip" }, done({ placed: 1, faces: 1, lipDepth: 4.8 }));
+    expect(summary(shallower.panel)).toEqual(["Room for 1 on the cut face.", "Made shallower to fit: 4.8 mm deep."]);
+    act(() => root?.unmount());
+    // When the cut face wall is thick enough but narrows too quickly behind it, the panel says so instead of claiming < 1.8 mm.
+    const noDepth = mount({ kind: "lip" }, done({ placed: 0, faces: 1, tooSmall: 0, tooThin: 1 }));
+    expect(summary(noDepth.panel)).toEqual(["No lip fits, so the parts will be split without. Behind the cut face the wall narrows too quickly or the half is too short for a recess."]);
+    act(() => root?.unmount());
+    // Mixed results (some placed + some tooThin, or tooSmall + tooThin) use the lip-specific tooThin sentence, not the dowel one.
+    const mixedPlaced = mount({ kind: "lip" }, done({ placed: 1, faces: 2, tooSmall: 0, tooThin: 1 }));
+    expect(summary(mixedPlaced.panel)).toEqual([
+      "Room for 1 on 2 cut faces.",
+      "1 left out where the wall narrows too quickly behind the cut face or the half is too short for a recess.",
+    ]);
+    act(() => root?.unmount());
+    const mixedNone = mount({ kind: "lip" }, done({ placed: 0, faces: 2, tooSmall: 1, tooThin: 1 }));
+    expect(summary(mixedNone.panel)).toEqual([
+      "No lip fits, so the parts will be split without. A lip needs a hollow cut face with a wall of about 1.8 mm round the opening; a narrower lip may fit.",
+      "1 left out where the wall narrows too quickly behind the cut face or the half is too short for a recess.",
+    ]);
   });
 
   it("says when the tongues were turned across or made smaller to fit (Discussion #2129)", () => {
@@ -185,5 +231,66 @@ describe("the Split panel's connectors", () => {
     act(() => root?.unmount());
     const asSet = mount({ kind: "dovetail" }, { ...done({ placed: 1 }), dovetail: { dovetailWidth: 6, dovetailDepth: 4, turned: false } });
     expect(summary(asSet.panel)).toEqual(["Room for 1 on the cut face."]);
+  });
+
+  // Discussion #2244: a number of pieces, the planes spread evenly, so the plane's position is not used.
+  it("takes a number of pieces, and with more than two leaves the position alone and says why", () => {
+    const changes: number[] = [];
+    const render = (pieces: number, mode: "split" | "stretch" = "split") => act(() => {
+      root!.render(createElement(SplitPanel, {
+        axis: "y", rotation: [0, 0], position: 20, min: 0, max: 40, targetCount: 1, workspace: DEFAULT_WORKPLANE_WORKSPACE,
+        busy: false, error: null, picking: false, connectors: SPLIT_CONNECTOR_DEFAULTS, connectorPreview: { state: "idle" },
+        mode, pieces, onPiecesChange: (value: number) => changes.push(value),
+        onPickToggle: () => {}, onAxisChange: () => {}, onAlignToWorkplane: () => {}, onRotationChange: () => {},
+        onPositionChange: () => {}, onConnectorsChange: () => {}, onApply: () => {}, onCancel: () => {},
+      }));
+    });
+    const { panel } = mount({});
+    const labels = () => [...panel.querySelectorAll(".split-panel .range-property-name")].map((label) => label.textContent);
+    const position = () => panel.querySelector<HTMLInputElement>(".split-position-control input[type='text']")!;
+    render(2);
+    expect(labels()).toEqual(["Pieces"]);
+    expect(position().disabled).toBe(false);
+    expect(text(panel)).not.toContain("pieces of the same length");
+    render(4);
+    expect(position().disabled).toBe(true);
+    expect(panel.querySelector<HTMLInputElement>(".split-position-control input[type='range']")!.disabled).toBe(true);
+    expect(text(panel)).toContain("4 pieces of the same length along the plane's direction");
+    // The header and the target line no longer speak of two bodies.
+    expect(text(panel)).toContain("Set the direction, then cut into 4 pieces");
+    expect(text(panel)).toContain("becomes up to 4 closed meshes");
+    expect(text(panel)).not.toContain("create two bodies");
+    render(4, "stretch");
+    expect(labels()).not.toContain("Pieces");
+    expect(position().disabled).toBe(false);
+  });
+
+  // Discussion #2560: "Swap sides" turns the plane round in place in Split mode, with a connector-aware hint.
+  it("shows Swap sides in Split mode (with and without connectors), calls onSwapSides, and hides it in Stretch", () => {
+    let swaps = 0;
+    const render = (mode: "split" | "stretch", kind: SplitConnectorOptions["kind"]) => act(() => {
+      root!.render(createElement(SplitPanel, {
+        axis: "y", rotation: [0, 0], position: 20, min: 0, max: 40, targetCount: 1, workspace: DEFAULT_WORKPLANE_WORKSPACE,
+        busy: false, error: null, picking: false, connectors: { ...SPLIT_CONNECTOR_DEFAULTS, kind }, connectorPreview: { state: "idle" },
+        mode, onSwapSides: () => { swaps += 1; },
+        onPickToggle: () => {}, onAxisChange: () => {}, onAlignToWorkplane: () => {}, onRotationChange: () => {},
+        onPositionChange: () => {}, onConnectorsChange: () => {}, onApply: () => {}, onCancel: () => {},
+      }));
+    });
+    const { panel } = mount({});
+    render("split", "none");
+    const button = () => panel.querySelector<HTMLButtonElement>(".split-swap-sides");
+    expect(button()?.textContent).toBe("Swap sides");
+    expect(button()?.title).toContain("arrow");
+    act(() => button()!.click());
+    expect(swaps).toBe(1);
+
+    render("split", "plugs");
+    expect(button()?.title).toContain("pegs");
+    act(() => button()!.click());
+    expect(swaps).toBe(2);
+
+    render("stretch", "none");
+    expect(button()).toBeNull();
   });
 });

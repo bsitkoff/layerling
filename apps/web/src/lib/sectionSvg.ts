@@ -52,12 +52,24 @@ export function projectSectionPoint(point: readonly [number, number, number], ax
 const WELD_GRID = 1e-5;
 
 /** Gleiche Lagen zu einer Ecke zusammenfassen - Netze aus STL oder je Flaeche getrennten Ecken teilen sonst keine Kanten. */
+const weldedMeshes = new WeakMap<SectionMesh, { positions: Array<readonly [number, number, number]>; faces: Array<readonly [number, number, number]> }>();
+
 function weldMesh(mesh: SectionMesh) {
+  // Welded once per mesh: the section slider slices the same cached meshes at every step, and welding them again each
+  // time was most of a step's time on large meshes (Antigravity round 33). Nothing writes into the result.
+  const kept = weldedMeshes.get(mesh);
+  if (kept) return kept;
+  const result = weldMeshNow(mesh);
+  weldedMeshes.set(mesh, result);
+  return result;
+}
+
+function weldMeshNow(mesh: SectionMesh) {
   // Numbers, not a text key per corner (lib/gridWeld.ts): the same corners, in the same order.
   const welded = weldOnGrid(mesh.vertices, WELD_GRID);
   const remap = welded.ids;
   const positions: Array<readonly [number, number, number]> = welded.first.map((index) => mesh.vertices[index]);
-  const faces = mesh.faces
+  const faces: Array<readonly [number, number, number]> = mesh.faces
     .map(([a, b, c]) => [remap[a], remap[b], remap[c]] as const)
     .filter(([a, b, c]) => a !== b && b !== c && c !== a);
   return { positions, faces };
@@ -72,7 +84,7 @@ function cross(o: SectionPoint, a: SectionPoint, b: SectionPoint) {
 }
 
 /** Doppelte Punkte und Punkte auf einer Geraden raus - eine Quaderwand ist dann wieder ein Strich, kein Dutzend. */
-function tidyLoop(points: SectionPoint[], closed: boolean): SectionPoint[] {
+export function tidyLoop(points: SectionPoint[], closed: boolean): SectionPoint[] {
   const distinct: SectionPoint[] = [];
   for (const point of points) {
     const last = distinct[distinct.length - 1];
@@ -84,22 +96,30 @@ function tidyLoop(points: SectionPoint[], closed: boolean): SectionPoint[] {
     if (Math.hypot(first.u - last.u, first.v - last.v) <= 1e-7) distinct.pop();
   }
   if (distinct.length < 3) return distinct;
+  // Each point is held against the last point kept before it (the loop's last point for the first one) and the point
+  // after it (the first one kept for the last point), as cleanDxfLoop in dxfExport.ts does. Held against its first
+  // neighbours instead, every point of a finely meshed gentle arc passed at once and the arc became its chord; a
+  // closed loop keeps at least three points.
   let changed = true;
   let result = distinct;
   while (changed && result.length > 3) {
     changed = false;
+    const total = result.length;
     const next: SectionPoint[] = [];
-    for (let index = 0; index < result.length; index += 1) {
-      const isEnd = !closed && (index === 0 || index === result.length - 1);
-      const prev = result[(index - 1 + result.length) % result.length];
+    for (let index = 0; index < total; index += 1) {
       const point = result[index];
-      const after = result[(index + 1) % result.length];
-      const span = Math.hypot(after.u - prev.u, after.v - prev.v);
-      const onLine = span > 0 && Math.abs(cross(prev, point, after)) / span < 1e-6
-        && (point.u - prev.u) * (after.u - point.u) + (point.v - prev.v) * (after.v - point.v) >= 0;
-      if (!isEnd && onLine) {
-        changed = true;
-        continue;
+      const isEnd = !closed && (index === 0 || index === total - 1);
+      const roomLeft = !closed || next.length + total - index - 1 >= 3;
+      if (!isEnd && roomLeft) {
+        const prev = next.length > 0 ? next[next.length - 1] : result[total - 1];
+        const after = index + 1 < total ? result[index + 1] : next[0];
+        const span = Math.hypot(after.u - prev.u, after.v - prev.v);
+        const onLine = span > 0 && Math.abs(cross(prev, point, after)) / span < 1e-6
+          && (point.u - prev.u) * (after.u - point.u) + (point.v - prev.v) * (after.v - point.v) >= 0;
+        if (onLine) {
+          changed = true;
+          continue;
+        }
       }
       next.push(point);
     }

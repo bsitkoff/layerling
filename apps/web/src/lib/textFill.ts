@@ -3,7 +3,7 @@ import type { CrossSection, ManifoldToplevel } from "manifold-3d";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toCreasedNormals } from "@/lib/creasedNormals";
 import { flushLayerSolid } from "@/lib/flushLayers";
-import { backInsideOutline, cachedBackInside, tagBackRegion, tagLayerSolid } from "@/lib/tagBack";
+import { cachedBackInside, fittedBackInside, tagLayerSolid } from "@/lib/tagBack";
 import { extrudeOutline, type OutlinePoint } from "@/lib/gearGeometry";
 import { maxTextEdgeSize, normalizeTextEdge, textEdgeProfile, textEdgeSide, textHasEdge } from "@/lib/textEdge";
 import { loftedTextEdge } from "@/lib/textEdgeLoft";
@@ -353,22 +353,26 @@ function textBackInside(runtime: ManifoldToplevel, keep: Keep, shape: WorkplaneS
   return cachedBackInside(runtime, keep, key, () => {
     // Without an ear the layer's own outline is the plate; with one, the plate is worked out without it.
     const plate = shape.textKeyring ? textPlateRegion(runtime, keep, shape) : own ?? textPlateRegion(runtime, keep, shape);
-    return plate ? backInsideOutline(keep, tagBackRegion(runtime, keep, back, textLetterOffset(shape)), plate) : { region: null, clipped: false };
+    return plate ? fittedBackInside(runtime, keep, back, textLetterOffset(shape), plate) : { region: null, clipped: false };
   });
 }
 
-/** Whether a name tag's bottom layer cuts some of its back text off at its outline (tagBack.ts); false without the 2D kernel. */
-export function textBackClipped(runtime: ManifoldToplevel, shape: WorkplaneShape): boolean {
-  if (!shape.textBack) return false;
+/**
+ * How a name tag's bottom layer fits its back text (tagBack.ts): `size` when it was made smaller to fit, `clipped` when
+ * some of it is cut off at the outline all the same. Nothing of either without the 2D kernel.
+ */
+export function textBackFit(runtime: ManifoldToplevel, shape: WorkplaneShape): { clipped: boolean; size?: number } {
+  if (!shape.textBack) return { clipped: false };
   const made: { delete: () => void }[] = [];
   const keep = <T extends { delete: () => void }>(item: T): T => {
     made.push(item);
     return item;
   };
   try {
-    return textBackInside(runtime, keep as Keep, shape).clipped;
+    const { clipped, size } = textBackInside(runtime, keep as Keep, shape);
+    return { clipped, ...(size !== undefined ? { size } : {}) };
   } catch {
-    return false;
+    return { clipped: false };
   } finally {
     new Set(made).forEach((item) => item.delete());
   }
@@ -467,6 +471,34 @@ function geometryIsSolid(runtime: ManifoldToplevel, geometry: THREE.BufferGeomet
   }
 }
 
+/** Whether no two of these outlines have boxes that meet: then none of them can overlap another. False for a box that is no number. */
+function outlinesStandApart(outlines: [number, number][][][]): boolean {
+  let numbers = true;
+  const boxes = outlines.map((rings) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const ring of rings) {
+      for (const [x, z] of ring) {
+        if (!Number.isFinite(x + z)) numbers = false;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    return { minX, maxX, minZ, maxZ };
+  });
+  if (!numbers) return false;
+  boxes.sort((a, b) => a.minX - b.minX);
+  const gap = 1e-6;
+  for (let index = 0; index < boxes.length; index += 1) {
+    const box = boxes[index];
+    for (let next = index + 1; next < boxes.length && boxes[next].minX <= box.maxX + gap; next += 1) {
+      if (boxes[next].minZ <= box.maxZ + gap && box.minZ <= boxes[next].maxZ + gap) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * The text as the union of its letters, extruded by the 2D kernel: one closed body whatever the font's outlines do. Some letters
  * are drawn by outlines that touch or cross themselves - the "#" of most fonts, the "f" of Rounded - and the plain mesh built
@@ -484,15 +516,17 @@ export function textJoinedGeometry(runtime: ManifoldToplevel, shape: WorkplaneSh
   try {
     const glyphs = textGlyphShapes(shape);
     if (!glyphs) return null;
-    const letters = glyphs.glyphs.map(({ glyph, map }) => {
+    const outlines = glyphs.glyphs.map(({ glyph, map }) => {
       const sampled = glyph.extractPoints(glyphs.curveSegments);
-      const rings = [sampled.shape, ...sampled.holes]
+      return [sampled.shape, ...sampled.holes]
         .map((ring) => ring.map((point) => map(point)))
         .map((ring) => ring.map((point) => [point.x, point.z] as [number, number]))
         .filter((ring) => ring.length >= 3);
-      return rings.length ? keep(new runtime.CrossSection(rings, "EvenOdd")) : null;
-    }).filter((letter): letter is CrossSection => Boolean(letter));
-    if (!letters.length) return null;
+    }).filter((rings) => rings.length > 0);
+    if (!outlines.length) return null;
+    // Outlines whose boxes stand apart share no area, which is all the union below would find out: most plain text, at every key.
+    if (onlyIfOverlapping && outlinesStandApart(outlines)) return null;
+    const letters = outlines.map((rings) => keep(new runtime.CrossSection(rings, "EvenOdd")));
     const joined = keep(runtime.CrossSection.union(letters));
     if (onlyIfOverlapping) {
       // Letters that only touch share an edge and no area; strokes that cross make the parts add up to more than the whole.
@@ -644,6 +678,7 @@ export function textEdgeGeometry(runtime: ManifoldToplevel, shape: WorkplaneShap
       indexed.setAttribute("position", new THREE.Float32BufferAttribute(skin.positions, 3));
       indexed.setIndex(skin.indices);
       const geometry = toCreasedNormals(indexed, THREE.MathUtils.degToRad(12));
+      indexed.dispose();
       geometry.computeBoundingBox();
       return keepEdgeHeight(geometry, edge);
     }
@@ -732,6 +767,7 @@ function textEdgeSlabGeometry(
   indexed.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   indexed.setIndex(Array.from(mesh.triVerts));
   const geometry = toCreasedNormals(indexed, THREE.MathUtils.degToRad(12));
+  indexed.dispose();
   geometry.computeBoundingBox();
   return geometry;
 }

@@ -2,6 +2,7 @@
 
 import { sectionPointFromFrame, sectionPointToFrame, type SectionPlaneSettings } from "@/lib/sectionView";
 import * as THREE from "three";
+import { unwatchCachedGeometries, watchCachedGeometries } from "@/lib/cachedGeometryRelease";
 import { installSafariBufferUploads } from "@/lib/safariBufferUploads";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { cameraButtonsFor, leftButtonCameraAction } from "@/lib/cameraMouseButtons";
@@ -22,6 +23,8 @@ import { RENDER_LAYER_SHAPES } from "@/components/workplane/viewportPicking";
 import { RENDER_LAYER_HELPERS, type ShapeRenderRecord, type ThreeState, setObjectRenderLayer, freezeStaticObjectMatrices, disposeChildren, disposeObject } from "@/components/workplane/ViewportOverlays";
 import { RENDER_LAYER_MODIFIERS, RENDER_LAYER_PREVIEWS, clamp, pullModifierEdgeTowardCamera, WORKPLANE_LABEL_FONT_STACK } from "./viewportShapeObjects";
 import { CAMERA_DAMPING_PER_60HZ_FRAME } from "@/lib/cameraInertia";
+import { markSyntheticCameraDragRelease } from "@/lib/rightClick";
+import { resizePickHighlights } from "@/components/workplane/historyPickHighlight";
 
 export const WORKPLANE_WIDTH = 200;
 export const WORKPLANE_DEPTH = 140;
@@ -87,6 +90,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#f8fbfc");
+  watchCachedGeometries(scene);
 
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, host.clientWidth / Math.max(1, host.clientHeight), 0.1, 6000);
   camera.layers.enable(RENDER_LAYER_SHAPES);
@@ -197,6 +201,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
         });
       });
     });
+    resizePickHighlights(state, width, height);
     state.needsRender = true;
   };
 
@@ -249,7 +254,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
     cameraPointers.delete(pointerId);
     const PointerEventConstructor = renderer.domElement.ownerDocument.defaultView?.PointerEvent;
     if (!started || !PointerEventConstructor) return;
-    renderer.domElement.dispatchEvent(new PointerEventConstructor("pointerup", {
+    renderer.domElement.dispatchEvent(markSyntheticCameraDragRelease(new PointerEventConstructor("pointerup", {
       bubbles: true,
       cancelable: true,
       pointerId,
@@ -259,7 +264,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
       buttons: 0,
       clientX: started.clientX,
       clientY: started.clientY,
-    }));
+    })));
   };
   const releaseLostCameraDrags = (event: PointerEvent) => {
     cameraPointers.forEach((started, pointerId) => {
@@ -374,6 +379,10 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
   renderer.domElement.addEventListener("wheel", countWheelNotch, { passive: true, capture: true });
   renderer.domElement.addEventListener("wheel", endWheelNotch, { passive: true });
   renderer.domElement.addEventListener("pointerdown", requestRender);
+  // A lost context (the GPU reset, the machine slept, a tab put away on an iPad) is kept by three.js itself, which
+  // prevents the loss's default and uploads everything again once it is back; the view only draws on a change, so it
+  // stays blank after that until something moves. The restored context asks for a frame.
+  renderer.domElement.addEventListener("webglcontextrestored", requestRender);
   const ownWindow = renderer.domElement.ownerDocument.defaultView;
   ownWindow?.addEventListener("pointermove", releaseLostCameraDrags, { capture: true });
   ownWindow?.addEventListener("blur", releaseAllCameraDrags);
@@ -391,6 +400,7 @@ export function createThreeScene(host: HTMLDivElement): ThreeState {
     renderer.domElement.removeEventListener("contextmenu", preventContextMenu);
     renderer.domElement.removeEventListener("wheel", requestRender);
     renderer.domElement.removeEventListener("pointerdown", requestRender);
+    renderer.domElement.removeEventListener("webglcontextrestored", requestRender);
     SAFARI_GESTURES.forEach((name) => renderer.domElement.removeEventListener(name, preventSafariGesture));
   };
   rebuildWorkplane(state, DEFAULT_WORKSPACE);
@@ -1262,11 +1272,23 @@ export function splitCutOutlinePoints(state: ThreeState, plane: ModelSplitPlane,
  */
 export type SplitConnectorMarks = {
   points: ReadonlyArray<readonly [number, number, number]>;
+  /** The normal of the plane each point lies on, where the planes face different ways; otherwise the plane's normal. */
+  normals?: ReadonlyArray<readonly [number, number, number]>;
   radius: number;
+  /** The pin at each point as a see-through body (connectorPinGhost): its radius and how far it reaches along the plane's normal and against it. */
+  pin?: { radius: number; above: number; below: number } | null;
+  /** A lip's two edges on the plane, each a closed outline. */
+  lips?: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>;
   tongues?: ReadonlyArray<{ foot: ReadonlyArray<readonly [number, number, number]>; top: ReadonlyArray<readonly [number, number, number]>; rise: readonly [number, number, number] }>;
 };
 
-export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane | null, handleActive = false, selectedIds: readonly string[] = [], connectorMarks: SplitConnectorMarks | null = null) {
+/** The way a connector mark faces: along the normal of the plane its point lies on, where the marks carry one. */
+function splitMarkNormal(plane: ModelSplitPlane, marks: SplitConnectorMarks, index: number) {
+  const own = marks.normals?.[index];
+  return new THREE.Vector3(...(own ?? plane.normal)).normalize();
+}
+
+export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane | null, handleActive = false, selectedIds: readonly string[] = [], connectorMarks: SplitConnectorMarks | null = null, stretchLength: number | null = null, stretchFlipped = false) {
   if (!state) return;
   disposeChildren(state.splitLayer);
   if (!plane) {
@@ -1327,38 +1349,101 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
   cross.renderOrder = 902;
   root.add(cross);
 
+  // Into more pieces the planes stand where the count puts them (Discussion #2244), and to fit the printer where the plate
+  // puts them: no arrow to drag them by.
+  const evenly = Boolean(plane.fixed || plane.others?.length);
   const normalLength = Math.max(8, size * 0.18);
   const headLength = Math.max(2.5, normalLength * 0.18);
-  const normalGuide = new THREE.ArrowHelper(
-    new THREE.Vector3(0, 0, 1),
-    new THREE.Vector3(0, 0, -normalLength / 2),
-    normalLength,
-    handleActive ? 0xff9a2e : 0xb35f07,
-    headLength,
-    Math.max(1.5, normalLength * 0.1),
-  );
-  [normalGuide.line.material, normalGuide.cone.material].forEach((material) => {
-    (Array.isArray(material) ? material : [material]).forEach((entry) => {
-      entry.depthTest = false;
-    });
-  });
-  normalGuide.renderOrder = 903;
-  root.add(normalGuide);
+  // The arrow (Issue #2429): the orange of the other handles, with a light halo all round as the rotate arrows have, so it
+  // reads on red, grey and white alike. Drawn as bodies, not as a one-pixel line, so the halo has something to surround.
+  const shaftLength = normalLength - headLength;
+  const coneWidth = Math.max(2.2, normalLength * 0.14);
+  // Stretch turned round (Discussion #2428): the arrow points to the side that moves, behind the plane.
+  const side = stretchFlipped ? -1 : 1;
+  // Made only where they are shown: with the planes spread evenly they were built and dropped on every update.
+  if (!evenly) {
+    const normalGuide = new THREE.Group();
+    const arrowParts = (color: string, grow: number, order: number) => {
+      const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.3, normalLength * 0.018) + grow, Math.max(0.3, normalLength * 0.018) + grow, shaftLength, 12), material);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.set(0, 0, -normalLength / 2 + shaftLength / 2);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(coneWidth / 2 + grow, headLength + grow, 16), material);
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(0, 0, normalLength / 2 - headLength / 2);
+      shaft.renderOrder = order;
+      cone.renderOrder = order;
+      shaft.raycast = () => {};
+      cone.raycast = () => {};
+      return [shaft, cone];
+    };
+    normalGuide.add(...arrowParts("#fffcf7", Math.max(0.5, normalLength * 0.022), 902.5), ...arrowParts(handleActive ? "#f0973a" : "#d3710c", 0, 903));
+    if (stretchFlipped) normalGuide.rotation.x = Math.PI;
+    root.add(normalGuide);
 
-  // The cone alone is a small target; this invisible ball around it takes the
-  // pointer for dragging the plane along its normal.
-  const handleHit = new THREE.Mesh(
-    new THREE.SphereGeometry(headLength, 12, 8),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  handleHit.position.set(0, 0, normalLength / 2 - headLength / 2);
-  handleHit.userData.splitPlaneHandle = true;
-  root.add(handleHit);
+    // The cone alone is a small target; this invisible ball around it takes the
+    // pointer for dragging the plane along its normal.
+    const handleHit = new THREE.Mesh(
+      new THREE.SphereGeometry(headLength * 1.5, 12, 8),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    handleHit.position.set(0, 0, side * (normalLength / 2 - headLength / 2));
+    handleHit.userData.splitPlaneHandle = true;
+    root.add(handleHit);
+  }
+
+  // Stretch (Discussion #2235): a second, dashed outline on the arrow's side, as far from the plane as the length. Made
+  // longer, the moved side's cut ends up there and the gap between the two is filled; made shorter, the slice between
+  // the two comes out. It moves with the length at once, before the stretched part itself is worked out.
+  if (stretchLength !== null && Math.abs(stretchLength) >= 0.001) {
+    const end = new THREE.Group();
+    end.name = "SplitStretchEnd";
+    end.position.set(0, 0, side * Math.abs(stretchLength));
+    const endFill = new THREE.Mesh(
+      surface.geometry,
+      new THREE.MeshBasicMaterial({ color: "#d07313", transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    endFill.raycast = () => {};
+    endFill.renderOrder = 900;
+    end.add(endFill);
+    const endBorder = new THREE.LineSegments(
+      borderGeometry,
+      new THREE.LineDashedMaterial({ color: "#b35f07", transparent: true, opacity: 0.95, dashSize: Math.max(1, size * 0.03), gapSize: Math.max(0.6, size * 0.02) }),
+    );
+    endBorder.computeLineDistances();
+    endBorder.raycast = () => {};
+    endBorder.renderOrder = 901;
+    end.add(endBorder);
+    root.add(end);
+  }
 
   root.traverse((child) => child.layers.set(RENDER_LAYER_PREVIEWS));
   state.splitLayer.add(root);
 
-  const outlinePoints = splitCutOutlinePoints(state, plane, selectedIds);
+  // The further planes of a cut into more pieces, each drawn as the first one, without the arrow.
+  plane.others?.forEach((other) => {
+    const { center: otherCenter, u: otherU, v: otherV, width: otherWidth, height: otherHeight } = other.preview;
+    const group = new THREE.Group();
+    group.name = "SplitPiecePlane";
+    group.position.set(...otherCenter);
+    group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(...otherU),
+      new THREE.Vector3(...otherV),
+      new THREE.Vector3(...other.normal).normalize(),
+    ));
+    const otherSurface = new THREE.Mesh(new THREE.PlaneGeometry(otherWidth, otherHeight), surface.material);
+    otherSurface.renderOrder = 900;
+    const otherBorderGeometry = new THREE.EdgesGeometry(otherSurface.geometry);
+    const otherBorderBehind = new THREE.LineSegments(otherBorderGeometry, borderBehind.material);
+    otherBorderBehind.renderOrder = 900;
+    const otherBorder = new THREE.LineSegments(otherBorderGeometry, border.material);
+    otherBorder.renderOrder = 901;
+    group.add(otherSurface, otherBorderBehind, otherBorder);
+    group.traverse((child) => child.layers.set(RENDER_LAYER_PREVIEWS));
+    state.splitLayer.add(group);
+  });
+
+  const outlinePoints = [plane, ...(plane.others ?? [])].flatMap((each) => splitCutOutlinePoints(state, each, selectedIds));
   if (outlinePoints.length) {
     const outlineGeometry = new THREE.BufferGeometry();
     outlineGeometry.setAttribute("position", new THREE.Float32BufferAttribute(outlinePoints, 3));
@@ -1388,10 +1473,10 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
     const disc = new THREE.CircleGeometry(connectorMarks.radius, 48);
     const ringMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1, depthTest: false });
     const discMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
-    const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...plane.normal).normalize());
     const marks = new THREE.Group();
     marks.name = "SplitConnectorMarks";
-    connectorMarks.points.forEach((point) => {
+    connectorMarks.points.forEach((point, index) => {
+      const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), splitMarkNormal(plane, connectorMarks, index));
       const outlineLoop = new THREE.LineLoop(ring, ringMaterial);
       const fill = new THREE.Mesh(disc, discMaterial);
       [outlineLoop, fill].forEach((mark) => {
@@ -1401,6 +1486,46 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
         mark.layers.set(RENDER_LAYER_PREVIEWS);
         marks.add(mark);
       });
+    });
+    state.splitLayer.add(marks);
+  }
+  /*
+   * Each dowel, piece of filament or peg also lies through the plane as the see-through body it will be, as a dovetail's
+   * tongue does (Discussion #2251): on a thin plate the cut face is seen from its edge and the rings on it are all but
+   * hidden, and a hole for filament is small. Its ends are outlined, so its length reads against the body.
+   */
+  const pin = connectorMarks?.pin;
+  if (connectorMarks?.points.length && pin && pin.radius > 0 && pin.above + pin.below > 0) {
+    const length = pin.above + pin.below;
+    // A cylinder is made along y: turned onto the normal, its middle moved to where the pin's middle lies.
+    const body = new THREE.CylinderGeometry(pin.radius, pin.radius, length, 32);
+    const bodyMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    const bodyEdgeMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85, depthTest: false });
+    const bodyEdges = new THREE.EdgesGeometry(body);
+    const ghosts = new THREE.Group();
+    ghosts.name = "SplitPinGhosts";
+    connectorMarks.points.forEach((point, index) => {
+      const normal = splitMarkNormal(plane, connectorMarks, index);
+      const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+      [new THREE.Mesh(body, bodyMaterial), new THREE.LineSegments(bodyEdges, bodyEdgeMaterial)].forEach((ghost) => {
+        ghost.position.set(point[0], point[1], point[2]).addScaledVector(normal, (pin.above - pin.below) / 2);
+        ghost.quaternion.copy(along);
+        ghost.renderOrder = 906;
+        ghost.layers.set(RENDER_LAYER_PREVIEWS);
+        ghosts.add(ghost);
+      });
+    });
+    state.splitLayer.add(ghosts);
+  }
+  if (connectorMarks?.lips?.length) {
+    const lipMaterial = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1, depthTest: false });
+    const marks = new THREE.Group();
+    marks.name = "SplitLipMarks";
+    connectorMarks.lips.forEach((outline) => {
+      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(outline.map(([x, y, z]) => new THREE.Vector3(x, y, z))), lipMaterial);
+      line.renderOrder = 906;
+      line.layers.set(RENDER_LAYER_PREVIEWS);
+      marks.add(line);
     });
     state.splitLayer.add(marks);
   }
@@ -1445,6 +1570,10 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
         const gap = Math.min(2, arrowLength / 4);
         [[end, along], [start, along.clone().negate()]].forEach(([from, way]) => {
           const arrow = new THREE.ArrowHelper(way, from.clone().add(lift).addScaledVector(way, gap), arrowLength, arrowColor, arrowLength * 0.35, arrowLength * 0.25);
+          // three.js gives every ArrowHelper the same line and cone geometry; clearing the split layer disposes what it
+          // holds, so each arrow gets copies of its own (the shared ones were only uploaded again, Antigravity round 32).
+          arrow.line.geometry = arrow.line.geometry.clone();
+          arrow.cone.geometry = arrow.cone.geometry.clone();
           arrow.traverse((part) => {
             const material = (part as THREE.Mesh).material as THREE.Material | undefined;
             if (material) {
@@ -1465,6 +1594,26 @@ export function syncSplitPlane(state: ThreeState | null, plane: ModelSplitPlane 
     });
     state.splitLayer.add(marks);
   }
+  // The layer was rebuilt: its matrices are current at once, or a pointer move before the next frame would pick the arrow at the origin.
+  state.splitLayer.updateMatrixWorld(true);
   state.splitLayer.visible = true;
   state.needsRender = true;
+}
+
+/**
+ * The view is going: whatever still hangs on the scene is disposed of, and the renderer gives its WebGL context back.
+ *
+ * The layers are emptied by the view itself; this takes the rest - marks, guides and highlights that were hung on the
+ * scene directly - so their shared materials and geometries are counted as free again. Without forceContextLoss the
+ * browser keeps the context, and all it holds on the graphics card, until the canvas is collected some time later; a
+ * view is made anew for every visit to the sketcher and for every design opened.
+ */
+export function disposeViewportScene(scene: THREE.Object3D, renderer: Pick<THREE.WebGLRenderer, "dispose" | "forceContextLoss">) {
+  [...scene.children].forEach((child) => {
+    scene.remove(child);
+    disposeObject(child);
+  });
+  unwatchCachedGeometries(scene);
+  renderer.dispose();
+  renderer.forceContextLoss();
 }

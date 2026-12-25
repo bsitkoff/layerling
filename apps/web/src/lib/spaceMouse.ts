@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { orthographicZoomRange } from "@/components/workplane/cameraRig";
 
 /**
  * A 3D mouse (3Dconnexion SpaceMouse and its kin, #1013) read straight from the browser over WebHID, which Chrome and Edge
@@ -99,7 +100,8 @@ export const SPACE_MOUSE_NO_INVERT: SpaceMouseInvert = { shift: false, lift: fal
 
 /**
  * The two ways a 3D mouse is read: over WebHID after Connect 3D mouse, or as a game controller, which the browser shows
- * by itself. On some devices the two do not run the same way round (#1871), so each keeps its own reversed directions.
+ * by itself. On Windows with 3DxWare, the game controller path can hand over opposite axis signs from raw WebHID after a
+ * cold restart (#1871, #2010, #2257), so each way keeps its own reversed directions.
  */
 export type SpaceMouseWay = "hid" | "pad";
 
@@ -111,12 +113,13 @@ function storedSpaceMouseInvert(way: SpaceMouseWay): SpaceMouseInvert | null {
     const text = window.localStorage.getItem(INVERT_KEYS[way]);
     if (text === null) return null;
     const stored = JSON.parse(text) as Partial<SpaceMouseInvert> | null;
+    if (!stored || typeof stored !== "object") return null;
     return {
-      shift: stored?.shift === true,
-      lift: stored?.lift === true,
-      zoom: stored?.zoom === true,
-      tilt: stored?.tilt === true,
-      twist: stored?.twist === true,
+      shift: stored.shift === true,
+      lift: stored.lift === true,
+      zoom: stored.zoom === true,
+      tilt: stored.tilt === true,
+      twist: stored.twist === true,
     };
   } catch {
     return null;
@@ -125,7 +128,7 @@ function storedSpaceMouseInvert(way: SpaceMouseWay): SpaceMouseInvert | null {
 
 /**
  * The reversed directions the person ticked in the settings for one way of reading the mouse; none where the browser keeps
- * nothing. A mouse read as a game controller starts from those of WebHID until its own were ticked (#1871).
+ * nothing. A mouse read as a game controller starts from those of WebHID until its own were ticked (#1871, #2257).
  */
 export function readSpaceMouseInvert(way: SpaceMouseWay = "hid"): SpaceMouseInvert {
   return storedSpaceMouseInvert(way) ?? (way === "pad" ? storedSpaceMouseInvert("hid") : null) ?? SPACE_MOUSE_NO_INVERT;
@@ -138,6 +141,17 @@ export function saveSpaceMouseInvert(invert: SpaceMouseInvert, way: SpaceMouseWa
     // The choice then holds until the page is closed.
   }
   window.dispatchEvent(new Event(SPACE_MOUSE_INVERT_EVENT));
+}
+
+/** Turns every 3D mouse direction round at once (camera mode vs. object mode, #2257). */
+export function flipSpaceMouseInvert(invert: SpaceMouseInvert): SpaceMouseInvert {
+  return {
+    shift: !invert.shift,
+    lift: !invert.lift,
+    zoom: !invert.zoom,
+    tilt: !invert.tilt,
+    twist: !invert.twist,
+  };
 }
 
 /**
@@ -222,7 +236,9 @@ export function moveCameraBySpaceMouse(
   target.add(shift);
   const factor = Math.exp(-push * ZOOM_PER_SECOND * seconds);
   if (camera instanceof THREE.OrthographicCamera) {
-    camera.zoom = THREE.MathUtils.clamp(camera.zoom / factor, 0.01, 1000);
+    // The flat view's zoom keeps to the range the wheel and the switch of views keep to (Antigravity, round 28).
+    const range = orthographicZoomRange(camera);
+    camera.zoom = THREE.MathUtils.clamp(camera.zoom / factor, range.min, range.max);
     camera.updateProjectionMatrix();
   } else {
     offset.multiplyScalar(factor);

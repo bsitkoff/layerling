@@ -7,6 +7,8 @@ summary: Spouštění Layerlingu jako běžné aplikace, práce bez připojení 
 
 Layerling lze nainstalovat jako běžný program. Získá vlastní ikonu a okno bez adresního řádku. Po první návštěvě se spustí i **bez internetu**. Projekty zůstávají na vašem počítači. Instalace se vyplatí: aplikace se spouští rychleji, protože se nemusí pokaždé znovu stahovat, funguje bez internetu a odlehčuje serveru. Nic neztratíte, protože layerling vám dál oznámí, když vyjde nová verze. To chrání i tvé návrhy: Safari na Macu, iPhonu a iPadu maže uložená data webu, který se sedm dní nenavštívil, ale ne data nainstalované aplikace.
 
+Poprvé si layerling na pozadí uloží svou kopii pro práci offline (asi 100 MB). Jakmile je hotová, ohlásí to vpravo dole karta {{ui:offlineReady.title}}. Než poprvé odpojíš připojení, počkej na ni.
+
 Podporuje-li to prohlížeč, zobrazí se na úvodní stránce nabídka {{ui:installHint.install}}. Jinak postupujte takto:
 
 - **Chrome a Edge:** klikněte na instalační ikonu vpravo v adresním řádku nebo zvolte instalaci aplikace v nabídce prohlížeče.
@@ -30,6 +32,8 @@ Více otevřených karet se navzájem kontroluje. Pokud jiná karta běží na n
 
 Jazyk se volí vpravo nahoře. Vedle něj je barevný motiv: {{ui:theme.short.system}} podle operačního systému, {{ui:theme.short.light}}, {{ui:theme.short.dark}} a neutrálně tmavošedý {{ui:theme.short.graphite}}.
 
+Pokud potřebujete jen několik, ponechá {{ui:common.languageChoose}} na konci seznamu jen zaškrtnuté jazyky; {{ui:common.languageShowAll}} vrátí všechny.
+
 ## Vlastní provoz
 
 Layerling je svobodný software pod licencí AGPL-3.0. Můžete jej provozovat na vlastním počítači nebo serveru, například v dílně, kroužku či škole. Možnosti podrobně popisuje [README na GitHubu](https://github.com/henmedia/layerling/blob/main/README.md#getting-started):
@@ -39,6 +43,15 @@ Layerling je svobodný software pod licencí AGPL-3.0. Můžete jej provozovat n
 - **Statický export:** výsledkem jsou běžné soubory pro webový server. Patří do kořene adresy, například `https://layerling.example.com/` nebo `http://192.168.0.5:8080/`, nikoli do podsložky a nikoli k přímému otevření z disku. Postup je v README. Se zapisovatelnou složkou `store` vedle `index.html` a podporou PHP lze používat i sdílené ukládání projektů.
 
 Most MCP pro AI asistenty je dostupný pouze ve vývojovém serveru nebo v kopii, kterou provozuješ sám a ve které ho zapneš, viz [Modelování s AI](chapter:ai-with-mcp).
+
+## Použití layerlingu ve školách a ve výuce
+
+layerling nevyžaduje účet ani registraci, takže třída může začít hned v prohlížeči nebo v nainstalované offline aplikaci. Vestavěné kódy tříd, přihlašování žáků ani kontrolní seznamy splněných cvičení nejsou záměrně součástí layerlingu, jeho nastavení a serverové volby ale pokrývají běžné školní scénáře:
+
+- **Známé ovládání a přehledná lišta nástrojů:** {{ui:workspace.classicLook}} nastaví bílou pracovní rovinu, milimetrovou mřížku, linie hran a horní osvětlení známé z Tinkercadu a {{ui:workspace.selectBeforeMoving}} zabrání nechtěnému posunutí. Pro mladší žáky zúží {{ui:workspace.simpleMode}} (odkaz končící na `?mode=simple` nebo `LAYERLING_SIMPLE_MODE=always` na serveru) pás karet i knihovnu tvarů na základní nástroje, zvětší tlačítka a odstraní z úvodní stránky externí odkazy. Na vlastním serveru lze pomocí `LAYERLING_EDITOR_PROFILE` přizpůsobit jednotlivé nástroje na pásu karet a výchozí hodnoty pro každou třídu.
+- **Výchozí návrhy a zadání úloh:** Soubor `.lyl` nenese jen 3D tělesa a jejich historii, ale také připnuté [poznámky](chapter:measuring-and-notes) na pracovní rovině nebo na dílech a [{{ui:editor.attachments}}](chapter:files-and-saving) (pracovní listy jako `.md`, `.txt`, obrázky nebo PDF). Rozdejte žákům rozpracovaný soubor `.lyl`, který si otevřou, nebo jej uložte do sdílené složky na serveru, kde žáci zvolí {{ui:dashboard.openCopy}}, takže každý pracuje ve vlastní kopii a šablonu nezmění.
+- **Centrální úložiště ve školní síti nebo na serveru:** Na sdílených počítačích v učebně, kde se úložiště prohlížeče maže nebo kde si žáci střídají místa, spusťte layerling s `LAYERLING_SHARED_PROJECTS_DIR` a `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (viz [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)), aby volba {{ui:dashboard.newOnServer}} zůstala trvale zapnutá a každý návrh se ukládal jako soubor `.lyl` na server.
+- **Samostatné složky pro žáky a přehled pro učitele:** V důvěryhodné místní síti učebny umožní podsložky pro jednotlivé třídy nebo žáky ve sdílené složce serveru učiteli otevřít libovolný návrh přímo z úvodní stránky, když někdo potřebuje pomoci. Tam, kde se mají žáci přihlašovat a vidět jen své vlastní soubory, předřaďte před layerling ověřovací reverzní proxy (HTTP Basic Auth nebo školní SSO, například Authelia, oauth2-proxy či Cloudflare Access) a nastavte `LAYERLING_USER_HEADER`: každý žák dostane oddělenou složku `.users/<user>/`, zatímco učitel může v adresáři serveru prohlížet, doplňovat nebo otevírat libovolné soubory `.users/<user>/*.lyl`.
 
 ## Pomoc a zpětná vazba
 

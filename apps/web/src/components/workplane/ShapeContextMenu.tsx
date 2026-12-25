@@ -1,5 +1,6 @@
 "use client";
 
+import { markEscapeHandled } from "@/lib/escapeHandled";
 import { comboLabel } from "@/lib/keyNames";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
@@ -9,12 +10,20 @@ export type ShapeContextMenuItem = {
   /** As the shortcuts list writes it, "Ctrl+D"; shown with Cmd on a Mac. */
   shortcut?: string;
   danger?: boolean;
+  /** Shown greyed out with a reason tooltip; clicking still runs `onSelect` so it can report why. */
+  disabled?: boolean;
+  /** Native tooltip, e.g. why a disabled item cannot run. */
+  title?: string;
   /** Draws a line above the item. */
   separated?: boolean;
   /** The menu stays open after the click, for an item that shows other items in its place. */
   keepOpen?: boolean;
   /** A colour dot before the label: the body a row of "Select other" stands for (#804). */
   color?: string;
+  /** The row stands for a hole: the dot is striped as in the object list instead of the body's colour (#2184). */
+  hole?: boolean;
+  /** A short word on the right of the row, in place of a shortcut: "Solid" or "Hole" for "Select other" (#2184). */
+  note?: string;
   /** The pointer or the focus is on the item (true) or has left it (false). */
   onHover?: (active: boolean) => void;
   /** `shift`: Shift was held, to add to the selection. */
@@ -64,6 +73,8 @@ export function ShapeContextMenu({ x, y, label, items, onClose }: {
     const closeOnKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        // The editor, which listens later, would otherwise drop the tool or the selection with the same key (round 24).
+        markEscapeHandled(event);
         onClose();
       }
     };
@@ -106,7 +117,9 @@ export function ShapeContextMenu({ x, y, label, items, onClose }: {
           key={item.key}
           type="button"
           role="menuitem"
-          className={`${item.danger ? "danger" : ""}${item.separated ? " separated" : ""}`.trim() || undefined}
+          aria-disabled={item.disabled || undefined}
+          title={item.title}
+          className={`${item.danger ? "danger" : ""}${item.separated ? " separated" : ""}${item.disabled ? " disabled" : ""}`.trim() || undefined}
           onClick={(event) => {
             if (!item.keepOpen) onClose();
             item.onSelect({ shift: event.shiftKey });
@@ -117,9 +130,12 @@ export function ShapeContextMenu({ x, y, label, items, onClose }: {
           onBlur={item.onHover ? () => item.onHover?.(false) : undefined}
         >
           <span>
-            {item.color ? <i className="shape-context-menu-swatch" style={{ background: item.color }} aria-hidden="true" /> : null}
+            {item.hole
+              ? <i className="shape-context-menu-swatch swatch-hole" aria-hidden="true" />
+              : item.color ? <i className="shape-context-menu-swatch" style={{ background: item.color }} aria-hidden="true" /> : null}
             {item.label}
           </span>
+          {item.note ? <small className="shape-context-menu-note">{item.note}</small> : null}
           {item.shortcut ? <kbd>{mac ? item.shortcut.replace(/Ctrl\+/g, "⌘").replace(/Shift\+/g, "⇧") : comboLabel(item.shortcut, false)}</kbd> : null}
         </button>
       ))}

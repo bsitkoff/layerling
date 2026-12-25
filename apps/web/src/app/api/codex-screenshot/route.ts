@@ -15,7 +15,10 @@ function sanitizeFileName(value: unknown) {
     return fallback;
   }
   const cleaned = value.replace(/[^a-z0-9_.-]+/gi, "_").replace(/^_+|_+$/g, "");
-  return cleaned.endsWith(".png") ? cleaned : `${cleaned || fallback}.png`;
+  if (!cleaned) {
+    return fallback;
+  }
+  return cleaned.endsWith(".png") ? cleaned : `${cleaned}.png`;
 }
 
 function isLocalSameOriginRequest(request: Request) {
@@ -28,7 +31,9 @@ function isLocalSameOriginRequest(request: Request) {
   if (origin) {
     try {
       const originUrl = new URL(origin);
-      if (originUrl.origin !== requestUrl.origin || !LOCAL_HOSTS.has(originUrl.hostname)) {
+      // The port, not the whole origin: Next's dev server reports request.url as
+      // "localhost" even when the page was opened at 127.0.0.1 (as in isLocalRequest).
+      if (originUrl.port !== requestUrl.port || !LOCAL_HOSTS.has(originUrl.hostname)) {
         return false;
       }
     } catch {
@@ -62,9 +67,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Screenshot image is too large." }, { status: 413 });
   }
 
+  // Read no further than the limit: a request sent in chunks declares no Content-Length (Antigravity round 32).
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const next = reader ? await reader.read() : { done: true as const, value: undefined };
+    if (next.done) break;
+    total += next.value.byteLength;
+    if (total > MAX_SCREENSHOT_REQUEST_BYTES) {
+      await reader?.cancel().catch(() => undefined);
+      return NextResponse.json({ error: "Screenshot image is too large." }, { status: 413 });
+    }
+    chunks.push(next.value);
+  }
   let body: { dataUrl?: unknown; name?: unknown };
   try {
-    body = (await request.json()) as { dataUrl?: unknown; name?: unknown };
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { dataUrl?: unknown; name?: unknown };
   } catch {
     return NextResponse.json({ error: "Invalid screenshot request." }, { status: 400 });
   }

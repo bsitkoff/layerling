@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { useEffect, useRef, type RefObject } from "react";
 import type { ThreeState } from "@/components/workplane/ViewportOverlays";
 import { CAMERA_MAX_DISTANCE, panCameraTo } from "@/components/workplane/cameraRig";
-import { aimPickRay, pickShapeIdAt } from "@/components/workplane/viewportPicking";
+import { aimPickRay, firstShapeHit, pickShapeIdAt, RENDER_LAYER_SHAPES } from "@/components/workplane/viewportPicking";
+import { bodyLocked } from "@/lib/shapeLock";
 import { horizontalPlacementWorkplane, placementWorkplaneCoordinates, placementWorkplaneIsBase, type PlacementWorkplane } from "@/lib/placementWorkplane";
 import type { WorkplaneShape, WorkplaneWorkspaceSettings } from "@/types/layerling";
 
@@ -23,6 +24,11 @@ type ViewportDoubleClickOptions = {
   selectedIdsRef: RefObject<readonly string[]>;
   workspaceRef: RefObject<WorkplaneWorkspaceSettings>;
   pivotPickModeRef: RefObject<boolean | undefined>;
+  /**
+   * A tool that takes clicks on bodies is open (paint, the edge tool, a face or point pick, the split, a
+   * measure, a note): its own double click (closing the magnet lasso) must not open a sketch or a group too.
+   */
+  toolBlocksDoubleClick?: () => boolean;
   /** The workplane the scene draws: the one set, or the plate while the workplane is hidden. */
   drawnWorkplane: () => PlacementWorkplane;
   onEditSketch?: () => void;
@@ -52,6 +58,30 @@ export function nearestWorkplanePoint(ray: THREE.Ray, drawn: PlacementWorkplane,
 }
 
 /**
+ * The spot "Centre the view here" in the right-click menu slides to (Discussion #2198): the surface of the
+ * body under the pointer, else the nearest workplane spot, as a double click on empty space finds it;
+ * null where neither lies within reach.
+ */
+export function viewCentreAt(state: ThreeState, clientX: number, clientY: number, drawn: PlacementWorkplane, width: number, depth: number): THREE.Vector3 | null {
+  aimPickRay(state, clientX, clientY, RENDER_LAYER_SHAPES);
+  const point = firstShapeHit(state)?.point.clone() ?? nearestWorkplanePoint(state.raycaster.ray, drawn, width, depth);
+  // A ray close to the horizon meets the plate's level thousands of millimetres out: no slide that far.
+  return point && point.distanceTo(state.controls.target) <= CAMERA_MAX_DISTANCE ? point : null;
+}
+
+/**
+ * Where "Paste here" and Ctrl+Shift+V set the pasted parts (Discussion #2203): the drawn workplane, moved so its
+ * origin is the spot under the pointer - beside the plate too, as on the other plates. Null where the ray runs along
+ * the plane or meets it out of reach.
+ */
+export function pasteWorkplaneAt(state: ThreeState, clientX: number, clientY: number, drawn: PlacementWorkplane): PlacementWorkplane | null {
+  aimPickRay(state, clientX, clientY);
+  const point = workplanePointOnRay(state.raycaster.ray, drawn);
+  if (!point || point.distanceTo(state.controls.target) > CAMERA_MAX_DISTANCE) return null;
+  return { ...drawn, origin: { x: point.x, y: point.y, z: point.z } };
+}
+
+/**
  * Listens for double clicks on the 3D view. Returns the spot where the last left press on empty
  * space began a selection frame; the view's pointer handler sets it, and clears it for any other
  * press, so a double click meant for a tool (the tape measure, a note, a pick) never moves the view.
@@ -66,7 +96,7 @@ export function useViewportDoubleClick(options: ViewportDoubleClickOptions) {
     const host = optionsRef.current.hostRef.current;
     if (!state || !host) return;
     const onDoubleClick = (event: MouseEvent) => {
-      const { shapesRef, selectedIdsRef, workspaceRef, pivotPickModeRef, drawnWorkplane, onEditSketch, onOpenGroup } = optionsRef.current;
+      const { shapesRef, selectedIdsRef, workspaceRef, pivotPickModeRef, toolBlocksDoubleClick, drawnWorkplane, onEditSketch, onOpenGroup } = optionsRef.current;
       if (event.button !== 0 || pivotPickModeRef.current) return;
       const settings = workspaceRef.current;
       const id = pickShapeIdAt(state, event.clientX, event.clientY);
@@ -80,11 +110,15 @@ export function useViewportDoubleClick(options: ViewportDoubleClickOptions) {
         if (point && point.distanceTo(state.controls.target) <= CAMERA_MAX_DISTANCE) panCameraTo(state, point);
         return;
       }
+      if (toolBlocksDoubleClick?.()) return;
       const shape = shapesRef.current.find((candidate) => candidate.id === id);
       if (!shape || shape.locked) return;
       const selected = selectedIdsRef.current;
       if (selected.length !== 1 || selected[0] !== shape.id) return;
-      if (shape.sketchProfile && settings.doubleClickOpensSketch !== false) onEditSketch?.();
+      if (shape.sketchProfile && settings.doubleClickOpensSketch !== false) {
+        // A body of locked shape keeps its sketch shut: Done could not write it back.
+        if (!bodyLocked(shape)) onEditSketch?.();
+      }
       else if (shape.groupedShapes?.length && settings.doubleClickOpensGroup !== false) onOpenGroup?.(shape.id);
     };
     host.addEventListener("dblclick", onDoubleClick);

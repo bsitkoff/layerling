@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { outwardFaceNormal } from "@/lib/layFlat";
 import { angleAtVertex, angleBetweenFaces, facetOfCurvedSurface, formatFaceAngles, formatProtractorAngle, pointAsSeen, straightViewAxis, type ProtractorView } from "@/lib/protractor";
 import { planarFaceTriangles } from "@/lib/rotationPivot";
-import { findShapeObject, projectToScreen, tapePointWorld, worldPointHidden, type TapePoint, type ThreeState } from "./ViewportOverlays";
+import { findShapeObject, projectToScreen, tapePointWorld, tapeShapeDimensions, worldPointHidden, type TapePoint, type ThreeState } from "./ViewportOverlays";
 import { aimPickRay, firstShapeHit, RENDER_LAYER_SHAPES, worldTrianglePositions } from "./viewportPicking";
 import { tapeAttachmentFromWorld } from "./viewportTape";
 
@@ -16,7 +16,12 @@ import { tapeAttachmentFromWorld } from "./viewportTape";
 export type ProtractorKind = "points" | "faces";
 
 /** A flat face clicked: where, and its outward normal - in the body's own frame when on a body, so it turns with it. */
-export type ProtractorFace = { point: TapePoint; normal: [number, number, number] };
+/**
+ * A clicked face: a point on it and its normal in the frame of its body. `sizes` are the body's width, height and depth
+ * when it was clicked: most bodies are built at their size, not scaled, so a wedge made taller keeps its frame and only
+ * its sizes tell how far its slope turned (Antigravity, round 31).
+ */
+export type ProtractorFace = { point: TapePoint; normal: [number, number, number]; sizes?: [number, number, number] };
 
 export type ProtractorModel = {
   kind: ProtractorKind;
@@ -113,11 +118,19 @@ function screenPieces(state: ThreeState, points: THREE.Vector3[], tests = PROTRA
 
 const vectorOf = ([x, y, z]: [number, number, number]) => new THREE.Vector3(x, y, z);
 
+/** The factor a normal's part along one side takes when that side went from `then` to `now`: 1 if either is not usable. */
+const stretchBack = (then: number, now: number) => (then > 0 && now > 0 && Number.isFinite(then / now) ? then / now : 1);
+
 /** A face's normal in the world, turned with its body. */
 export function protractorFaceNormalWorld(state: ThreeState, face: ProtractorFace) {
   const normal = vectorOf(face.normal);
   const object = face.point.attachment ? findShapeObject(state, face.point.attachment.shapeId) : null;
   if (object) {
+    // Stretched along its sides since the click, a face turns as the inverse of the stretch (as normals do).
+    if (face.sizes) {
+      const now = tapeShapeDimensions(object);
+      normal.set(normal.x * stretchBack(face.sizes[0], now[0]), normal.y * stretchBack(face.sizes[1], now[1]), normal.z * stretchBack(face.sizes[2], now[2]));
+    }
     object.updateWorldMatrix(true, false);
     normal.applyMatrix3(new THREE.Matrix3().getNormalMatrix(object.matrixWorld));
   }
@@ -133,7 +146,34 @@ export function protractorFaceFromWorld(state: ThreeState, shapeId: string | nul
     object.updateWorldMatrix(true, false);
     stored.applyMatrix3(new THREE.Matrix3().getNormalMatrix(object.matrixWorld).invert()).normalize();
   }
-  return { point: { id, x: point.x, y: point.y, z: point.z, ...(attachment ? { attachment } : {}) }, normal: [stored.x, stored.y, stored.z] };
+  const sizes = object?.userData.tapeDimensions ? ([...tapeShapeDimensions(object)] as [number, number, number]) : undefined;
+  return { point: { id, x: point.x, y: point.y, z: point.z, ...(attachment ? { attachment } : {}) }, normal: [stored.x, stored.y, stored.z], ...(sizes ? { sizes } : {}) };
+}
+
+/** Whether a triangle of a mesh lies in a flat face: one found in its plane that is no facet of a curved surface. */
+function inFlatFace(positions: ArrayLike<number>, triangle: number) {
+  const face = planarFaceTriangles(positions, triangle);
+  return Boolean(face) && !facetOfCurvedSurface(positions, face!.triangles);
+}
+
+/** Per list of triangles, what was found for each triangle asked about: 0 not asked yet, 1 in a flat face, 2 not. */
+const flatFaceAnswers = new WeakMap<object, Uint8Array>();
+
+/**
+ * inFlatFace, searched once for each triangle of a list: the pointer stays on one triangle for many moves, and both
+ * searches go through the whole mesh. The answers hang on the list itself, which worldTrianglePositions hands out
+ * again only while neither the geometry nor the body's place changed, so a changed body is searched anew.
+ */
+export function inFlatFaceKept(positions: ArrayLike<number>, triangle: number, search: (positions: ArrayLike<number>, triangle: number) => boolean = inFlatFace) {
+  const triangleCount = Math.floor(positions.length / 9);
+  if (!Number.isInteger(triangle) || triangle < 0 || triangle >= triangleCount) return search(positions, triangle);
+  let answers = flatFaceAnswers.get(positions);
+  if (!answers) {
+    answers = new Uint8Array(triangleCount);
+    flatFaceAnswers.set(positions, answers);
+  }
+  if (answers[triangle] === 0) answers[triangle] = search(positions, triangle) ? 1 : 2;
+  return answers[triangle] === 1;
 }
 
 /**
@@ -146,8 +186,7 @@ export function pickProtractorFace(state: ThreeState, clientX: number, clientY: 
   if (!hit || hit.faceIndex === undefined || hit.faceIndex === null) return null;
   const mesh = hit.object as THREE.Mesh<THREE.BufferGeometry>;
   const positions = worldTrianglePositions(mesh);
-  const face = planarFaceTriangles(positions, hit.faceIndex);
-  if (!face || facetOfCurvedSurface(positions, face.triangles)) return "curved";
+  if (!inFlatFaceKept(positions, hit.faceIndex)) return "curved";
   const corner = (offset: number) => new THREE.Vector3().fromArray(positions, (hit.faceIndex! * 3 + offset) * 3);
   const normal = outwardFaceNormal(corner(0), corner(1), corner(2), state.raycaster.ray.direction);
   if (!normal) return "curved";

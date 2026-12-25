@@ -7,6 +7,8 @@ summary: Start layerling als een gewoon programma, ook zonder netwerk, en lees h
 
 layerling kun je installeren als een gewoon programma. Het krijgt dan een eigen pictogram en een eigen venster, zonder adresbalk. Na het eerste bezoek start het zelfs **zonder internet**. Je ontwerpen blijven op je computer. Installeren loont: de app start sneller, omdat ze niet elke keer opnieuw geladen hoeft te worden, werkt zonder internet en ontlast de server. Je verliest niets, want layerling meldt je nog steeds wanneer er een nieuwe versie is. Dat beschermt ook je ontwerpen: Safari op de Mac, iPhone en iPad wist de opgeslagen gegevens van een website die zeven dagen niet is bezocht, maar niet die van een geïnstalleerde app.
 
+De eerste keer slaat layerling zijn offline kopie (ongeveer 100 MB) op de achtergrond op. Zodra die klaar is, meldt een kaart rechtsonder {{ui:offlineReady.title}}. Wacht daarop voordat je de verbinding voor het eerst verbreekt.
+
 Op de startpagina verschijnt een hint met {{ui:installHint.install}} als je browser dat kan. Anders:
 
 - **Chrome en Edge:** Klik op het installatiepictogram rechts in de adresbalk, of kies "Installeren als app" in het browsermenu.
@@ -30,6 +32,8 @@ Is layerling in meerdere tabbladen open, dan letten ze op elkaar: draait een and
 
 De taal kies je rechtsboven in de taallijst. Het kleurenschema ernaast biedt {{ui:theme.short.system}} (volgt het besturingssysteem), {{ui:theme.short.light}}, {{ui:theme.short.dark}} en {{ui:theme.short.graphite}}, een neutraal donkergrijs.
 
+Heb je er maar een paar nodig, dan houdt {{ui:common.languageChoose}} onderaan de lijst alleen de aangevinkte over; {{ui:common.languageShowAll}} haalt ze allemaal terug.
+
 ## Zelf draaien
 
 layerling is vrije software (AGPL-3.0) en kan op je eigen computer of server draaien, bijvoorbeeld in een werkplaats, een vereniging of een school. Daarvoor zijn er meerdere manieren, beschreven in de [README op GitHub](https://github.com/henmedia/layerling/blob/main/README.nl.md#aan-de-slag):
@@ -39,6 +43,15 @@ layerling is vrije software (AGPL-3.0) en kan op je eigen computer of server dra
 - **Statische export:** Het resultaat bestaat uit gewone bestanden die elke webserver kan uitleveren. Ze horen in de root van een adres (`https://layerling.example.com/` of `http://192.168.0.5:8080/`), niet in een submap en niet vanaf de schijf geopend; de README beschrijft de stappen. Met een beschrijfbare map `store` naast `index.html` en PHP op de server wordt het ook de gedeelde opslag voor ontwerpen.
 
 De MCP-brug voor AI-assistenten bestaat alleen in de ontwikkelserver of in een kopie die je zelf host en die hem inschakelt, zie [Bouwen met een AI](chapter:ai-met-mcp).
+
+## layerling gebruiken op school en in de klas
+
+layerling heeft geen account en geen registratie nodig, zodat een klas meteen aan de slag kan in de browser of in de geïnstalleerde offline app. Ingebouwde klascodes, leerlingaccounts of afvinklijsten voor tutorials horen bewust niet bij layerling, maar met de instellingen en serveropties zijn de gebruikelijke opstellingen in het klaslokaal goed in te richten:
+
+- **Vertrouwde bediening en een overzichtelijke werkbalk:** {{ui:workspace.classicLook}} stelt het witte werkvlak, het millimeterraster, de randlijnen en het bovenlicht in zoals bekend uit Tinkercad, en {{ui:workspace.selectBeforeMoving}} voorkomt dat onderdelen per ongeluk worden versleept. Voor jongere klassen beperkt {{ui:workspace.simpleMode}} (een link die eindigt op `?mode=simple`, of `LAYERLING_SIMPLE_MODE=always` op een server) het lint en de vormenbibliotheek tot de belangrijkste gereedschappen, maakt de knoppen groter en haalt externe links weg van de startpagina. Op een zelf gehoste server kan `LAYERLING_EDITOR_PROFILE` per klas afzonderlijke gereedschappen in het lint en standaardwaarden aanpassen.
+- **Startontwerpen en lesopdrachten:** Een `.lyl`-bestand bevat niet alleen de 3D-lichamen en hun geschiedenis, maar ook vastgeprikte [notities](chapter:meten-en-notities) op het werkvlak of op onderdelen en [{{ui:editor.attachments}}](chapter:bestanden-en-opslaan) (werkbladen als `.md`, `.txt`, afbeeldingen of PDF). Deel een gedeeltelijk startbestand (`.lyl`) uit dat leerlingen openen, of zet het in een gedeelde servermap waar leerlingen {{ui:dashboard.openCopy}} kiezen, zodat iedereen in een eigen kopie werkt zonder het sjabloon te veranderen.
+- **Centrale opslag op een schoolnetwerk of server:** Op gedeelde computers in een computerlokaal waar de browseropslag wordt gewist of leerlingen van plek wisselen, draai je layerling met `LAYERLING_SHARED_PROJECTS_DIR` en `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (zie [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)), zodat {{ui:dashboard.newOnServer}} vast aan blijft staan en elk ontwerp als `.lyl`-bestand op de server wordt opgeslagen.
+- **Eigen mappen per leerling en meekijken door de docent:** In een vertrouwd netwerk in het klaslokaal kan de docent met submappen per klas of leerling in de gedeelde servermap elk ontwerp meteen vanaf de startpagina openen wanneer iemand hulp nodig heeft. Moeten leerlingen inloggen en alleen hun eigen bestanden zien, zet dan een authenticerende reverse proxy (HTTP Basic Auth of school-SSO zoals Authelia, oauth2-proxy of Cloudflare Access) vóór layerling en stel `LAYERLING_USER_HEADER` in: elke leerling krijgt een afgeschermde map `.users/<user>/`, terwijl de docent elk bestand `.users/<user>/*.lyl` vanuit de servermap kan bekijken, aanvullen of openen.
 
 ## Hulp en feedback
 

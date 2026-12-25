@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import { cadBrepTransformForShape, cadTransformFromMatrix, cadTransformToMatrix } from "@/lib/cadBakeMetadata";
 import { quaternionForShape } from "@/lib/geometryRotation";
+import { heightPatchKeepingBase } from "@/lib/rotationPivot";
 import {
   placementPatchForNewShape,
   placementWorkplanePoint,
   type PlacementWorkplane,
 } from "@/lib/placementWorkplane";
 import { sketchBodyStretch } from "@/lib/sketchResize";
+import { solidSketchProfile } from "@/lib/sketchConstruction";
+import { cubicPoint } from "@/lib/sketchPaths";
 import { canonicalizeShape, cleanRotationDegrees } from "@/lib/workplaneShapes";
 import type { SketchPose, WorkplaneShape } from "@/types/layerling";
 
@@ -24,13 +27,39 @@ export function placeSketchShape(
   });
 }
 
-/** A rebuilt sketch body put where the body it replaces stands, turned and mirrored as that one. */
+/**
+ * Where a body rebuilt at another height stands so that its base stays where the old one's was. A body turns about its
+ * middle, so on a tilted one (a sketch on a side wall) the same x, z and elevation would slide the base along the body's
+ * own up axis by half the change (Antigravity round 27): the middle is moved along that axis instead, as the height
+ * slider does (heightPatchKeepingBase). An upright body, one only turned about the vertical, and a revolve, whose edit
+ * puts its axis back itself, keep x, z and elevation as they are.
+ */
+export function placeKeepingSketchBase(existing: WorkplaneShape, height: number): { x: number; z: number; elevation: number } {
+  if (existing.sketchRevolve || existing.sketchOperation === "revolve") return { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 };
+  return placeKeepingBase(existing, height);
+}
+
+/**
+ * placeKeepingSketchBase for any body, a revolve included: the middle of its base - the foot its sketch's workplane lies
+ * on, for an extrusion, a sweep and a revolve alike - stays where it was at the new height.
+ */
+export function placeKeepingBase(existing: WorkplaneShape, height: number): { x: number; z: number; elevation: number } {
+  const kept = { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 };
+  if (!Number.isFinite(height) || Math.abs(height - existing.height) < 1e-9) return kept;
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(quaternionForShape(existing));
+  if (Math.abs(up.y - 1) < 1e-9) return kept;
+  const patch = heightPatchKeepingBase(existing, { height });
+  return typeof patch.x === "number" && typeof patch.z === "number" && typeof patch.elevation === "number"
+    ? { x: patch.x, z: patch.z, elevation: patch.elevation }
+    : kept;
+}
+
+/** A rebuilt sketch body put where the body it replaces stands, turned and mirrored as that one, its base kept. */
 export function placedLikeExisting(shape: WorkplaneShape, existing: WorkplaneShape) {
+  const revolve = shape.sketchRevolve || shape.sketchOperation === "revolve";
   return canonicalizeShape({
     ...shape,
-    x: existing.x,
-    z: existing.z,
-    elevation: existing.elevation ?? 0,
+    ...(revolve ? { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 } : placeKeepingSketchBase(existing, shape.height)),
     rotation: existing.rotation,
     rotationX: existing.rotationX ?? 0,
     rotationZ: existing.rotationZ ?? 0,
@@ -59,11 +88,33 @@ export function sketchBodyAnchor(shape: WorkplaneShape): SketchAnchor {
   if (shape.sketchPose) return { ...shape.sketchPose.anchor };
   const frame = shape.cadBrepFrame;
   if (shape.cadBrep && frame && !sketchBodyStretch(shape)) return { x: frame.x, z: frame.z };
-  const points = shape.sketchProfile?.points ?? [];
-  if (!points.length) return { x: 0, z: 0 };
-  const xs = points.map((point) => point.x);
-  const zs = points.map((point) => point.z);
-  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+  if (!shape.sketchProfile?.points.length) return { x: 0, z: 0 };
+  // The outline the body was built from: without construction lines (#229) and with its curves, 16 steps a curve, as the
+  // body's own middle is (Antigravity, round 34). A construction line off to one side or a bulging curve put the sketch
+  // beside the body. A loop, not Math.min(...list): an imported outline can have more points than a call takes (round 31).
+  const profile = solidSketchProfile(shape.sketchProfile);
+  const points = profile.points.length ? profile.points : shape.sketchProfile.points;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  const take = (point: { x: number; z: number }) => {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.z < minZ) minZ = point.z;
+    if (point.z > maxZ) maxZ = point.z;
+  };
+  points.forEach(take);
+  if (profile.points.length) {
+    const byId = new Map(profile.points.map((point) => [point.id, point]));
+    profile.segments.forEach((segment) => {
+      const start = byId.get(segment.startId);
+      const end = byId.get(segment.endId);
+      if (!start || !end || (segment.kind ?? "line") === "line" || !start.handleOut || !end.handleIn) return;
+      for (let index = 1; index < 16; index += 1) take(cubicPoint(start, start.handleOut, end.handleIn, end, index / 16));
+    });
+  }
+  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
 }
 
 /**
@@ -74,7 +125,7 @@ export function sketchBodyAnchor(shape: WorkplaneShape): SketchAnchor {
  */
 export function movedWithEditedOutline(
   placed: WorkplaneShape,
-  existing: WorkplaneShape,
+  _existing: WorkplaneShape,
   before: SketchAnchor,
   after: SketchAnchor,
   axes: { x: readonly [number, number, number]; z: readonly [number, number, number] },
@@ -82,11 +133,13 @@ export function movedWithEditedOutline(
   const dx = after.x - before.x;
   const dz = after.z - before.z;
   if (Math.abs(dx) < 1e-9 && Math.abs(dz) < 1e-9) return placed;
+  // From where `placed` stands, not `existing`: placedLikeExisting put it there with the base kept when the height
+  // changed (Antigravity round 27); at the same height the two stand alike.
   return canonicalizeShape({
     ...placed,
-    x: existing.x + axes.x[0] * dx + axes.z[0] * dz,
-    z: existing.z + axes.x[2] * dx + axes.z[2] * dz,
-    elevation: (existing.elevation ?? 0) + axes.x[1] * dx + axes.z[1] * dz,
+    x: placed.x + axes.x[0] * dx + axes.z[0] * dz,
+    z: placed.z + axes.x[2] * dx + axes.z[2] * dz,
+    elevation: (placed.elevation ?? 0) + axes.x[1] * dx + axes.z[1] * dz,
   });
 }
 
@@ -118,15 +171,27 @@ export function sketchPoseOf(shape: WorkplaneShape): WorkplaneShape {
   if ([scale.x, scale.y, scale.z].some((value) => Math.abs(value - 1) > 1e-3)) return shape;
   const middle = new THREE.Vector3(pose.anchor.x, pose.height / 2, pose.anchor.z).applyMatrix4(matrix);
   const turn = new THREE.Euler().setFromQuaternion(quaternion, "XYZ");
+  let rotation = THREE.MathUtils.radToDeg(turn.y);
+  let rotationX = THREE.MathUtils.radToDeg(turn.x);
+  let rotationZ = THREE.MathUtils.radToDeg(turn.z);
+  // "XYZ" keeps the turn about Y within ±90°: a body standing upright, turned 120° about the vertical, came back as
+  // 60° with half turns about X and Z (Antigravity round 31). The same turn, but no longer upright to Edit sketch,
+  // which then opened it in its own frame instead of on the plate. (180°, y, 180°) is the turn (0, 180° - y, 0).
+  // Within the 0.05° cleanRotationDegrees drops as noise near 0.
+  if (Math.abs(Math.abs(rotationX) - 180) < 0.05 && Math.abs(Math.abs(rotationZ) - 180) < 0.05) {
+    rotation = 180 - rotation;
+    rotationX = 0;
+    rotationZ = 0;
+  }
   return {
     ...shape,
     x: middle.x,
     z: middle.z,
     elevation: middle.y - pose.height / 2,
     height: pose.height,
-    rotation: cleanRotationDegrees(THREE.MathUtils.radToDeg(turn.y), 6),
-    rotationX: cleanRotationDegrees(THREE.MathUtils.radToDeg(turn.x), 6),
-    rotationZ: cleanRotationDegrees(THREE.MathUtils.radToDeg(turn.z), 6),
+    rotation: cleanRotationDegrees(rotation, 6),
+    rotationX: cleanRotationDegrees(rotationX, 6),
+    rotationZ: cleanRotationDegrees(rotationZ, 6),
   };
 }
 

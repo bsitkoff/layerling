@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cameraButtonsFor, slicerLeftTurn } from "@/lib/cameraMouseButtons";
 import { isSketchPanGesture } from "@/lib/sketchPointerControls";
-import { isSpaceMouseGamepad, moveCameraBySpaceMouse, readSpaceMouseGamepad, readSpaceMouseInvert, readSpaceMouseReport, readSpaceMouseSpeed, saveSpaceMouseInvert, saveSpaceMouseSpeed, spaceMouseSpeedFactor, SPACE_MOUSE_SPEED_DEFAULT, spaceMouseMoving, smoothSpaceMouseAxes, SPACE_MOUSE_NO_INVERT, SPACE_MOUSE_REST, spaceMouseAmount, type SpaceMouseAxes } from "@/lib/spaceMouse";
+import { flipSpaceMouseInvert, isSpaceMouseGamepad, moveCameraBySpaceMouse, readSpaceMouseGamepad, readSpaceMouseInvert, readSpaceMouseReport, readSpaceMouseSpeed, saveSpaceMouseInvert, saveSpaceMouseSpeed, spaceMouseSpeedFactor, SPACE_MOUSE_SPEED_DEFAULT, spaceMouseMoving, smoothSpaceMouseAxes, SPACE_MOUSE_NO_INVERT, SPACE_MOUSE_REST, spaceMouseAmount, type SpaceMouseAxes } from "@/lib/spaceMouse";
 import { DEFAULT_WORKPLANE_WORKSPACE, normalizeWorkspaceSettings } from "@/lib/workplaneSettings";
 
 describe("mouse buttons as in Bambu Studio and OrcaSlicer (#1013)", () => {
@@ -199,7 +199,11 @@ describe("a 3D mouse keeps its reversed directions for each way it is read (#187
     const kept = new Map<string, string>();
     const sent: string[] = [];
     vi.stubGlobal("window", {
-      localStorage: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) },
+      localStorage: {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      },
       dispatchEvent: (event: Event) => sent.push(event.type) > 0,
     });
     return { kept, sent };
@@ -208,7 +212,7 @@ describe("a 3D mouse keeps its reversed directions for each way it is read (#187
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("starts a mouse read as a game controller from the directions ticked for WebHID", () => {
+  it("starts a mouse read as a game controller from the directions ticked for WebHID (#1871, #2257)", () => {
     browser();
     expect(readSpaceMouseInvert("pad")).toEqual(SPACE_MOUSE_NO_INVERT);
     saveSpaceMouseInvert(helicopter);
@@ -217,17 +221,20 @@ describe("a 3D mouse keeps its reversed directions for each way it is read (#187
     expect(readSpaceMouseInvert("pad")).toEqual(helicopter);
   });
 
-  it("keeps what is ticked for the game controller apart, and leaves the directions of WebHID as they were", () => {
+  it("keeps what is ticked for the game controller apart, and flips all five directions in one step (#1871, #2257)", () => {
     const { kept, sent } = browser();
     saveSpaceMouseInvert(helicopter, "hid");
-    // The device runs the other way round as a game controller: the person unticks two directions there.
-    saveSpaceMouseInvert({ ...helicopter, tilt: false, twist: false }, "pad");
-    expect(readSpaceMouseInvert("pad")).toEqual({ ...helicopter, tilt: false, twist: false });
+    // On a cold start with 3DxWare, the game controller path hands over opposite signs: Flip all turns all five off at once.
+    const flipped = flipSpaceMouseInvert(readSpaceMouseInvert("pad"));
+    expect(flipped).toEqual(SPACE_MOUSE_NO_INVERT);
+    saveSpaceMouseInvert(flipped, "pad");
+    expect(readSpaceMouseInvert("pad")).toEqual(SPACE_MOUSE_NO_INVERT);
     expect(readSpaceMouseInvert("hid")).toEqual(helicopter);
-    // After Connect 3D mouse the old settings hold again, and a change there leaves the game controller's alone.
+    // Flipping a partial set turns every axis to its opposite.
+    expect(flipSpaceMouseInvert({ ...helicopter, zoom: false, twist: false })).toEqual({ shift: false, lift: false, zoom: true, tilt: false, twist: true });
+    // After Connect 3D mouse the WebHID settings hold again, and a change there leaves the game controller's alone.
     saveSpaceMouseInvert({ ...helicopter, zoom: false }, "hid");
-    expect(readSpaceMouseInvert("pad")).toEqual({ ...helicopter, tilt: false, twist: false });
-    // The key of the versions before stays the one of WebHID, so nothing ticked earlier is lost.
+    expect(readSpaceMouseInvert("pad")).toEqual(SPACE_MOUSE_NO_INVERT);
     expect(JSON.parse(kept.get("layerling.spaceMouseInvert") ?? "")).toEqual({ ...helicopter, zoom: false });
     expect(sent).toEqual(["layerling:spacemouse-invert", "layerling:spacemouse-invert", "layerling:spacemouse-invert"]);
   });
@@ -241,6 +248,8 @@ describe("a 3D mouse keeps its reversed directions for each way it is read (#187
     kept.set("layerling.spaceMouseInvertPad", "{not json");
     expect(readSpaceMouseInvert("pad")).toEqual(helicopter);
     kept.set("layerling.spaceMouseInvertPad", "null");
+    expect(readSpaceMouseInvert("pad")).toEqual(helicopter);
+    kept.set("layerling.spaceMouseInvert", "{not json");
     expect(readSpaceMouseInvert("pad")).toEqual(SPACE_MOUSE_NO_INVERT);
   });
 });

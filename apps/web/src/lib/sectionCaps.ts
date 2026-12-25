@@ -20,23 +20,47 @@ function contains(outer: readonly SectionPoint[], point: SectionPoint) {
   return inside;
 }
 
+function loopBox(points: readonly SectionPoint[]) {
+  let [minU, maxU, minV, maxV] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const point of points) {
+    if (point.u < minU) minU = point.u;
+    if (point.u > maxU) maxU = point.u;
+    if (point.v < minV) minV = point.v;
+    if (point.v > maxV) maxV = point.v;
+  }
+  return { minU, maxU, minV, maxV };
+}
+
 export function sectionCapMesh(loops: readonly SectionLoop[]): SectionCapMesh {
   const usable = loops
     .filter((loop) => loop.closed && loop.points.length >= 3)
-    .map((loop) => ({ points: loop.points, area: Math.abs(loopArea(loop.points)) }))
+    .map((loop) => ({ points: loop.points, area: Math.abs(loopArea(loop.points)), box: loopBox(loop.points) }))
     .filter((loop) => loop.area > 1e-9);
   // Each outline knows the outlines around it; their number says whether it is a rim (even) or a hole (odd).
-  const parents = usable.map((loop, index) =>
-    usable
+  // An outline whose box does not hold the point cannot hold it either: only those are walked (Antigravity round 33).
+  const parents = usable.map((loop, index) => {
+    const [u, v] = [loop.points[0].u, loop.points[0].v];
+    return usable
       .map((other, otherIndex) => ({ other, otherIndex }))
-      .filter(({ other, otherIndex }) => otherIndex !== index && other.area > loop.area && contains(other.points, loop.points[0]))
-      .sort((a, b) => a.other.area - b.other.area),
-  );
+      .filter(({ other, otherIndex }) => otherIndex !== index && other.area > loop.area
+        && u >= other.box.minU && u <= other.box.maxU && v >= other.box.minV && v <= other.box.maxV
+        && contains(other.points, loop.points[0]))
+      .sort((a, b) => a.other.area - b.other.area);
+  });
+  // The holes of each rim, gathered once instead of a scan of all outlines per rim.
+  const holesByRim = new Map<number, number[]>();
+  parents.forEach((around, holeIndex) => {
+    if (around.length % 2 !== 1) return;
+    const rim = around[0].otherIndex;
+    const list = holesByRim.get(rim);
+    if (list) list.push(holeIndex);
+    else holesByRim.set(rim, [holeIndex]);
+  });
   const points: SectionPoint[] = [];
   const triangles: number[] = [];
   usable.forEach((loop, index) => {
     if (parents[index].length % 2 !== 0) return;
-    const holes = usable.filter((_, holeIndex) => parents[holeIndex].length % 2 === 1 && parents[holeIndex][0].otherIndex === index);
+    const holes = (holesByRim.get(index) ?? []).map((holeIndex) => usable[holeIndex]);
     const contour = loop.points.map((point) => new THREE.Vector2(point.u, point.v));
     const holeContours = holes.map((hole) => hole.points.map((point) => new THREE.Vector2(point.u, point.v)));
     const faces = THREE.ShapeUtils.triangulateShape(contour, holeContours);
@@ -105,6 +129,14 @@ export function sectionHatchSpacing(meshes: readonly SectionCapMesh[]) {
  * triangle happens to cross it.
  */
 export function sectionHatchTurned(bodies: readonly { cap: SectionCapMesh; loops: readonly SectionLoop[] }[]) {
+  const loopArea = (points: readonly SectionPoint[]) => {
+    let sum = 0;
+    for (let index = 0; index < points.length; index += 1) {
+      const next = points[(index + 1) % points.length];
+      sum += points[index].u * next.v - next.u * points[index].v;
+    }
+    return Math.abs(sum) / 2;
+  };
   const outlines = bodies.map(({ loops }) =>
     loops
       .filter((loop) => loop.closed && loop.points.length >= 3)
@@ -119,10 +151,15 @@ export function sectionHatchTurned(bodies: readonly { cap: SectionCapMesh; loops
           minV = Math.min(minV, point.v);
           maxV = Math.max(maxV, point.v);
         }
-        return { points: loop.points, minU, maxU, minV, maxV };
+        return { points: loop.points, minU, maxU, minV, maxV, area: loopArea(loop.points) };
       }),
   );
-  const areas = bodies.map(({ cap }) => sectionCapArea(cap));
+  // "Larger" goes by what the outline encloses, not by the filled part: a thin sleeve around a solid shaft has less
+  // filled area than the shaft and still holds it.
+  const areas = bodies.map(({ cap }, index) => {
+    const outer = outlines[index].reduce((best, loop) => Math.max(best, loop.area), 0);
+    return outer > 0 ? outer : sectionCapArea(cap);
+  });
   return bodies.map(({ cap }, index) => {
     if (cap.triangles.length < 3) return false;
     const [a, b, c] = [0, 1, 2].map((corner) => cap.points[cap.triangles[corner]]);
@@ -175,8 +212,19 @@ export function sectionHatchTexels(size = 32) {
   return data;
 }
 
+/**
+ * The hatch never changes, so one texture per size is kept and marked cached (disposeMaterialResource leaves it):
+ * the cut faces are built anew at every step of the section slider, and each made, mipmapped and uploaded a new
+ * texture of its own (Antigravity round 31).
+ */
+const hatchTextures = new Map<number, THREE.DataTexture>();
+
 export function sectionHatchTexture(size = 32) {
+  const kept = hatchTextures.get(size);
+  if (kept) return kept;
   const texture = new THREE.DataTexture(sectionHatchTexels(size), size, size, THREE.RGBAFormat);
+  texture.userData.cached = true;
+  hatchTextures.set(size, texture);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;

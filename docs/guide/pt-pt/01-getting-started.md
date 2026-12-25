@@ -13,7 +13,7 @@ Abre [layerling.com](https://layerling.com/). Na página inicial, clica em {{ui:
 
 Se já tiveres um ficheiro para continuar a trabalhar, usa {{ui:dashboard.importGeometry}}. Esta opção permite abrir projetos do layerling (`.lyl`) e ficheiros STL, OBJ, 3MF, STEP ou SVG.
 
-Todos os teus projetos aparecem depois na página inicial com uma imagem de pré-visualização. Ficam guardados no armazenamento do navegador e são gravados automaticamente após cada alteração, pelo que não existe um botão para guardar. **O layerling não se responsabiliza pelos projetos guardados no navegador.** O navegador pode falhar ou uma atualização pode causar problemas. Por isso, cria cópias de segurança regularmente através de {{ui:dashboard.backupAll}} na página inicial ou guarda os projetos como ficheiros. Para recuperar uma cópia de segurança, usa {{ui:dashboard.restoreBackup}}. O capítulo [Ficheiros e gravação](chapter:files-and-saving) explica como guardar projetos num ficheiro e partilhá-los. Se quiseres um aviso, ativa {{ui:workspace.confirmTabClose}} nas definições (a roda dentada no friso): o navegador passa a pedir confirmação antes de fechar ou recarregar um separador com um projeto aberto.
+Todos os teus projetos aparecem depois na página inicial com uma imagem de pré-visualização. Ficam guardados no armazenamento do navegador e são gravados automaticamente após cada alteração, pelo que não existe um botão para guardar. **O layerling não se responsabiliza pelos projetos guardados no navegador.** O navegador pode falhar ou uma atualização pode causar problemas. Por isso, cria cópias de segurança regularmente através de {{ui:dashboard.backupAll}} na página inicial ou guarda os projetos como ficheiros. Para recuperar uma cópia de segurança, usa {{ui:dashboard.restoreBackup}}. O capítulo [Ficheiros e gravação](chapter:files-and-saving) explica como guardar projetos num ficheiro e partilhá-los. Se quiseres um aviso, ativa {{ui:workspace.confirmTabClose}} nas definições (a roda dentada no friso): o navegador passa a pedir confirmação antes de fechar ou recarregar um separador com um projeto aberto. Esta definição aplica-se a todos os projetos deste navegador.
 
 ## Visão geral do editor
 
@@ -34,7 +34,7 @@ Passa o ponteiro sobre um botão para veres o respetivo nome. Se não souberes o
 
 ### Colar
 
-{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) adiciona ao projeto o que copiaste com {{ui:editor.tool.copy}}. A opção {{ui:common.duplicate}} copia e cola num único passo. Ao colar, cada peça fica um pouco ao lado de onde estava. Peças vindas de outro programa podem aparecer longe da base, e para essas existe {{ui:workspace.pasteCentered}} nas definições, em {{ui:workspace.controls}}: ao colar, as peças ficam juntas no meio do plano de trabalho e assentam nele.
+{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) adiciona ao projeto o que copiaste com {{ui:editor.tool.copy}}. A opção {{ui:common.duplicate}} copia e cola num único passo. Ao colar, cada peça fica um pouco ao lado de onde estava. Peças vindas de outro programa podem aparecer longe da base, e para essas existe {{ui:workspace.pasteCentered}} nas definições, em {{ui:workspace.controls}}: ao colar, as peças ficam juntas no meio do plano de trabalho e assentam nele. Para colar num sítio certo, clica aí com o botão direito e escolhe {{ui:contextMenu.pasteHere}}, ou aponta para o sítio e prime [[Ctrl]]+[[Shift]]+[[V]]. As peças vão juntas, com o centro, para esse sítio e ficam assentes no plano de trabalho.
 
 ### Eliminar
 
@@ -86,7 +86,7 @@ O seletor **mm | in**, junto de {{ui:inspector.snapGrid}}, altera a unidade, a g
 
 ### O rodapé
 
-No fundo da janela: {{ui:dashboard.sponsor}} abre a página onde podes apoiar o projeto; {{ui:dashboard.userGuide}} abre este guia; {{ui:dashboard.forum}} leva ao espaço para perguntas, ideias e comunicação de erros (as discussões no GitHub ou, em alemão, o fórum do drucktipps3d); {{ui:editor.bugReport}} cria um ZIP para comunicar um erro; {{ui:dashboard.projectOnGitHub}} abre o projeto no GitHub; e o número da versão abre as notas da versão. As ligações para as informações legais e a política de privacidade dizem respeito à entidade responsável pela cópia do layerling que utilizas.
+No fundo da janela: {{ui:dashboard.sponsor}} abre a página onde podes apoiar o projeto; {{ui:dashboard.userGuide}} abre este guia; {{ui:dashboard.forum}} leva ao espaço para perguntas, ideias e comunicação de erros (as discussões no GitHub ou, em alemão, o fórum do drucktipps3d); {{ui:editor.bugReport}} cria um ZIP para comunicar um erro; {{ui:dashboard.projectOnGitHub}} abre o projeto no GitHub; e o número da versão abre as notas da versão. As ligações para as informações legais e a política de privacidade dizem respeito à entidade responsável pela cópia do layerling que utilizas. Na página inicial, {{ui:dashboard.shortcutsLink}} abre a lista de atalhos de teclado, e a ficha técnica e a política de privacidade ficam na linha pequena abaixo, ao lado da nota sobre a marca.
 
 ### Modo foco
 

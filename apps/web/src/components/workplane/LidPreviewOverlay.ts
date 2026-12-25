@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import { RENDER_LAYER_HELPERS, disposeObject, releaseSharedShapeMaterials, setObjectRenderLayer, type ThreeState } from "@/components/workplane/ViewportOverlays";
+import { fastEdgesGeometry } from "@/lib/fastEdgesGeometry";
+import { RENDER_LAYER_HELPERS, disposeMaterialResource, disposeObject, releaseSharedShapeMaterials, setObjectRenderLayer, trimSharedShapeMaterialCache, type ThreeState } from "@/components/workplane/ViewportOverlays";
 import { createShapeObject } from "@/components/workplane/viewportShapeObjects";
 import type { LidPreviewPart } from "@/lib/lidTool";
+import type { WorkplaneShape } from "@/types/layerling";
 
 /*
  * What the lid tool shows while its panel is open (Discussion #2130): the lid it would make with the settings as they
@@ -35,17 +37,22 @@ function flatten(object: THREE.Object3D, opacity: number, dark: boolean) {
     mesh.raycast = () => {};
     mesh.castShadow = false;
     mesh.receiveShadow = false;
+    // The material drawn before goes as disposeObject lets it go: a shared one back to its cache, an own one (a painted
+    // body's, an image plate's with its texture) freed, or every preview would leave it behind on the graphics card.
+    const before = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     releaseSharedShapeMaterials(mesh);
     mesh.userData.sharedShapeMaterialKeys = [];
+    before.forEach(disposeMaterialResource);
     // Pushed back a hair: where a part lies in a face of the body (a magnet's post in its corner, flush with the wall) the
     // body is drawn, not the two flickering through each other.
     mesh.material = new THREE.MeshLambertMaterial({ color: fill, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, flatShading: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
     mesh.renderOrder = 900;
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, EDGE_ANGLE), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.55, depthWrite: false }));
+    const lines = new THREE.LineSegments(fastEdgesGeometry(mesh.geometry, EDGE_ANGLE), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.55, depthWrite: false }));
     lines.raycast = () => {};
     lines.renderOrder = 901;
     mesh.add(lines);
   }
+  trimSharedShapeMaterialCache();
 }
 
 /** Draws the preview, replacing what was drawn before; null or no parts takes it away. */
@@ -70,6 +77,39 @@ export function syncLidPreviewOverlay(state: ThreeState, parts: readonly LidPrev
     group.traverse((child) => setObjectRenderLayer(child, RENDER_LAYER_HELPERS));
     state.scene.add(group);
     groups.set(state, group);
+  }
+  state.needsRender = true;
+}
+
+/*
+ * Stretch's preview in the Split panel (Discussion #2235): the stretched parts as they would come out, drawn the same
+ * quiet, see-through way over the parts as they are, so where the far end lands can be seen before Stretch is clicked.
+ */
+const stretchGroups = new WeakMap<ThreeState, THREE.Group>();
+const STRETCH_FILL = 0.45;
+
+/** Draws Stretch's preview, replacing what was drawn before; null or no parts takes it away. Holes are left out. */
+export function syncStretchPreviewOverlay(state: ThreeState, parts: readonly WorkplaneShape[] | null, dark = false) {
+  const previous = stretchGroups.get(state);
+  if (previous) {
+    state.scene.remove(previous);
+    disposeObject(previous);
+    stretchGroups.delete(state);
+  }
+  const solids = parts?.filter((part) => !part.hole && !part.hidden) ?? [];
+  if (solids.length) {
+    const group = new THREE.Group();
+    group.name = "StretchPreview";
+    for (const part of solids) {
+      const object = createShapeObject({ ...part, hidden: false, hole: false }, false, () => {
+        state.needsRender = true;
+      }, false);
+      flatten(object, STRETCH_FILL, dark);
+      group.add(object);
+    }
+    group.traverse((child) => setObjectRenderLayer(child, RENDER_LAYER_HELPERS));
+    state.scene.add(group);
+    stretchGroups.set(state, group);
   }
   state.needsRender = true;
 }

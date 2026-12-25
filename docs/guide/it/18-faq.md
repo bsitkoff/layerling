@@ -1,0 +1,468 @@
+---
+title: Domande frequenti
+summary: Risposte brevi alle domande più comuni, su salvataggio, modelli grandi, raccordi, IA e stampa, ognuna con il percorso verso la spiegazione completa.
+contents: questions
+---
+
+Ogni risposta è breve e termina con il punto di questa guida che spiega tutto per intero. La casella di ricerca in alto trova una domanda con qualsiasi parola che contiene.
+
+## Salvataggio e backup
+
+### Dove sono salvati i miei progetti? C’è un cloud?
+
+Nel browser del tuo computer. Non c’è un account né un cloud, e non viene caricato nulla; ogni modifica si salva da sola. Chi fa funzionare layerling su un proprio server può anche conservare lì i progetti in una cartella condivisa.
+
+Per saperne di più: [Dove si trovano i progetti](chapter:files-and-saving#dove-si-trovano-i-progetti)
+
+### I miei progetti sono spariti. Che cosa è successo?
+
+I progetti si trovano in un solo browser su un solo computer. Spariscono se sono stati cancellati i dati che il browser conservava per la pagina, e non compaiono in un altro browser o su un altro computer. Safari su Mac, iPhone e iPad elimina i dati di una pagina dopo sette giorni senza visite, a meno che layerling non sia installato come app. Se hai un backup, {{ui:dashboard.restoreBackup}} nella pagina iniziale riporta i progetti, con le loro cartelle e immagini. Se la scheda di un progetto c'è ancora ma il suo contenuto è sparito, layerling non lo apre vuoto, così sopra non viene salvato nulla; recuperalo con {{ui:dashboard.restoreBackup}} o {{ui:backups.title}}. Se dei progetti hanno perso il contenuto, {{ui:dashboard.backupAll}} li elenca prima del backup, e la cartella dei backup resta com'è, così un backup più vecchio che li contiene ancora non viene sovrascritto.
+
+Per saperne di più: [I tuoi progetti, il tuo backup](chapter:files-and-saving#i-tuoi-progetti-il-tuo-backup)
+
+### Come faccio il backup di tutto, anche automaticamente in una cartella?
+
+{{ui:dashboard.backupAll}} nella pagina iniziale raccoglie tutti i progetti in un unico file ZIP. Inoltre layerling conserva da solo le versioni precedenti di ogni progetto, e in Chrome ed Edge può scrivere ognuna di esse, come file .lyl, in una cartella scelta da te. Le versioni conservate nel browser si perdono quando si perdono i dati del browser, quindi non sostituiscono lo ZIP né la cartella.
+
+Per saperne di più: [Versioni precedenti](chapter:files-and-saving#versioni-precedenti)
+
+### Come faccio il backup in una cartella su iPhone o iPad?
+
+Su iPhone e iPad, {{ui:dashboard.backupAll}} passa il file ZIP al menu di condivisione. Scegli lì «Salva su File» e una cartella, per esempio sull'iPad o in iCloud Drive. Se la preparazione richiede più tempo, un tocco su {{ui:status.backupShareNow}} nel messaggio apre il menu, perché Safari richiede un tocco recente. Se chiudi il menu senza salvare, il messaggio offre {{ui:status.saveAsDownload}}. Come download, Safari chiede se scaricare il file «su layerling.com»; significa: da layerling.com.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#backing-up-and-passing-on)
+
+### I file di Dropbox mancano in layerling su un iPad. Cosa fare?
+
+layerling vede solo ciò che mostra l'app File, perché la finestra dei file su un iPad è quella del sistema. Se lì mancano cartelle o file anche se l'app Dropbox li mostra, apri Dropbox sull'iPad, vai su Account → Settings → Files e scegli «Convert all to classic integration». Poi apri File e guarda di nuovo Dropbox.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Quali ZIP di backup devo conservare?
+
+Ogni ZIP di {{ui:dashboard.backupAll}} contiene tutti i progetti di questo browser in quel momento, con le loro cartelle e le tue forme personalizzate, quindi il più recente da solo riporta indietro tutto. Gli ZIP più vecchi servono solo per un progetto che hai eliminato nel frattempo o per uno stato precedente di un progetto. Tenere gli ultimi e uno al mese è più che sufficiente.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Come porto un progetto su un altro computer o browser?
+
+Salvalo come file .lyl dalla finestra di esportazione e apri quel file sull’altro computer dalla pagina iniziale. Per tutti i progetti insieme, usa {{ui:dashboard.backupAll}} qui e {{ui:dashboard.restoreBackup}} là; i progetti già presenti non vengono aggiunti due volte. Se il backup ha una versione più recente di un progetto già presente, ti viene chiesto: {{ui:backupDiffers.replace}} o {{ui:backupDiffers.copy}}. Così due computer restano allineati: {{ui:dashboard.backupAll}} su uno, {{ui:dashboard.restoreBackup}} sull'altro.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#fare-copie-di-sicurezza-e-condividere-i-progetti)
+
+### Che cosa succede se cancello i dati del browser?
+
+I progetti salvati in quel browser vengono eliminati, e così pure le versioni precedenti che layerling conservava lì. Uno ZIP creato con {{ui:dashboard.backupAll}}, i tuoi file .lyl e una cartella di backup sul tuo disco non vengono toccati. Prima fai il backup, poi cancella.
+
+Per saperne di più: [I tuoi progetti, il tuo backup](chapter:files-and-saving#i-tuoi-progetti-il-tuo-backup)
+
+### Le mie impostazioni non restano per i nuovi progetti. Cosa faccio?
+
+Le modifiche nella finestra delle impostazioni valgono per il progetto aperto. Perché ogni nuovo progetto, e ogni file STL o 3MF che apri, parta con esse, premi {{ui:workspace.makeDefault}} in fondo alla finestra delle impostazioni; il pulsante mostra poi {{ui:workspace.defaultSaved}}. {{ui:inspector.saveDefaults}} nelle proprietà di una forma conserva solo dimensioni, impostazioni e colore di quel tipo di forma. Un file .lyl porta con sé le proprie impostazioni; {{ui:workspace.useMyDefault}} dà le tue a un progetto così. Su layerling.com il predefinito è nella memoria del browser, quindi cancellare i dati del browser, anche alla chiusura, lo elimina.
+
+Per saperne di più: [La finestra delle impostazioni](chapter:view-and-workplane#la-finestra-delle-impostazioni)
+
+### Come riuso dei pezzi in altri progetti?
+
+Un pezzo da inserire in molti progetti va tra le {{ui:myShapes.title}}: selezionalo, apri la libreria delle forme e fai clic su {{ui:myShapes.saveSelection}}. Poi lo inserisci in qualsiasi progetto con un clic o trascinandolo. Se invece i pezzi selezionati devono diventare un progetto a sé, da cui partire per qualcosa di nuovo, usa {{ui:newFromSelection.command}}; il progetto aperto resta com'è.
+
+Per saperne di più: [Forme personalizzate](chapter:shapes#forme-personalizzate), [Nuovo progetto dalla selezione](chapter:shapes#nuovo-progetto-dalla-selezione)
+
+### Come torno a uno stato precedente?
+
+Annulla torna indietro un passaggio alla volta. La vista cronologia mostra ogni passaggio con un cursore senza modificare il progetto, e può creare un nuovo progetto da uno qualsiasi di essi. Per uno stato di qualche ora prima o della settimana scorsa, l’elenco delle versioni precedenti apre una vecchia versione come nuovo progetto e lascia quello attuale com’è.
+
+Per saperne di più: [Rivedere la cronologia](chapter:select-and-arrange#rivedere-la-cronologia) e [Versioni precedenti](chapter:files-and-saving#versioni-precedenti)
+
+### STL e 3MF possono andare direttamente nella cartella del mio progetto? E come torno ad avere un download?
+
+In Chrome ed Edge la prima esportazione di un progetto chiede dove salvare, e le esportazioni successive scrivono nello stesso file senza chiedere. Firefox e Safari scaricano sempre. Se vuoi un download ogni volta, attiva {{ui:workspace.stlAsDownload}} nelle impostazioni.
+
+Per saperne di più: [Esportare](chapter:files-and-saving#esportare)
+
+### La finestra di salvataggio si è chiusa e non c’è nessun file. Perché?
+
+Il browser segnala una finestra che non ha potuto usare allo stesso modo di una che hai annullato, e anche un file bloccato da un antivirus non può essere scritto. Il messaggio in alto offre allora {{ui:status.saveAsDownload}}, che mette il file tra i tuoi download. Per saltare la finestra una volta per tutte, attiva {{ui:workspace.lylAsDownload}} e {{ui:workspace.stlAsDownload}} nelle impostazioni.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#fare-copie-di-sicurezza-e-condividere-i-progetti)
+
+## Installazione e aggiornamenti
+
+### C’è un’app da scaricare?
+
+layerling si installa dal browser: ha poi un’icona e una finestra proprie e si avvia senza rete. Non c’è nessun programma di installazione da scaricare, e non ce ne sarà nemmeno uno per Windows, macOS, iOS, iPadOS, Linux o altri sistemi: la versione nel browser funziona già su quasi tutte le piattaforme, una versione per ogni sistema andrebbe ricostruita a ogni aggiornamento, costa denaro, e le app per i dispositivi Apple si possono costruire solo su hardware Apple. Queste versioni non porterebbero alcun vantaggio in prestazioni, sicurezza o altro, semmai il contrario: porterebbero zavorra in più, perché ciascuna dovrebbe fornire un proprio server web. L’originale si trova solo su layerling.com. **Non scaricare né eseguire un programma di installazione di "layerling" per nessun sistema da nessun altro sito:** non proviene da layerling e può contenere malware. Per stare sul sicuro, scarica layerling sempre e solo da layerling.com. Per far funzionare una tua copia ci sono un avvio rapido per Windows e un’immagine Docker.
+
+Per saperne di più: [Installare come app](chapter:offline-and-install#installare-come-app) e [Usare layerling sul proprio computer o server](chapter:offline-and-install#usare-layerling-sul-proprio-computer-o-server)
+
+### layerling funziona senza internet?
+
+Sì, dopo la prima visita si avvia senza rete, meglio se installato come app. Una sola cosa viene caricata solo quando serve per la prima volta: il kernel CAD per la prima esportazione STEP, circa 22 MB.
+
+Per saperne di più: [Installare come app](chapter:offline-and-install#installare-come-app)
+
+### Come ricevo un aggiornamento?
+
+Arriva da solo. Una pagina aperta si accorge di una nuova versione e mostra una scheda con le novità; {{ui:newVersion.reload}} salva prima il progetto aperto e poi carica la nuova versione. Anche la pagina iniziale segnala una versione più recente.
+
+Per saperne di più: [Aggiornamenti](chapter:offline-and-install#aggiornamenti)
+
+### Quali browser e tablet funzionano?
+
+Chrome, Edge, Firefox e Safari, su computer, tablet o telefono; la vista 3D richiede WebGL. Alcune cose le sanno fare solo Chrome ed Edge: scrivere nei tuoi file e nelle tue cartelle, usare la cartella di backup e aprire i file .lyl con un doppio clic. Su un tablet un dito fa quello che fa il tasto sinistro del mouse. Anche Brave può scrivere nei tuoi file e nella cartella dei backup se apri `brave://flags`, imposti **File System Access API** su Enabled e riavvii Brave; lì all'inizio è disattivato.
+
+Per saperne di più: [Dita e stilo](chapter:tablet-and-touch#dita-e-stilo)
+
+### Perché la mia barra della vista è su due colonne?
+
+Perché la vista 3D non è abbastanza alta per una sola colonna; su due, nessun pulsante finisce sotto il bordo inferiore. Controlli più grandi ({{ui:workspace.toolbarSize}}) richiedono più altezza: su una colonna la barra vuole una finestra del browser alta circa 1030 px con controlli medi e circa 1430 px con quelli grandi. Con {{ui:workspace.measureBar}} attivo, la barra ha tre pulsanti in meno e resta su una colonna già da circa 920 px (medi) o 1270 px (grandi).
+
+Per saperne di più: [La barra della vista](chapter:view-and-workplane#the-view-bar)
+
+### Il mio mouse 3D non viene riconosciuto o gira al contrario. Che cosa posso fare?
+
+In Chrome o Edge apri le impostazioni, fai clic sotto {{ui:workspace.controls}} su {{ui:workspace.spaceMouseConnect}} e scegli il dispositivo; basta farlo una volta. Alcuni mouse 3D il browser li trova anche come controller di gioco: layerling usa allora il mouse non appena muovi il cappuccio, senza quel clic. Una direzione al contrario si spunta sotto il pulsante; i due modi conservano le spunte separatamente. I pulsanti aggiuntivi del mouse non vengono usati.
+
+Per saperne di più: [Muoversi nella scena](chapter:view-and-workplane#moving-around)
+
+### Un clic su Alto del cubo di vista fa girare tutto il mio progetto. Perché?
+
+Alto gira sempre la vista in modo che il fronte del piatto stia in basso. Se prima guardavi da dietro o di lato, il progetto ruota per arrivarci. Per lasciare la vista ruotata com'è, apri le impostazioni e in {{ui:workspace.appearance}} attiva {{ui:workspace.viewCubeKeepsTurn}}: Alto e Basso, e i tasti [[5]] e [[6]], guardano allora dritto in basso o in alto e mantengono la rotazione, arrotondata al quarto di giro più vicino.
+
+Per saperne di più: [Aspetto: vista](chapter:view-and-workplane#appearance-the-view)
+
+## IA
+
+### Qual è il modo più semplice per configurare un’IA?
+
+Dai a un’IA che può lavorare sul tuo computer l’indirizzo `https://github.com/henmedia/layerling` e chiedile di configurare per te layerling con il suo server MCP. Serve un programma come la scheda Code dell’app Claude, Claude Code, Codex, Antigravity o Grok Build. Per Windows e Mac la guida riporta anche i passaggi uno per uno.
+
+Per saperne di più: [Passo dopo passo per principianti](chapter:ai-with-mcp#passo-dopo-passo-per-principianti)
+
+### Perché l’IA non riesce a raggiungere layerling.com?
+
+Il ponte tra l’IA e l’editor esiste solo in una copia di layerling che funziona sul tuo computer. Su layerling.com è sempre disattivato, e una chat nel browser non può installare nulla. Quindi l’IA ha bisogno di un layerling avviato in locale e di un programma che parli MCP.
+
+Per saperne di più: [Configurazione](chapter:ai-with-mcp#configurazione)
+
+### L’app installata è una copia locale?
+
+No, se l’hai installata da layerling.com: resta layerling.com in una finestra propria, anche se si avvia pure senza internet. Con una copia locale sul tuo computer è in funzione un piccolo server, e attraverso di esso l’IA parla con l’editor tramite MCP; l’app web non ha un server del genere. Dopo l’avvio rapido la tua copia è all’indirizzo `http://127.0.0.1:3000/`.
+
+Per saperne di più: [Configurazione](chapter:ai-with-mcp#configurazione)
+
+### Quale IA funziona, e quanto costa?
+
+Qualsiasi programma che parli MCP; la guida descrive Claude, Codex, Antigravity e Grok Build. Una chat su un sito web o in un’app per telefono non raggiunge layerling, perché non può avviare nulla sul tuo computer. layerling in sé non costa nulla. Il costo dell’IA dipende dal suo fornitore: la scheda Code dell’app Claude, per esempio, fa parte dei piani Claude a pagamento.
+
+Per saperne di più: [Configurazione](chapter:ai-with-mcp#configurazione)
+
+### Gemini CLI non funziona più: e adesso?
+
+Da giugno 2026 Google non consente più agli account personali di usare Gemini CLI. Usa invece Google Antigravity, l’app o il suo strumento a riga di comando `agy`: trova da solo la skill di layerling nella cartella del progetto, e il server MCP va nella sua configurazione globale.
+
+Per saperne di più: [Antigravity](chapter:ai-with-mcp#antigravity)
+
+### Come si aggiorna la mia copia?
+
+Se la avvii con il collegamento "Start layerling", a ogni avvio scarica la versione più recente, server MCP compreso. Se è stata avviata in un altro modo, per esempio dall’IA con `npm run dev`, resta com’è: da allora avviala con il collegamento, oppure chiedi all’IA di aggiornare layerling (`git pull` e `npm install`) e di riavviarlo. Poi riavvia anche il client dell’IA, così vede i nuovi strumenti. Finché layerling è ancora in esecuzione, il collegamento lo riapre soltanto: chiudi prima la finestra "layerling server". La finestra che apre il collegamento dice se ha aggiornato o perché ha saltato l'aggiornamento, per esempio perché dei file nella cartella sono stati modificati. Se vuoi tenere la versione com'è e non aggiornare, crea nella cartella di layerling un file vuoto chiamato no-update.txt; cancellalo per tornare ad avere gli aggiornamenti. Lo zip delle note di rilascio non ti serve.
+
+Per saperne di più: [Configurazione](chapter:ai-with-mcp#configurazione)
+
+### Quali dati arrivano al fornitore dell’IA?
+
+Quello che l’IA legge: gli oggetti del progetto aperto e le immagini della vista che acquisisce. Tutto questo arriva al fornitore del tuo programma di IA come qualsiasi altra cosa che scrivi lì. Il ponte funziona sul tuo computer, e senza un’IA non ne esce nulla.
+
+Per saperne di più: [Cosa può fare l’IA](chapter:ai-with-mcp#cosa-puo-fare-l-ia)
+
+## Memoria, velocità e cronologia
+
+### Perché layerling diventa lento con il mio STL?
+
+Un STL è una mesh di triangoli, e una mesh molto grande rallenta l’editor, occupa molta memoria e rende lento il salvataggio. layerling lo segnala dopo l’importazione a partire da 400.000 triangoli in una mesh, o un milione nell’intero progetto. Semplifica prima la mesh, importa solo le parti che ti servono, oppure costruisci il pezzo con le forme di layerling.
+
+Per saperne di più: [Mesh grandi](chapter:files-and-saving#mesh-grandi)
+
+### Perché mancano dei passaggi nella mia cronologia?
+
+Due cose la accorciano. L’impostazione {{ui:workspace.savedHistory}} conserva 100 passaggi per progetto se non la cambi, e quelli più vecchi vengono scartati. E quando un progetto è troppo grande per essere salvato con tutta la sua cronologia, layerling lo salva con la metà dei passaggi, poi di nuovo con la metà, e te lo dice. Il progetto in sé viene sempre salvato per intero.
+
+Per saperne di più: [Cronologia salvata](chapter:view-and-workplane#cronologia-salvata)
+
+### Che cosa faccio quando lo spazio di archiviazione del browser è pieno?
+
+Non chiudere e non ricaricare la scheda: le tue ultime modifiche sono solo lì. Metti prima al sicuro una copia con l’esportazione in .lyl. Poi libera spazio: elimina passaggi nella vista cronologia, rimuovi i progetti che non ti servono più, oppure fanne il backup ed eliminali.
+
+Per saperne di più: [I tuoi progetti, il tuo backup](chapter:files-and-saving#i-tuoi-progetti-il-tuo-backup)
+
+### Il progetto non viene salvato, anche se lo spazio di archiviazione è quasi vuoto. E adesso?
+
+Allora lo spazio di archiviazione del browser per layerling.com è danneggiato: rifiuta ogni scrittura anche se c’è posto, e non aiutano né l’eliminazione di progetti né un aggiornamento. Metti prima al sicuro i tuoi progetti: questo con l’esportazione in .lyl, gli altri con {{ui:dashboard.backupAll}} nella pagina iniziale. Poi elimina i dati del sito layerling.com nelle impostazioni del browser (in Chrome in `chrome://settings/content/all`; vale anche per l’app installata), riapri layerling e recupera tutto con {{ui:dashboard.restoreBackup}}. Se il messaggio torna, controlla quanto spazio libero resta sul disco. L'avviso rosso si può comprimere in una piccola striscia con la freccia in alto a destra e spostare dalla barra del titolo.
+
+Per saperne di più: [I tuoi progetti, il tuo backup](chapter:files-and-saving#i-tuoi-progetti-il-tuo-backup)
+
+### Quanto può essere grande un progetto?
+
+Non c'è un solo numero; dipende da dove si trova il progetto. Nel browser il limite lo decide il browser, non layerling: Chrome ed Edge permettono a un sito fino al 60 % del disco, di solito molti gigabyte per tutti i tuoi progetti insieme. Un progetto, come .lyl o salvato in un pezzo solo, può arrivare a 512 MB compresso e 1 GB decompresso, e una singola mesh importata a circa 3,3 milioni di triangoli. Con l'archivio su un tuo server, anche lì 512 MB per progetto. A far crescere un progetto è soprattutto la cronologia, perché ogni passo conserva le sue mesh.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#fare-copie-di-sicurezza-e-condividere-i-progetti)
+
+### Il mio progetto è troppo grande per essere salvato. E adesso?
+
+La sua cronologia e le sue mesh insieme occupano troppo spazio. Prima di dirtelo, layerling ha già provato con meno passaggi di cronologia. Elimina la cronologia nella vista cronologia, semplifica le mesh importate più pesanti, oppure salva un .lyl con il solo stato attuale. La nota rossa nell'editor ha il pulsante {{ui:historyView.delete}}, quindi non serve aprire la vista cronologia. Se il messaggio dice che un oggetto è troppo grande, una singola mesh o un file importato supera ciò che un file di progetto può contenere: allora non è la cronologia a essere d'intralcio, e aiuta solo semplificare quella mesh o togliere l'oggetto.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#fare-copie-di-sicurezza-e-condividere-i-progetti) e [Semplificare una mesh importata](chapter:files-and-saving#semplificare-una-mesh-importata)
+
+### Il browser ha esaurito la memoria. Che cosa aiuta?
+
+Succede con mesh di milioni di triangoli, quando un solo passaggio richiede più memoria di quella che riceve una scheda del browser. Riduci i triangoli delle mesh importate con {{ui:editor.tool.simplify}}, chiudi le altre schede e riprova. Se succede durante il salvataggio, aiuta anche una cronologia più corta. La nota rossa nell'editor offre {{ui:historyView.delete}} per questo.
+
+Per saperne di più: [Mesh grandi](chapter:files-and-saving#mesh-grandi)
+
+### Un progetto si apre molto lentamente o non si apre. Che cosa posso fare?
+
+Di solito la sua cronologia dei passaggi da annullare è diventata molto grande. {{ui:dashboard.openWithoutHistory}}, nel menu del progetto nella pagina iniziale, legge solo lo stato attuale; elimina per sempre i passaggi precedenti, quindi fai prima il backup del progetto se vuoi conservarli. Una versione precedente presa dai backup si apre come nuovo progetto.
+
+Per saperne di più: [Fare copie di sicurezza e condividere i progetti](chapter:files-and-saving#fare-copie-di-sicurezza-e-condividere-i-progetti)
+
+### layerling va a scatti. Quali impostazioni aiutano?
+
+{{ui:workspace.fastMode}}, nelle impostazioni, disattiva le ombre, le linee degli spigoli su tutti i corpi e l’inerzia della telecamera, e disegna la vista solo alla risoluzione dello schermo. Controlla che il browser usi la scheda grafica: in `chrome://gpu` o `edge://gpu` accanto a WebGL dovrebbe esserci scritto “Hardware accelerated”. L’altra causa frequente sono le mesh importate grandi.
+
+Per saperne di più: [Quando layerling è lento](chapter:view-and-workplane#quando-layerling-e-lento)
+
+### L’editor resta fermo o calcola a lungo. Aspetto o ricarico?
+
+Prima aspetta. Tagli, gruppi e lavorazioni sugli spigoli vengono calcolati in background, e intanto compare {{ui:status.computing}}; le operazioni lunghe come lo svuotamento si fermano da sole con un messaggio e non cambiano nulla. Se è stato necessario riavviare il kernel CAD, il messaggio lo dice e non serve ricaricare. Ricaricare è sicuro, perché ogni modifica si salva da sola, con un’eccezione: finché è visibile l’avviso rosso {{ui:notice.designNotSavedTitle}}, esporta prima un .lyl.
+
+Per saperne di più: [Quando layerling è lento](chapter:view-and-workplane#quando-layerling-e-lento)
+
+### La vista 3D resta vuota, o un messaggio dice che non è stato possibile avviarla. E adesso?
+
+Il browser non è riuscito ad avviare WebGL, che disegna la vista 3D. La causa sta nel browser o nel driver grafico, non nel tuo progetto, e i progetti salvati non vengono eliminati. Chiudi le altre schede con contenuti 3D e riavvia il browser, attiva l’accelerazione hardware, consenti WebGL se un’impostazione sulla privacy o un’estensione lo blocca, e aggiorna il browser e il driver grafico. Provare con un altro browser è un test rapido.
+
+Per saperne di più: [Quando layerling è lento](chapter:view-and-workplane#quando-layerling-e-lento)
+
+## Modelli importati
+
+### «Semplifica mesh» o «Rendi esatto»: quale scelgo?
+
+{{ui:editor.tool.simplify}} conserva una parte dei triangoli, così un modello pesante diventa più leggero; resta una mesh. {{ui:editor.tool.makeExact}} ricostruisce un modello fatto di piani, cilindri, coni e sfere come un vero corpo CAD, così raccordi e smussi seguono spigoli puliti e un’esportazione STEP contiene facce vere. Accetta fino a 400.000 triangoli; una figura o una scansione resta una mesh. Per un pezzo tecnico grande: prima semplifica, con {{ui:simplify.keepEdges}} attivo, poi rendilo esatto.
+
+Per saperne di più: [Semplificare una mesh importata](chapter:files-and-saving#semplificare-una-mesh-importata) e [Rendere esatta una mesh importata](chapter:files-and-saving#rendere-esatta-una-mesh-importata)
+
+### Perché un taglio non riesce, o perché la mia mesh «non è a tenuta stagna»?
+
+Un corpo si può tagliare solo se la sua superficie è chiusa. Se una mesh importata ha delle aperture, layerling indica il pezzo e il numero di spigoli aperti e lo lascia fuori. I fori piccoli li chiude da solo; quelli più grandi vanno riparati nel programma da cui proviene il modello o in uno strumento di riparazione delle mesh. Il controllo di stampa mostra quale corpo è aperto.
+
+Per saperne di più: [Controllare la stampa](chapter:printing#controllare-la-stampa)
+
+### Come importo correttamente un SVG?
+
+Un SVG arriva come corpo da schizzo, alto 4 mm, e i suoi punti si possono modificare in modalità Schizzo. Scrivi la larghezza in millimetri nella finestra di importazione prima di importare; senza un numero mantiene le proprie dimensioni. I contorni che si incrociano da soli non possono diventare un solido: vengono lasciati fuori e contati. Unisci le parti sovrapposte e chiudi i contorni nel programma di disegno, poi importa di nuovo. Se i contorni non formano un corpo esatto, l'SVG viene importato come mesh e l'editor lo segnala: una mesh non ha impostazioni di riempimento né {{ui:nameTag.makeLayers}}.
+
+Per saperne di più: [Importare](chapter:files-and-saving#importare)
+
+### Come ottengo il contorno o la silhouette di un SVG a più colori?
+
+Un SVG a più colori entra come un corpo per colore, quindi il suo riempimento non si può impostare per tutti in una volta. Seleziona tutte le sue parti e fai clic su {{ui:camera.sketchFromOutline}} nella barra della vista: il loro contorno comune visto dall’alto diventa un nuovo schizzo e {{ui:sketch.finishSketch}} lo trasforma in un corpo. Nelle sue proprietà, {{ui:prop.sketchSilhouette}} lascia fuori i fori e {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} lo trasforma in una linea esterna. Le parti colorate restano come sono.
+
+Per saperne di più: [Importare](chapter:files-and-saving#importare)
+
+### Come rendo pieno un modello importato cavo?
+
+Un modello esportato con una parete e un interno vuoto è formato da due superfici: il guscio esterno e quello interno. Selezionalo e fai clic su {{ui:inspector.separateParts}} (c'è anche nel menu del clic destro): il guscio interno diventa un corpo a sé. Selezionalo ed eliminalo, e il guscio esterno resta come corpo pieno. Non serve alcun taglio.
+
+Per saperne di più: [Separare le parti](chapter:solids-and-holes#separare-le-parti)
+
+## Raccordi e smussi
+
+### Come arrotondo gli angoli di una scatola o di una piastra?
+
+Per un pezzo nuovo, prendi {{ui:shape.roundedBox}} da {{ui:library.section.basic}} invece di {{ui:shape.box}}. {{ui:prop.cornerFillet}} nelle sue proprietà, o il punto sul modello, imposta il raggio dei quattro angoli verticali, che restano tondi quando cambi la dimensione. {{ui:prop.topBottomFillet}} arrotonda anche gli spigoli in alto e in basso; lascialo a 0 per una piastra piatta. Su un corpo che esiste già, selezionalo, fai clic su {{ui:editor.tool.fillet}}, poi su {{ui:edge.verticalEdges}}, imposta la dimensione e fai clic su {{ui:edge.apply}}.
+
+Per saperne di più: [Smussare e raccordare gli spigoli](chapter:edges-and-hollowing#smussare-e-raccordare-gli-spigoli)
+
+### Perché non si riesce ad applicare un raccordo?
+
+Di solito è troppo grande per quel punto: finirebbe nelle facce vicine, oppure lo spigolo curva più stretto del raggio. Spesso bastano uno o due millimetri in meno, e negli angoli acuti un raccordo ha bisogno di più spazio di quanto il raggio faccia pensare. Se gli spigoli non si possono arrotondare insieme, prendine meno alla volta; lo spigolo che dà problemi è disegnato in rosso. {{ui:edge.findLargest}} cerca la misura per te.
+
+Per gli spigoli esterni c’è anche una scorciatoia: crea una forma semplice con lo stesso contorno e le stesse misure, per esempio una scatola o una capsula, smussala o raccordala, mettila esattamente sopra il tuo pezzo, seleziona entrambi e fai clic su {{ui:editor.tool.intersect}}. Rimane solo ciò che hanno in comune, così il tuo pezzo riceve gli stessi spigoli. In questo modo si può solo togliere materiale.
+
+Per saperne di più: [Smussare e raccordare gli spigoli](chapter:edges-and-hollowing#smussare-e-raccordare-gli-spigoli)
+
+### Perché i miei raccordi sono spariti dopo che ho modificato lo schizzo?
+
+Dopo {{ui:inspector.editSketch}} il corpo viene ricostruito e ha spigoli nuovi. layerling rimette raccordi e smussi sugli spigoli che si trovano dove erano quelli vecchi, purché il corpo abbia lo stesso numero di spigoli di prima. Con un angolo in più o in meno vengono tralasciati, e il messaggio dice quanti. Annulla riporta tutto com’era.
+
+Per saperne di più: [Trasformare lo schizzo in un corpo](chapter:sketches#trasformare-lo-schizzo-in-un-corpo)
+
+### Perché non posso selezionare alcuni spigoli di un modello importato?
+
+STL, OBJ e 3MF portano solo triangoli, e gli strumenti per gli spigoli funzionano su mesh fino a 4.000 triangoli. {{ui:editor.tool.makeExact}} trasforma un pezzo tecnico in un vero corpo CAD, nel quale un foro ha un unico bordo rotondo che un raccordo può seguire. Un file STEP porta fin dall’inizio la geometria esatta.
+
+Per saperne di più: [Rendere esatta una mesh importata](chapter:files-and-saving#rendere-esatta-una-mesh-importata)
+
+### Perché le copie di uno schema circolare sono così distanti?
+
+Uno schema circolare ruota le copie attorno a un centro, e la distanza del pezzo da quel centro è il raggio. Se non imposti un punto di rotazione, il centro è il centro del piano. Un pezzo lontano dal centro ottiene quindi un cerchio ampio. Per un anello stretto imposta {{ui:array.centerX}} e {{ui:array.centerY}} dello schema sulla posizione del pezzo stesso, oppure fai clic su una faccia del pezzo con {{ui:editor.tool.rotationPivot}} prima di aprire lo schema.
+
+Altro: [Schemi: righe e cerchi](chapter:select-and-arrange#schemi-righe-e-cerchi)
+
+### Come posso smussare o arrotondare le aperture su un corpo con texture di superficie o una mesh fitta?
+
+{{ui:inspector.surfaceTexture}} trasforma una forma in una mesh fitta oltre il limite di 4.000 triangoli di {{ui:editor.tool.chamfer}} e {{ui:editor.tool.fillet}}, e ridurla a 4.000 triangoli con {{ui:editor.tool.simplify}} rovinerebbe scanalature o motivi sottili. Applica invece la texture per ultima: separa il gruppo, fai clic su {{ui:inspector.surfaceRemove}} ([[Alt+X]]) per riavere la forma esatta liscia, raggruppala con i fori, usa {{ui:editor.tool.chamfer}} o {{ui:editor.tool.fillet}} sui bordi e riapplica {{ui:inspector.surfaceTexture}} alla fine (lascia {{ui:inspector.surfaceInside}} disattivato o usa {{ui:inspector.surfaceFacesPick}} per applicare il motivo solo alle pareti esterne). Su una mesh STL importata, posiziona un {{ui:shape.cylinder}} come foro a filo dell'apertura con altezza pari allo smusso, attiva {{ui:inspector.keepProportions}} sotto {{ui:inspector.taper}}, imposta {{ui:prop.topWidth}} più largo di {{ui:prop.bottomWidth}} del doppio dello smusso e raggruppa per tagliare uno smusso a 45° direttamente nella mesh.
+
+Per saperne di più: [Una texture di superficie](chapter:shapes#una-texture-di-superficie) e [Smussare e raccordare gli spigoli](chapter:edges-and-hollowing#smussare-e-raccordare-gli-spigoli)
+
+## Gruppi, fori e misure
+
+### Perché i fori diventano ovali quando allungo un gruppo?
+
+Un gruppo che viene ridimensionato allunga tutto quello che contiene, come se fosse disegnato sulla gomma. Nelle impostazioni del gruppo scegli {{ui:inspector.groupResizeKeepParts}} sotto {{ui:inspector.groupResize}}: le parti che attraversano il gruppo si allungano, mentre i fori e le parti piccole mantengono la loro dimensione e la distanza dal lato più vicino.
+
+Per saperne di più: [Ridimensionare un gruppo: mantenere fori e parti piccole](chapter:solids-and-holes#ridimensionare-un-gruppo-mantenere-fori-e-parti-piccole)
+
+### Perché il mio cilindro resta rotondo quando tiro un lato?
+
+Un cilindro ha un solo diametro, quindi ogni maniglia cambia entrambi i lati insieme, che {{ui:inspector.keepProportions}} sia attivo o no. Per un ovale seleziona il cilindro e fai clic su {{ui:inspector.makeEllipse}} nelle sue proprietà: diventa un'{{ui:shape.ellipse}}, lo stesso corpo, di cui poi imposti lunghezza e larghezza separatamente. Un cilindro con smusso, raccordo o parete, oppure ruotato o raggruppato, non si può cambiare così; in quel caso prendi subito l'{{ui:shape.ellipse}}.
+
+Per saperne di più: [Le impostazioni della forma](chapter:shapes#le-impostazioni-della-forma)
+
+### Perché il raggruppamento non riesce, o perché il risultato ha delle aperture?
+
+O una parte non è chiusa, e il messaggio dice quale, oppure due parti quasi si incontrano senza toccarsi davvero. Separa il gruppo, allinea le parti con precisione o cambia di poco una dimensione o una posizione, e raggruppa di nuovo. Le mesh molto dense oltre il limite per il taglio delle mesh importate non vengono unite affatto.
+
+Per saperne di più: [Raggruppare](chapter:solids-and-holes#raggruppare)
+
+### Perché un pezzo è sparito quando ho raggruppato?
+
+In un gruppo i fori tagliano tutti i solidi del gruppo che toccano. Anche un pezzo che va dentro un foro, per esempio una boccola in un alesaggio, viene tagliato via se raggruppi tutto in un solo passaggio. Separa di nuovo il gruppo con [[Ctrl]]+[[Shift]]+[[G]], raggruppa prima il corpo con i suoi fori, poi seleziona quel gruppo insieme al pezzo e raggruppa di nuovo. I fori del primo gruppo tagliano allora solo ciò che contiene.
+
+Per saperne di più: [Raggruppare](chapter:solids-and-holes#raggruppare)
+
+### Perché non riesco a separare un gruppo?
+
+Il gruppo o il fascio è bloccato, oppure è bloccata la sua forma (il lucchetto o lo scudo in alto nelle impostazioni è acceso e vicino alle maniglie compare un lucchetto). Sbloccalo con [[Ctrl]]+[[L]] (o [[Ctrl]]+[[Shift]]+[[L]] per il blocco della forma), oppure fai clic sul lucchetto o sullo scudo nelle impostazioni o nell'elenco oggetti; poi {{ui:editor.tool.ungroup}} ([[Ctrl]]+[[Shift]]+[[G]]) e {{ui:inspector.separateParts}} funzionano di nuovo.
+
+Se dividere, scalare o modificare un gruppo viene rifiutato con un messaggio che indica il nome di una parte interna, quella parte ha la forma bloccata (il suo scudo compare aprendo il gruppo nella lista oggetti). Seleziona il gruppo e premi [[Ctrl]]+[[Shift]]+[[L]] oppure clicca sul suo scudo per sbloccare in una sola volta il gruppo e tutte le parti bloccate al suo interno.
+
+Per saperne di più: [Raggruppare](chapter:solids-and-holes#raggruppare)
+
+### Come modifico una parte all’interno di un gruppo?
+
+Seleziona il gruppo e premi [[E]], oppure fai doppio clic su di esso. Le parti si trovano allora separate e si possono modificare; quando termini, il gruppo viene ricostruito. I raccordi e gli smussi applicati al gruppo intero si perdono quando viene ricostruito.
+
+Per saperne di più: [Modificare un gruppo](chapter:solids-and-holes#modificare-un-gruppo)
+
+### Come recupero una parte da uno stato precedente?
+
+Apri la vista cronologia, sposta il cursore sullo stato che aveva ancora la parte, fai clic sulla parte e scegli {{ui:historyView.bringBack}}. Nel progetto attuale arriva una copia, com’era e dov’era, con l’ora nel nome.
+
+Per saperne di più: [Rivedere la cronologia](chapter:select-and-arrange#rivedere-la-cronologia)
+
+### Come metto un foro al centro di un triangolo?
+
+{{ui:editor.tool.align}} centra in base al riquadro che racchiude una forma. In un triangolo, il centro di quel riquadro non è il punto alla stessa distanza dai tre vertici, dove va un albero o una vite. Per un {{ui:shape.polygon}} con tre lati uguali: centra il foro con {{ui:editor.tool.align}} da sinistra a destra e da davanti a dietro, poi spostalo di {{ui:prop.length}} diviso 6 verso il lato piatto che corre lungo {{ui:prop.width}}. Fallo prima di ruotare il triangolo. I tre lati sono uguali quando {{ui:prop.length}} è {{ui:prop.width}} per 0,866: con una larghezza di 30 mm la lunghezza è 25,98 mm e il foro si sposta di 4,33 mm.
+
+Per saperne di più: [Inserire e modificare le forme](chapter:shapes#aggiungere-una-forma)
+
+### Quanto è alto un corpo ricavato da uno schizzo, e come lo cambio?
+
+Non c'è un passaggio a parte per tirare su il contorno. {{ui:sketch.extrude}} stabilisce solo che cosa diventa il contorno, poi {{ui:sketch.finishSketch}} crea il corpo alto 10 mm. Selezionalo e cambia {{ui:prop.height}} nelle sue proprietà, come per qualsiasi altra forma.
+
+Per saperne di più: [Trasformare lo schizzo in un corpo](chapter:sketches#trasformare-lo-schizzo-in-un-corpo)
+
+### Come faccio un bordo intorno a un nome, come un offset in LightBurn?
+
+Seleziona il testo e fai clic su {{ui:nameTag.makeLayers}} in cima alle sue impostazioni: le lettere restano sopra e sotto compaiono livelli più larghi, ognuno con il suo colore. Imposta di quanto ogni livello sporge dalle lettere, togli livelli con **–**, spunta {{ui:nameTag.noHoles}} per una base senza aperture e aggiungi {{ui:nameTag.keyring}} se ti serve. Con altri solidi, {{ui:editor.tool.offset}} con {{ui:offset.sideways}} spuntato ingrandisce solo il contorno e lascia invariata l’altezza.
+
+Per saperne di più: [Livelli e cartellini con nome](chapter:text#livelli-e-cartellini-con-nome)
+
+### Come ottengo lo stesso spazio tra i miei pezzi?
+
+Seleziona tre o più pezzi, premi [[L]] ({{ui:editor.tool.align}}) e, accanto al punto centrale di una linea, fai clic sul punto più largo con un trattino su ogni lato. Lo spazio tra i bordi vicini diventa uguale ovunque, anche se i pezzi hanno dimensioni diverse; il primo e l’ultimo restano fermi. Se è selezionato anche il parallelepipedo piatto su cui poggiano ed è più lungo di tutti in quella direzione, anche la distanza dai suoi bordi è la stessa. Per ripetere un pezzo con una spaziatura che scrivi tu, usa {{ui:editor.tool.array}}.
+
+Per saperne di più: [Spaziatura uguale](chapter:select-and-arrange#spaziatura-uguale)
+
+### Come faccio il fondo di un corpo svuotato più spesso delle sue pareti?
+
+{{ui:editor.tool.hollow}} dà alle pareti e al fondo lo stesso spessore. Svuota prima il corpo, poi selezionalo e apri {{ui:faceTool.title}} nel gruppo {{ui:editor.section.mirrorPattern}}, fai clic sull’interno del fondo, scegli {{ui:faceTool.direction.out}}, lascia {{ui:faceTool.inset}} a 0 e imposta {{ui:faceTool.depth}} sullo spessore aggiuntivo, per esempio 2 mm per un fondo di 4 mm sotto pareti di 2 mm. Poi fai clic su {{ui:faceTool.apply}}. Le dimensioni esterne restano quelle che sono.
+
+Per saperne di più: [Estrudere una faccia verso l’esterno o l’interno](chapter:select-and-arrange#estrudere-una-faccia-verso-l-esterno-o-l-interno)
+
+### Come scelgo quale metà di una divisione riceve i perni?
+
+Con {{ui:split.connectors.plugs}}, {{ui:split.connectors.lip}} e {{ui:split.connectors.dovetail}}, perni, battuta o linguetta stanno sempre sulla metà dietro la freccia del piano di taglio (la metà meno), mentre fori, incasso o scanalatura vanno nella metà verso cui punta la freccia (la metà più). Fai clic su {{ui:split.swapSides}} nella finestra {{ui:split.title}} per ruotare il piano di 180° sul posto: le due metà si scambiano i ruoli senza spostare il taglio.
+
+Per saperne di più: [Dividere](chapter:solids-and-holes#dividere)
+
+## Stampa ed esportazione
+
+### STL, 3MF, OBJ o STEP: quale scelgo?
+
+Per la stampante, 3MF o STL. 3MF conserva ogni corpo come una parte con il suo nome e il suo colore; STL è un’unica mesh in un solo colore. Anche OBJ porta i colori. STEP è per altri programmi CAD: contiene la geometria esatta con raccordi e smussi.
+
+Per saperne di più: [Esportare](chapter:files-and-saving#esportare)
+
+### Come arrivano i miei colori nello slicer?
+
+Esporta in 3MF. Ogni corpo mantiene il suo colore, e un corpo dipinto in più colori porta la pittura sulle sue facce. All’apertura, Bambu Studio e OrcaSlicer chiedono come abbinare i colori ai tuoi filamenti. Ogni corpo arriva con il filamento del suo colore, che puoi cambiare nello slicer; un corpo di più colori ha anche le facce dipinte con i loro filamenti, così anche OrcaSlicer e gli slicer basati su di esso riprendono quei colori. La finestra di esportazione elenca i colori in {{ui:export.colors.title}}, numerati nell'ordine in cui lo slicer li trasforma nei filamenti 1, 2, 3 …: se nella stampa i colori escono scambiati, controlla quale filamento ha avuto ogni numero. Due colori quasi uguali diventano comunque due filamenti; {{ui:export.colors.merge}} li unisce in uno.
+Altri due colori qualsiasi si uniscono sotto {{ui:export.colors.combine}}: scegli il colore che sparisce e quello che diventa. Così sparisce anche un colore ridipinto quasi ovunque i cui ultimi residui diventavano ancora un filamento a sé.
+
+Se il tuo slicer, per esempio Creality Print, non riprende i colori di corpi separati, seleziona tutte le parti, fai clic su {{ui:editor.tool.group}}, attiva {{ui:inspector.multicolor}} ([[Shift+M]]) ed esporta di nuovo in 3MF.
+
+Per saperne di più: [Dipingere in più colori](chapter:shapes#dipingere-in-piu-colori)
+
+### Le mie parti non si incastrano. Quanto gioco serve?
+
+Di solito da 0,2 a 0,4 mm, a seconda della stampante. La prova di accoppiamento lo misura: stampa la piccola piastra con sette fori, trova il foro più stretto in cui il perno gira ancora e inserisci quel valore come gioco della tua stampante. I nuovi coperchi, le code di rondine e le filettature partono poi da quel valore.
+
+Per saperne di più: [Il gioco della tua stampante: la prova di accoppiamento](chapter:printing#il-gioco-della-tua-stampante-la-prova-di-accoppiamento)
+
+### Perché layerling dice che un pezzo non entra nella stampante?
+
+Il pezzo sporge dal bordo del piatto o è più alto di quanto possa costruire la stampante che hai scelto. È solo un suggerimento e si può chiudere. Scegli la tua stampante nelle impostazioni, oppure taglia un pezzo troppo grande con {{ui:editor.tool.split}}.
+
+Per saperne di più: [Se qualcosa non entra](chapter:printing#se-qualcosa-non-entra)
+
+### Perché i fori sul fianco di un pezzo cedono in alto durante la stampa?
+
+Un foro orizzontale va coperto a ponte in alto, e lì il filamento cede. Un foro con la punta in alto lo evita, perché ogni strato poggia su quello sotto. Per un solo foro aggiungi la forma {{ui:shape.teardrop}}, trasformala in foro e raggruppala con il pezzo. Per molti fori apri {{ui:holePattern.title}} e scegli {{ui:holePattern.form.teardrop}} in {{ui:holePattern.form}}.
+
+Per saperne di più: [Foro teardrop](chapter:threads-and-mechanics#foro-teardrop)
+
+## Informazioni su layerling
+
+### Come è fatto layerling e quanto costa?
+
+layerling viene sviluppato a tempo pieno, ogni giorno, insieme ad agenti IA. Un agente costruisce una modifica, altri agenti la guardano in modo indipendente, cercano errori e la provano, poi torna al primo per essere corretta. Questo va avanti e indietro per molti giri, e ogni giro richiede molto tempo, perché ogni passaggio viene controllato bene prima che esca qualcosa. I moduli che altri hanno contribuito a layerling passano esattamente gli stessi controlli, e lo stesso vale per le segnalazioni e le pull request degli utenti: l'IA lavora su tutto.
+
+layerling è gratuito, non richiede nessun account e resterà gratuito. Farlo però non è gratis: gli agenti IA che ci stanno dietro costano molti soldi ogni mese, e layerling è un lavoro a tempo pieno che deve anche dare da vivere. Un [piccolo contributo](support:) aiuta a pagare tutto questo: il lavoro dell'IA, il server e il tempo dello sviluppatore.
+
+Per saperne di più: [Usare layerling sul proprio computer o server](chapter:offline-and-install#usare-layerling-sul-proprio-computer-o-server)
+
+### layerling è gratuito? Posso vendere quello che progetto con layerling?
+
+layerling è software libero con licenza AGPL-3.0, senza account. La licenza riguarda il programma: chi modifica layerling e lo offre ad altri attraverso una rete deve offrire anche il codice sorgente. Non pone condizioni sui modelli che crei. I font e i modelli che importi mantengono le proprie licenze.
+
+Se vuoi sostenere il progetto, una [piccola donazione](support:) aiuta con i costi del server e dello sviluppo. È volontaria, e nulla in layerling dipende da essa.
+
+Per saperne di più: [Usare layerling sul proprio computer o server](chapter:offline-and-install#usare-layerling-sul-proprio-computer-o-server)
+
+### Posso usare layerling con una classe a scuola?
+
+Sì. Su layerling.com o installato come app offline, una classe inizia subito senza account né accesso; {{ui:workspace.simpleMode}} (`?mode=simple`) riduce la barra degli strumenti per gli studenti più giovani, {{ui:workspace.classicLook}} riprende la griglia e l’illuminazione di Tinkercad, e i file `.lyl` iniziali possono includere [note](chapter:measuring-and-notes#notes) passo dopo passo e [{{ui:editor.attachments}}](chapter:files-and-saving#attachments). Se ospiti layerling sulla rete della scuola o su un server cloud, `LAYERLING_SHARED_PROJECTS_DIR` insieme a `LAYERLING_NEW_DESIGNS_ON_SERVER=always` conserva tutti i progetti sul server, gli studenti possono aprire i modelli con {{ui:dashboard.openCopy}} e `LAYERLING_USER_HEADER` dietro Basic Auth o l’SSO scolastico isola ciascuno studente in `.users/<user>/` sul server.
+
+Per saperne di più: [Usare layerling a scuola e in classe](chapter:offline-and-install#using-layerling-in-schools-and-classes)
+
+### Come segnalo un problema o chiedo qualcosa?
+
+{{ui:editor.bugReport}}, nella barra in basso, salva uno ZIP con il progetto e un breve testo su versione e browser; non contiene nulla di personale. Allegalo nel forum o nelle discussioni su GitHub. Domande e richieste sono benvenute in entrambi i posti.
+
+Per saperne di più: [Segnalare un problema](chapter:files-and-saving#segnalare-un-problema) e [Aiuto e commenti](chapter:offline-and-install#aiuto-e-commenti)
+
+### Dove posso scaricare il logo di layerling?
+
+Il simbolo, il logo con il nome per sfondi chiari e scuri e l’icona dell’app sono disponibili come SVG, PNG trasparente e in un unico archivio ZIP nella [pagina dei loghi](/logos.html?lang=it). Puoi usarli in video, tutorial, articoli o messaggi nei forum che parlano di layerling.
+
+Per saperne di più: [Aiuto e commenti](chapter:offline-and-install#aiuto-e-commenti)

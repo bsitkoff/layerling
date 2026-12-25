@@ -3,11 +3,11 @@
 import { AlertOctagon, AlertTriangle, Check, ChevronDown, ChevronUp, CircleCheck, Layers, LoaderCircle, Pause, Play, RefreshCw, Square, Wrench, X } from "lucide-react";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
-import { formatClearanceLength } from "@/components/workplane/ClearancePanel";
+import { formatClearanceLength } from "@/components/workplane/checkResultPlaces";
 import { EdgeModifierSlider } from "@/components/workplane/EdgeModifierPanel";
 import { findingKindName, findingLine, findingRemedy } from "@/components/workplane/findingText";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
-import { formatPrintCheckArea } from "@/components/workplane/PrintCheckPanel";
+import { formatPrintCheckArea } from "@/components/workplane/checkResultPlaces";
 import { pressedKey } from "@/lib/keyPressed";
 import { formatEstimateNumber } from "@/lib/editorBooleans";
 import { countFindings, filterFindings, type Finding, type FindingKind } from "@/lib/findings";
@@ -54,7 +54,7 @@ export type LayerCheckToolState = {
   view: LayerViewState;
 };
 
-export const LAYER_VIEW_DEFAULTS: LayerViewState = { open: false, layer: 1, mode: "upTo", from: 1, ghost: true, playing: false, speed: 10 };
+export { LAYER_VIEW_DEFAULTS } from "@/components/workplane/panelDefaults";
 
 type Limited = keyof typeof LAYER_CHECK_LIMITS;
 
@@ -226,7 +226,8 @@ export function LayerCheckPanel({
   }, [count, onView, view.layer, view.playing, view.speed]);
 
   const key = (event: KeyboardEvent<HTMLElement>) => {
-    if (!count) return;
+    // With Ctrl, Cmd or Alt the keys are the browser's (Ctrl+N, Ctrl+Page Up), not the layers'.
+    if (!count || event.ctrlKey || event.metaKey || event.altKey) return;
     const go = (layer: number) => {
       event.preventDefault();
       event.stopPropagation();
@@ -259,7 +260,8 @@ export function LayerCheckPanel({
       workspace={workspace}
       length={!unit}
       unit={unit}
-      disabled={running}
+      // Not disabled while a check runs: each step starts one, and a disabled range lets go of the pointer after the
+      // first step (Antigravity, round 31). A newer check stops the one before it.
       onChange={(value) => onChange({ [name]: value } as Partial<LayerCheckSettings>)}
     />
   );

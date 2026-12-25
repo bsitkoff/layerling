@@ -1,15 +1,17 @@
 "use client";
 
 import { GuideHelpLink } from "@/components/GuideHelpLink";
+import { NoticeHelpLink } from "@/components/NoticeHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
 import { Check, LoaderCircle, X } from "lucide-react";
 import { EdgeFeatureHistory, EdgeModifierSlider, type EdgeHistoryOption } from "@/components/workplane/EdgeModifierPanel";
-import { cadModifierUserErrorMessage } from "@/lib/cadModifierRuntime";
 import { t } from "@/lib/i18n";
+import type { OffsetCopyRole } from "@/lib/offsetCopy";
 import { useLanguage } from "@/lib/useLanguage";
 import type { ShellEdges, WorkplaneWorkspaceSettings } from "@/types/layerling";
 
 const OFFSET_EDGES: readonly ShellEdges[] = ["round", "sharp"];
+const OFFSET_COPY_ROLES: readonly OffsetCopyRole[] = ["hole", "solid"];
 export const MIN_OFFSET = 0.01;
 export const MAX_OFFSET = 10;
 const OFFSET_STEP = 0.05;
@@ -24,6 +26,7 @@ export function OffsetPanel({
   shrink,
   sideways,
   keepCopy,
+  copyAs = "hole",
   edges,
   workspace,
   busy,
@@ -37,6 +40,7 @@ export function OffsetPanel({
   onShrinkChange,
   onSidewaysChange,
   onKeepCopyChange,
+  onCopyAsChange,
   onEdgesChange,
   onApply,
   onCancel,
@@ -47,6 +51,8 @@ export function OffsetPanel({
   /** Only the sides move (#1057): the body keeps its height. */
   sideways: boolean;
   keepCopy: boolean;
+  /** Role of the added body when `keepCopy` is ticked (#2559). */
+  copyAs?: OffsetCopyRole;
   edges: ShellEdges;
   workspace: WorkplaneWorkspaceSettings;
   busy: boolean;
@@ -61,6 +67,7 @@ export function OffsetPanel({
   onShrinkChange: (value: boolean) => void;
   onSidewaysChange: (value: boolean) => void;
   onKeepCopyChange: (value: boolean) => void;
+  onCopyAsChange?: (value: OffsetCopyRole) => void;
   onEdgesChange: (value: ShellEdges) => void;
   onApply: () => void;
   onCancel: () => void;
@@ -77,7 +84,7 @@ export function OffsetPanel({
         </div>
         <div className="panel-header-actions">
           <GuideHelpLink section="offset" />
-          <button type="button" aria-label={t("offset.cancel")} onClick={onCancel}><X size={20} /></button>
+          <button type="button" aria-label={t("offset.cancel")} disabled={busy} onClick={onCancel}><X size={20} /></button>
         </div>
       </div>
 
@@ -155,9 +162,30 @@ export function OffsetPanel({
         <span>{t("offset.copy")}</span>
       </label>
 
-      {error ? <div className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)}</div> : null}
+      {keepCopy ? (
+        <div className="edge-modifier-field shell-openings offset-copy-role" role="radiogroup" aria-label={t("offset.copyRole")}>
+          <div className="shell-opening-options offset-copy-options">
+            {OFFSET_COPY_ROLES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={copyAs === option}
+                className={copyAs === option ? "active" : ""}
+                disabled={busy}
+                onClick={() => onCopyAsChange?.(option)}
+              >
+                {t(option === "solid" ? "offset.copyAsSolid" : "offset.copyAsHole")}
+              </button>
+            ))}
+          </div>
+          <span className="shell-openings-summary">{t("offset.copyRoleHint")}</span>
+        </div>
+      ) : null}
+
+      {error ? <div className="edge-modifier-error" role="alert">{error} <NoticeHelpLink message={error} /></div> : null}
       <div className="edge-modifier-footer">
-        <button type="button" className="secondary" onClick={onCancel}>{t("common.cancel")}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>
         <button type="button" className="primary" disabled={busy} onClick={onApply}>
           {busy ? <LoaderCircle className="edge-modifier-spinner" size={17} /> : <Check size={17} />}
           {busy ? t("offset.working") : t("offset.apply")}

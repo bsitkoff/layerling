@@ -18,14 +18,19 @@ import "./sketchLock.css";
 import "./dashboardSelect.css";
 import "./focusMode.css";
 import "./fileBackups.css";
+import "./drawingDimensions.css";
 import { DiagnoseStrip } from "@/components/DiagnoseStrip";
 import { HtmlSettingsRestore } from "@/components/HtmlSettingsRestore";
 import { PointerKind } from "@/components/PointerKind";
 import { NewVersionNotice } from "@/components/NewVersionNotice";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
+import { BRAND_LOGO_FAVICON_BOOT_SCRIPT } from "@/lib/brandLogo";
 import { DOM_MUTATION_GUARD_SCRIPT } from "@/lib/domMutationGuard";
 import { EDITOR_PROFILE_ELEMENT_ID, parseEditorProfile } from "@/lib/editorProfile";
-import { LANGUAGE_BOOT_SCRIPT } from "@/lib/i18n";
+import { LANGUAGE_BOOT_SCRIPT, type MessageKey } from "@/lib/i18n";
+import { MESSAGES_DE } from "@/lib/messages.de";
+import { MESSAGES_EN } from "@/lib/messages.en";
+import { WelcomeGuideBody } from "@/components/WelcomeGuide";
 import { LANGUAGES } from "@/lib/languages";
 import { SHAPE_COLORS_BOOT_SCRIPT } from "@/lib/shapeColors";
 import { SIMPLE_MODE_BOOT_SCRIPT } from "@/lib/simpleMode";
@@ -135,15 +140,38 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: VIEW_CUBE_POSITION_BOOT_SCRIPT }} />
       </head>
       <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: BRAND_LOGO_FAVICON_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }} />
         <HtmlSettingsRestore />
         <PointerKind />
+        <GermanStaticIntro />
         {children}
         <ServiceWorkerRegistration />
         <DiagnoseStrip />
         <NewVersionNotice />
       </body>
     </html>
+  );
+}
+
+/**
+ * The German half of the start page's text for search engines and link previews (the English half is StaticIntro in
+ * page.tsx). The layout renders on the server only, so the German sentences it reads stay out of the JavaScript every
+ * visitor loads; the page itself fetches them only for a German visitor (Antigravity round 31). In <noscript>, as
+ * before: crawlers without JavaScript read it, a browser never draws it and Chrome's language guess does not see it (#191),
+ * so it needs no mark against translation (the layout keeps the page translatable, #681).
+ */
+function GermanStaticIntro() {
+  const tr = (key: MessageKey) => MESSAGES_DE[key] ?? MESSAGES_EN[key] ?? key;
+  return (
+    <noscript>
+      <main className="visually-hidden">
+        <section lang="de">
+          <h2>{tr("welcome.teaserTitle")}</h2>
+          <WelcomeGuideBody tr={tr} />
+        </section>
+      </main>
+    </noscript>
   );
 }

@@ -1,0 +1,468 @@
+---
+title: Pogosta vprašanja
+summary: Kratki odgovori na najpogostejša vprašanja o shranjevanju, velikih modelih, zaokrožitvah, umetni inteligenci in tiskanju, vsak s potjo do podrobne razlage.
+contents: questions
+---
+
+Vsak odgovor je kratek in na koncu pove, kje v tem priročniku je vse podrobno razloženo. Iskalno polje zgoraj najde vprašanje po katerikoli besedi v njem.
+
+## Shranjevanje in varnostne kopije
+
+### Kje so shranjeni moji načrti in ali obstaja oblak?
+
+V brskalniku na tvojem računalniku. Ni računa in ni oblaka, nič se ne nalaga na splet, vsaka sprememba pa se shrani sama. Kdor layerling poganja na lastnem strežniku, lahko načrte hrani tudi tam v skupni mapi.
+
+Več: [Kje ležijo tvoji načrti](chapter:datoteke-in-shranjevanje#kje-lezijo-tvoji-nacrti)
+
+### Mojih načrtov ni več. Kaj se je zgodilo?
+
+Načrti so shranjeni v enem brskalniku na enem računalniku. Izginejo, če se podatki brskalnika za to stran izbrišejo, in v drugem brskalniku ali na drugem računalniku jih ne vidiš. Safari na Macu, iPhonu in iPadu izbriše podatke strani po sedmih dneh brez obiska, razen če je layerling nameščen kot aplikacija. Če imaš varnostno kopijo, jih {{ui:dashboard.restoreBackup}} na začetni strani vrne skupaj z mapami in slikami. Če je kartica načrta še tam, njegova vsebina pa je izginila, ga layerling ne odpre praznega, da se čezenj nič ne shrani; vrnite ga z {{ui:dashboard.restoreBackup}} ali {{ui:backups.title}}. Če so načrti izgubili vsebino, jih {{ui:dashboard.backupAll}} našteje pred varnostnim kopiranjem, mapa varnostnih kopij pa ostane, kakršna je, da starejša kopija, ki jih še vsebuje, ni prepisana.
+
+Več: [Vaši projekti, vaša varnostna kopija](chapter:datoteke-in-shranjevanje#vasi-projekti-vasa-varnostna-kopija)
+
+### Kako varnostno kopiram vse, tudi samodejno v mapo?
+
+{{ui:dashboard.backupAll}} na začetni strani spakira vse načrte v eno datoteko ZIP. Poleg tega layerling sam hrani prejšnje različice vsakega načrta, v Chromu in Edgeu pa lahko vsako od njih zapiše kot datoteko .lyl v mapo, ki jo izbereš. Različice v brskalniku izginejo skupaj s podatki brskalnika, zato ne nadomestijo ne datoteke ZIP ne mape.
+
+Več: [Prejšnje različice](chapter:datoteke-in-shranjevanje#prejsnje-razlicice)
+
+### Kako na iPhonu ali iPadu shranim varnostno kopijo v mapo?
+
+Na iPhonu in iPadu {{ui:dashboard.backupAll}} preda datoteko ZIP meniju za deljenje. Tam izberite »Shrani v Datoteke« in mapo, na primer na iPadu ali v iCloud Drive. Če pakiranje traja dlje, meni odpre šele dotik gumba {{ui:status.backupShareNow}} v sporočilu, ker Safari za to zahteva svež dotik. Če meni zaprete brez shranjevanja, sporočilo ponudi {{ui:status.saveAsDownload}}. Pri prenosu Safari vpraša, ali naj datoteko prenese »na layerling.com«; mišljeno je: z layerling.com.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### Datoteke iz Dropboxa manjkajo v layerlingu na iPadu. Kaj naj naredim?
+
+layerling vidi samo tisto, kar prikaže aplikacija Datoteke, ker je okno za datoteke na iPadu sistemsko. Če tam manjkajo mape ali datoteke, čeprav jih aplikacija Dropbox prikaže, odpri Dropbox na iPadu, pojdi v Account → Settings → Files in izberi „Convert all to classic integration“. Nato odpri Datoteke in znova poglej Dropbox.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### Katere varnostne datoteke ZIP moram obdržati?
+
+Vsak ZIP iz {{ui:dashboard.backupAll}} vsebuje vse načrte tega brskalnika v tistem trenutku, z njihovimi mapami in vašimi lastnimi oblikami, zato najnovejši sam povrne vse. Starejše datoteke ZIP potrebujete le za načrt, ki ste ga medtem izbrisali, ali za starejše stanje načrta. Obdržati zadnjih nekaj in eno na mesec je povsem dovolj.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### Kako prenesem načrt na drug računalnik ali v drug brskalnik?
+
+V oknu za izvoz ga shrani kot datoteko .lyl in to datoteko na drugem računalniku odpri z začetne strani. Za vse načrte naenkrat uporabi tukaj {{ui:dashboard.backupAll}} in tam {{ui:dashboard.restoreBackup}}; načrti, ki so že tam, se ne dodajo še enkrat. Če ima kopija novejšo različico zasnove, ki je že tu, boste vprašani: {{ui:backupDiffers.replace}} ali {{ui:backupDiffers.copy}}. Tako ostaneta dva računalnika usklajena: na enem {{ui:dashboard.backupAll}}, na drugem {{ui:dashboard.restoreBackup}}.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### Kaj se zgodi, če izbrišem podatke brskalnika?
+
+Načrti, shranjeni v tem brskalniku, se izbrišejo, prav tako prejšnje različice, ki jih je layerling tam hranil. Datoteka ZIP iz {{ui:dashboard.backupAll}}, tvoje datoteke .lyl in mapa z varnostnimi kopijami na disku ostanejo nedotaknjene. Najprej naredi kopijo, nato briši.
+
+Več: [Vaši projekti, vaša varnostna kopija](chapter:datoteke-in-shranjevanje#vasi-projekti-vasa-varnostna-kopija)
+
+### Moje nastavitve ne ostanejo za nove načrte. Kaj naj naredim?
+
+Spremembe v oknu nastavitev veljajo za odprt načrt. Da se z njimi začne vsak nov načrt in vsaka odprta datoteka STL ali 3MF, pritisnite {{ui:workspace.makeDefault}} na dnu okna nastavitev; gumb nato pokaže {{ui:workspace.defaultSaved}}. {{ui:inspector.saveDefaults}} v lastnostih oblike si zapomni le velikost, nastavitve in barvo te vrste oblike. Datoteka .lyl prinese svoje nastavitve; {{ui:workspace.useMyDefault}} takemu načrtu da vaše. Na layerling.com je privzeto shranjeno v shrambi brskalnika, zato ga brisanje podatkov brskalnika, tudi ob zapiranju, odstrani.
+
+Več: [Okno nastavitev](chapter:pogled-in-delovna-ravnina#okno-nastavitev)
+
+### Kako dele znova uporabim v drugih načrtih?
+
+Del, ki ga želite v veliko načrtov, shranite med {{ui:myShapes.title}}: izberite ga, odprite knjižnico oblik in kliknite {{ui:myShapes.saveSelection}}. Nato ga v kateri koli načrt vstavite s klikom ali z vlečenjem. Če naj izbrani deli raje postanejo samostojen načrt, iz katerega začnete nekaj novega, uporabite {{ui:newFromSelection.command}}; odprti načrt ostane, kakršen je.
+
+Več: [Oblike po meri](chapter:oblike#oblike-po-meri), [Nov načrt iz izbora](chapter:oblike#nov-nacrt-iz-izbora)
+
+### Kako se vrnem na prejšnje stanje?
+
+Razveljavitev gre nazaj korak za korakom. Pogled zgodovine z drsnikom pokaže vsak korak, ne da bi spremenil načrt, in iz kateregakoli lahko naredi nov načrt. Za stanje od danes zjutraj ali iz prejšnjega tedna seznam prejšnjih različic odpre staro različico kot nov načrt, trenutni pa ostane, kakršen je.
+
+Več: [Pogled nazaj: pogled zgodovine](chapter:izbiranje-in-razporejanje#pogled-nazaj-pogled-zgodovine) in [Prejšnje različice](chapter:datoteke-in-shranjevanje#prejsnje-razlicice)
+
+### Ali lahko gresta STL in 3MF naravnost v mapo mojega projekta? In kako spet dobim navaden prenos?
+
+V Chromu in Edgeu prvi izvoz načrta vpraša, kam naj shrani, poznejši izvozi pa brez vprašanja pišejo v isto datoteko. Firefox in Safari vedno prenašata. Če želiš vsakič prenos, v nastavitvah vklopi {{ui:workspace.stlAsDownload}}.
+
+Več: [Izvoz](chapter:datoteke-in-shranjevanje#izvoz)
+
+### Okno za shranjevanje se je zaprlo, datoteke pa ni. Zakaj?
+
+Okna, ki ga brskalnik ni mogel uporabiti, ne loči od okna, ki ga prekličeš. Prav tako ni mogoče zapisati datoteke, ki jo blokira protivirusni program. Sporočilo na vrhu takrat ponudi {{ui:status.saveAsDownload}}, kar datoteko shrani med prenose. Če želiš okno povsem preskočiti, v nastavitvah vklopi {{ui:workspace.lylAsDownload}} in {{ui:workspace.stlAsDownload}}.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+## Namestitev in posodobitve
+
+### Ali obstaja aplikacija za prenos?
+
+layerling se namesti iz brskalnika: potem ima svojo ikono in svoje okno ter se zažene brez omrežja. Namestitvenega programa za prenos ni in ga tudi ne bo za Windows, macOS, iOS, iPadOS, Linux ali kateri koli drug sistem: različica v brskalniku že deluje na skoraj vseh platformah, različico za vsak sistem bi bilo treba ob vsaki posodobitvi znova sestaviti, to stane denar, aplikacije za naprave Apple pa je mogoče sestaviti samo na napravah Apple. Take različice ne bi prinesle nobene prednosti pri zmogljivosti, varnosti ali čemer koli drugem, prej nasprotno: prinesle bi dodaten balast, ker bi moral vsak vključevati svoj spletni strežnik. Izvirnik je samo na layerling.com. **Ne prenašaj in ne zaganjaj namestitvenega programa »layerling« za noben sistem z nobene druge strani:** ne prihaja od layerlinga in lahko vsebuje zlonamerno programsko opremo. Za varnost layerling vedno dobi samo na layerling.com. Za lastno kopijo sta na voljo hitri začetek za Windows in slika Docker.
+
+Več: [Namestitev kot aplikacije](chapter:offline-in-namestitev#namestitev-kot-aplikacije) in [Lastno upravljanje](chapter:offline-in-namestitev#lastno-upravljanje)
+
+### Ali layerling deluje brez interneta?
+
+Da, po prvem obisku se zažene brez omrežja, najbolje nameščen kot aplikacija. Ena stvar se naloži šele, ko je prvič potrebna: jedro CAD za prvi izvoz STEP, približno 22 MB.
+
+Več: [Namestitev kot aplikacije](chapter:offline-in-namestitev#namestitev-kot-aplikacije)
+
+### Kako dobim posodobitev?
+
+Sama pride. Odprta stran opazi novo različico in pokaže kartico z novostmi; {{ui:newVersion.reload}} najprej shrani odprt načrt in nato naloži novo različico. Novejšo različico pokaže tudi začetna stran.
+
+Več: [Posodobitve](chapter:offline-in-namestitev#posodobitve)
+
+### Kateri brskalniki in tablice delujejo?
+
+Chrome, Edge, Firefox in Safari, na računalniku, tablici ali telefonu; 3D-pogled potrebuje WebGL. Nekaj stvari zmoreta samo Chrome in Edge: pisanje v tvoje datoteke in mape, mapo za varnostne kopije in odpiranje datotek .lyl z dvoklikom. Na tablici prst naredi to, kar sicer leva miškina tipka. Tudi Brave lahko piše v tvoje datoteke in mapo varnostnih kopij, če odpreš `brave://flags`, nastaviš **File System Access API** na Enabled in znova zaženeš Brave; tam je sprva izklopljeno.
+
+Več: [Prsti in pisalo](chapter:tablica-in-dotik#prsti-in-pisalo)
+
+### Zakaj je moja vrstica pogleda v dveh stolpcih?
+
+Ker 3D-pogled ni dovolj visok za en stolpec; v dveh noben gumb ne zdrsne pod spodnji rob. Večji kontrolniki ({{ui:workspace.toolbarSize}}) potrebujejo več višine: v enem stolpcu vrstica želi okno brskalnika, visoko približno 1030 px pri srednjih kontrolnikih in približno 1430 px pri velikih. Ko je vklopljeno {{ui:workspace.measureBar}}, je vrstica krajša za tri gumbe in ostane v enem stolpcu že od približno 920 px (srednji) ali 1270 px (veliki).
+
+Več: [Vrstica pogleda](chapter:pogled-in-delovna-ravnina#vrstica-pogleda)
+
+### Moja 3D-miška ni zaznana ali vrti v napačno smer. Kaj lahko naredim?
+
+V Chromu ali Edgeu odpri nastavitve, pod {{ui:workspace.controls}} klikni {{ui:workspace.spaceMouseConnect}} in izberi napravo; to je treba narediti le enkrat. Nekatere 3D-miške brskalnik najde tudi kot igralni krmilnik: layerling jo potem prevzame, takoj ko premakneš pokrovček, brez tega klika. Narobe obrnjeno smer obkljukaj pod gumbom; oba načina si kljukice zapomnita ločeno. Dodatnih gumbov miške program ne uporablja.
+
+Več: [Premikanje](chapter:pogled-in-delovna-ravnina#premikanje)
+
+### Klik na Zgoraj na kocki pogleda zavrti ves moj načrt. Zakaj?
+
+Zgoraj pogled vedno zavrti tako, da je sprednja stran plošče spodaj. Če si prej gledal od zadaj ali od strani, se načrt zato zavrti naokrog. Če želiš, da pogled ostane zavrten, kot je, odpri nastavitve in pod {{ui:workspace.appearance}} vklopi {{ui:workspace.viewCubeKeepsTurn}}: Zgoraj in Spodaj ter tipki [[5]] in [[6]] potem pogledajo naravnost navzdol ali navzgor in obdržijo zasuk, zaokrožen na najbližjo četrtino obrata.
+
+Več: [Videz: pogled](chapter:pogled-in-delovna-ravnina#videz-pogled)
+
+## Umetna inteligenca
+
+### Kako najlažje nastavim umetno inteligenco?
+
+Umetni inteligenci, ki lahko dela na tvojem računalniku, daj naslov `https://github.com/henmedia/layerling` in jo prosi, naj zate nastavi layerling z njegovim strežnikom MCP. Za to potrebuje program, na primer zavihek Code v aplikaciji Claude, Claude Code, Codex, Antigravity ali Grok Build. Za Windows in Mac so v priročniku tudi posamezni koraki.
+
+Več: [Korak za korakom za začetnike](chapter:ai-z-mcp#korak-za-korakom-za-zacetnike)
+
+### Zakaj umetna inteligenca ne pride do layerling.com?
+
+Most med umetno inteligenco in urejevalnikom obstaja samo v kopiji layerlinga, ki teče na tvojem računalniku. Na layerling.com je vedno izklopljen, klepet v brskalniku pa ne more ničesar namestiti. Umetna inteligenca torej potrebuje lokalno zagnan layerling in program, ki zna MCP.
+
+Več: [Nastavitev](chapter:ai-z-mcp#nastavitev)
+
+### Ali je nameščena aplikacija lokalna kopija?
+
+Ne, če si jo namestil z layerling.com: to je še vedno layerling.com v svojem oknu, tudi če se zažene brez interneta. Pri lokalni kopiji na tvojem računalniku teče majhen strežnik in prek njega se umetna inteligenca z urejevalnikom pogovarja po MCP; spletna aplikacija takega strežnika nima. Po hitrem začetku tvoja lastna kopija teče na `http://127.0.0.1:3000/`.
+
+Več: [Nastavitev](chapter:ai-z-mcp#nastavitev)
+
+### Katera umetna inteligenca deluje in koliko stane?
+
+Vsak program, ki zna MCP; priročnik opisuje Claude, Codex, Antigravity in Grok Build. Klepet na spletni strani ali v aplikaciji za telefon ne doseže layerlinga, ker na tvojem računalniku ne more ničesar zagnati. Sam layerling ne stane nič. Koliko stane umetna inteligenca, določa njen ponudnik: zavihek Code v aplikaciji Claude je na primer del plačljivih naročnin Claude.
+
+Več: [Nastavitev](chapter:ai-z-mcp#nastavitev)
+
+### Gemini CLI ne deluje več – kaj zdaj?
+
+Od junija 2026 Google osebnim računom ne dovoli več uporabe Gemini CLI. Namesto njega uporabi Google Antigravity, aplikacijo ali njeno orodje za ukazno vrstico `agy`: veščino layerling najde v mapi projekta sam, strežnik MCP pa vpišeš v njegove globalne nastavitve.
+
+Več: [Antigravity](chapter:ai-z-mcp#antigravity)
+
+### Kako dobi moja lastna kopija posodobitve?
+
+Če jo zaženeš z bližnjico »Start layerling«, ob vsakem zagonu prenese najnovejšo različico, skupaj s strežnikom MCP. Če jo je zagnalo kaj drugega, na primer umetna inteligenca z `npm run dev`, ostane takšna, kot je: od takrat jo zaganjaj z bližnjico ali prosi umetno inteligenco, naj layerling posodobi (`git pull` in `npm install`) in ga znova zažene. Nato znova zaženi tudi odjemalca umetne inteligence, da vidi nova orodja. Dokler layerling še teče, ga bližnjica le znova odpre: najprej zapri okno »layerling server«. Okno, ki ga odpre bližnjica, pove, ali je posodobil ali zakaj je posodobitev preskočil, na primer ker so se datoteke v mapi spremenile. Če želiš obdržati različico in ne posodabljati, ustvari v mapi layerling prazno datoteko z imenom no-update.txt; izbriši jo, da se posodobitve vrnejo. Datoteke zip iz opomb ob izdaji ne potrebuješ.
+
+Več: [Nastavitev](chapter:ai-z-mcp#nastavitev)
+
+### Kateri podatki gredo ponudniku umetne inteligence?
+
+To, kar umetna inteligenca bere: predmeti odprtega načrta in slike pogleda, ki jih posname. To gre ponudniku tvojega programa z umetno inteligenco tako kot vse drugo, kar tja vpišeš. Sam most teče na tvojem računalniku in brez umetne inteligence ga nič ne zapusti.
+
+Več: [Kaj zna umetna inteligenca](chapter:ai-z-mcp#kaj-zna-umetna-inteligenca)
+
+## Pomnilnik, hitrost in zgodovina
+
+### Zakaj layerling z mojo datoteko STL postane počasen?
+
+STL je mreža iz trikotnikov in zelo velika mreža upočasni urejevalnik, zasede veliko pomnilnika in upočasni shranjevanje. layerling to po uvozu pove od 400.000 trikotnikov v eni mreži ali od milijona v celotnem načrtu. Najprej poenostavi mrežo, uvozi samo dele, ki jih potrebuješ, ali del zgradi iz layerlingovih lastnih oblik.
+
+Več: [Velike mreže](chapter:datoteke-in-shranjevanje#velike-mreze)
+
+### Zakaj v moji zgodovini manjkajo koraki?
+
+Skrajšata jo dve stvari. Nastavitev {{ui:workspace.savedHistory}} ohrani 100 korakov na načrt, dokler je ne spremeniš, starejši pa se zavržejo. Če je načrt prevelik, da bi se shranil s celotno zgodovino, ga layerling shrani s polovico korakov, nato spet s polovico, in ti to pove. Sam načrt se vedno shrani v celoti.
+
+Več: [Shranjena zgodovina](chapter:pogled-in-delovna-ravnina#shranjena-zgodovina)
+
+### Kaj naredim, ko je shramba brskalnika polna?
+
+Zavihka ne zapiraj in ga ne nalagaj znova: tvoje najnovejše spremembe so samo v njem. Najprej si shrani kopijo z izvozom v .lyl. Nato naredi prostor: izbriši korake v pogledu zgodovine, odstrani načrte, ki jih ne potrebuješ več, ali jih varnostno kopiraj in izbriši.
+
+Več: [Vaši projekti, vaša varnostna kopija](chapter:datoteke-in-shranjevanje#vasi-projekti-vasa-varnostna-kopija)
+
+### Načrt se ne shrani, čeprav je shramba skoraj prazna. Kaj zdaj?
+
+Potem je shramba brskalnika za layerling.com poškodovana: zavrne vsako pisanje, čeprav je prostor, in ne pomaga ne brisanje načrtov ne posodobitev. Najprej si shrani načrte: tega z izvozom v .lyl, ostale z {{ui:dashboard.backupAll}} na začetni strani. Nato v nastavitvah brskalnika izbriši podatke spletnega mesta layerling.com (v Chromu pod `chrome://settings/content/all`; to velja tudi za nameščeno aplikacijo), znova odpri layerling in vse vrni z {{ui:dashboard.restoreBackup}}. Če se sporočilo vrne, preveri, koliko prostora je še prostega na disku. Rdeče obvestilo lahko s puščico zgoraj desno skrčite v majhen trak in ga premaknete za naslovno vrstico.
+
+Več: [Vaši projekti, vaša varnostna kopija](chapter:datoteke-in-shranjevanje#vasi-projekti-vasa-varnostna-kopija)
+
+### Kako velik je lahko načrt?
+
+Ene same številke ni; odvisno je od tega, kje je načrt shranjen. V brskalniku mejo določa brskalnik, ne layerling: Chrome in Edge spletnemu mestu dovolita do 60 % diska, običajno veliko gigabajtov za vse načrte skupaj. En načrt, kot .lyl ali shranjen v enem kosu, je lahko stisnjen do 512 MB in razširjen do 1 GB, ena uvožena mreža pa do približno 3,3 milijona trikotnikov. S strežniško shrambo na lastnem strežniku prav tako 512 MB na načrt. Načrt največkrat poveča zgodovina, saj vsak korak obdrži svoje mreže.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### Moj načrt je prevelik za shranjevanje. Kaj zdaj?
+
+Njegova zgodovina in mreže skupaj zasedejo preveč prostora. Preden layerling to sporoči, je že poskusil z manj koraki zgodovine. Izbriši zgodovino v pogledu zgodovine, poenostavi najtežje uvožene mreže ali shrani .lyl samo s trenutnim stanjem. Rdeče obvestilo v urejevalniku ima gumb {{ui:historyView.delete}}, zato za to ni treba odpirati pogleda zgodovine. Če sporočilo pravi, da je prevelik en predmet, je ena sama mreža ali uvožena datoteka več, kot lahko vsebuje projektna datoteka: takrat ni v napoto zgodovina in pomaga le poenostaviti to mrežo ali odstraniti predmet.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje) in [Poenostavitev uvožene mreže](chapter:datoteke-in-shranjevanje#poenostavitev-uvozene-mreze)
+
+### Brskalniku zmanjkuje pomnilnika. Kaj pomaga?
+
+To se zgodi pri mrežah z milijoni trikotnikov, ko en korak potrebuje več pomnilnika, kot ga dobi zavihek brskalnika. Zmanjšaj število trikotnikov uvoženih mrež z orodjem {{ui:editor.tool.simplify}}, zapri druge zavihke in poskusi znova. Če se to zgodi pri shranjevanju, pomaga tudi krajša zgodovina. Rdeče obvestilo v urejevalniku za to ponuja {{ui:historyView.delete}}.
+
+Več: [Velike mreže](chapter:datoteke-in-shranjevanje#velike-mreze)
+
+### Načrt se odpira zelo počasi ali sploh ne. Kaj lahko naredim?
+
+Večinoma je zelo narasla njegova zgodovina korakov za razveljavitev. {{ui:dashboard.openWithoutHistory}} v meniju načrta na začetni strani prebere samo trenutno stanje; prejšnje korake pri tem za vedno izbriše, zato načrt prej varnostno kopiraj, če jih želiš ohraniti. Prejšnja različica iz varnostnih kopij se odpre kot nov načrt.
+
+Več: [Varnostno kopiranje in deljenje](chapter:datoteke-in-shranjevanje#varnostno-kopiranje-in-deljenje)
+
+### layerling se zatika. Katere nastavitve pomagajo?
+
+{{ui:workspace.fastMode}} v nastavitvah izklopi sence, robne črte na vseh telesih in vztrajnost kamere ter pogled riše samo v ločljivosti zaslona. Preveri, ali brskalnik uporablja grafično kartico: na strani `chrome://gpu` ali `edge://gpu` bi moralo pri WebGL pisati »Hardware accelerated«. Drug pogost vzrok so velike uvožene mreže.
+
+Več: [Kadar se layerling zdi počasen](chapter:pogled-in-delovna-ravnina#kadar-se-layerling-zdi-pocasen)
+
+### Urejevalnik stoji ali dolgo računa. Naj počakam ali naložim znova?
+
+Najprej počakaj. Rezi, skupine in delo z robovi se računajo v ozadju, med tem pa je prikazano {{ui:status.computing}}; dolga opravila, kot je izdolbljenje, se sama ustavijo s sporočilom in ničesar ne spremenijo. Če je bilo treba jedro CAD zagnati znova, to pove sporočilo in strani ni treba nalagati znova. Ponovno nalaganje je varno, ker se vsaka sprememba shrani sama, z eno izjemo: dokler je prikazano rdeče opozorilo {{ui:notice.designNotSavedTitle}}, najprej izvozi .lyl.
+
+Več: [Kadar se layerling zdi počasen](chapter:pogled-in-delovna-ravnina#kadar-se-layerling-zdi-pocasen)
+
+### 3D-pogled ostane prazen ali sporočilo pravi, da se ni mogel zagnati. Kaj zdaj?
+
+Brskalnik ni mogel zagnati WebGL, ki riše 3D-pogled. Vzrok je v brskalniku ali gonilniku grafične kartice, ne v tvojem načrtu, in tvoji shranjeni načrti se ne izbrišejo. Zapri druge zavihke s 3D-vsebino in znova zaženi brskalnik, vklopi strojno pospeševanje, dovoli WebGL, če ga blokira nastavitev zasebnosti ali razširitev, ter posodobi brskalnik in gonilnik grafične kartice. Hiter preizkus je drug brskalnik.
+
+Več: [Kadar se layerling zdi počasen](chapter:pogled-in-delovna-ravnina#kadar-se-layerling-zdi-pocasen)
+
+## Uvoženi modeli
+
+### »Poenostavi mrežo« ali »Naredi natančno«: kaj izbrati?
+
+{{ui:editor.tool.simplify}} ohrani le delež trikotnikov, zato težak model postane lažji; ostane mreža. {{ui:editor.tool.makeExact}} model iz ravnin, valjev, stožcev in krogel znova zgradi kot pravo telo CAD, tako da zaokrožitve in posnetja sledijo čistim robovom, izvoz STEP pa vsebuje prave ploskve. Sprejme do 400.000 trikotnikov; figura ali sken ostane mreža. Pri velikem tehničnem delu: najprej poenostavi z vklopljenim {{ui:simplify.keepEdges}}, nato ga naredi natančnega.
+
+Več: [Poenostavitev uvožene mreže](chapter:datoteke-in-shranjevanje#poenostavitev-uvozene-mreze) in [Uvoženo mrežo naredi natančno](chapter:datoteke-in-shranjevanje#uvozeno-mrezo-naredi-natancno)
+
+### Zakaj rez ne uspe ali zakaj moja mreža »ni vodotesna«?
+
+Telo je mogoče rezati le, če je njegova površina zaprta. Če ima uvožena mreža vrzeli, layerling pove ime dela in število odprtih robov ter ga izpusti. Majhne luknje zapre sam; večje je treba popraviti v programu, iz katerega model prihaja, ali v orodju za popravljanje mrež. Preverjanje tiska pokaže, katero telo je odprto.
+
+Več: [Preverjanje tiska](chapter:tiskanje#preverjanje-tiska)
+
+### Kako pravilno uvozim SVG?
+
+SVG pride v načrt kot telo iz skice, visoko 4 mm, njegove točke pa lahko spreminjaš v skicirnem načinu. Pred uvozom v oknu za uvoz vpiši širino v milimetrih; brez številke ohrani svojo velikost. Obrisi, ki se križajo sami s seboj, ne morejo postati telo, zato so izpuščeni in prešteti: v risarskem programu združi prekrivajoče se kose, zapri obrise in uvozi znova. Če se obrisi ne dajo zgraditi v natančno telo, pride SVG kot mreža, in urejevalnik to pove: mreža nima nastavitev polnila in ne {{ui:nameTag.makeLayers}}.
+
+Več: [Uvoz](chapter:datoteke-in-shranjevanje#uvoz)
+
+### Kako dobim obris ali silhueto večbarvnega SVG?
+
+Večbarvni SVG pride kot eno telo za vsako barvo, zato njegovega polnila ni mogoče nastaviti vsem hkrati. Izberite vse njegove dele in kliknite {{ui:camera.sketchFromOutline}} v vrstici pogleda: njihov skupni obris, gledan od zgoraj, postane nova skica, {{ui:sketch.finishSketch}} pa iz nje naredi telo. V njegovih lastnostih {{ui:prop.sketchSilhouette}} izpusti luknje, {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} pa iz njega naredi zunanjo črto. Barvni deli ostanejo, kot so.
+
+Več: [Uvoz](chapter:datoteke-in-shranjevanje#uvoz)
+
+### Kako votel uvožen model naredim poln?
+
+Model, izvožen s steno in praznim notranjim delom, je sestavljen iz dveh površin: zunanje in notranje lupine. Izberi ga in klikni {{ui:inspector.separateParts}} (je tudi v meniju z desnim klikom): notranja lupina postane samostojno telo. Izberi jo in jo izbriši, zunanja lupina pa ostane kot polno telo. Rezanje ni potrebno.
+
+Več: [Ločevanje delov](chapter:telesa-in-luknje#locevanje-delov)
+
+## Zaokrožitve in posnetja
+
+### Kako zaokrožim vogale kvadra ali plošče?
+
+Za nov del vzemi {{ui:shape.roundedBox}} iz {{ui:library.section.basic}} namesto {{ui:shape.box}}. {{ui:prop.cornerFillet}} v lastnostih ali pika na modelu nastavi polmer štirih navpičnih vogalov, ki ostanejo okrogli, ko spremeniš velikost. {{ui:prop.topBottomFillet}} zaokroži tudi zgornje in spodnje robove; za ravno ploščo ga pusti na 0. Pri telesu, ki že obstaja, ga izberi, klikni {{ui:editor.tool.fillet}}, nato {{ui:edge.verticalEdges}}, nastavi velikost in klikni {{ui:edge.apply}}.
+
+Več: [Posnetje in zaokrožitev robov](chapter:robovi-in-izdolbljenje#posnetje-in-zaokrozitev-robov)
+
+### Zakaj zaokrožitve ni mogoče uporabiti?
+
+Večinoma je za to mesto prevelika: segla bi v sosednje ploskve ali pa se rob krivi tesneje, kot je polmer. Pogosto zadošča milimeter ali dva manj, pri ostrih kotih pa zaokrožitev potrebuje več prostora, kot bi sklepal po polmeru. Če robov ni mogoče zaokrožiti skupaj, jih vzemi manj naenkrat; rob, ki je v napoto, je narisan rdeče. {{ui:edge.findLargest}} poišče velikost namesto tebe.
+
+Za zunanje robove obstaja tudi obvoz: izdelajte preprosto obliko z enakim obrisom in merami, na primer škatlo ali kapsulo, ji posnemite ali zaoblite robove, jo položite natančno čez svoj del, izberite oba in kliknite {{ui:editor.tool.intersect}}. Ostane le tisto, kar imata skupnega, zato vaš del dobi enake robove. Na ta način je mogoče material le odvzemati.
+
+Več: [Posnetje in zaokrožitev robov](chapter:robovi-in-izdolbljenje#posnetje-in-zaokrozitev-robov)
+
+### Zakaj so po spremembi skice moje zaokrožitve izginile?
+
+Po {{ui:inspector.editSketch}} se telo zgradi na novo in ima nove robove. layerling zaokrožitve in posnetja znova nanese na robove, ki ležijo tam, kjer so ležali stari, če ima telo toliko robov kot prej. Z enim vogalom več ali manj se izpustijo, sporočilo pa pove, koliko jih je. Razveljavitev vrne vse.
+
+Več: [Iz tega narediti telo](chapter:skice#iz-tega-narediti-telo)
+
+### Zakaj nekaterih robov uvoženega modela ne morem izbrati?
+
+STL, OBJ in 3MF prinesejo samo trikotnike, orodja za robove pa delujejo na mrežah do 4.000 trikotnikov. {{ui:editor.tool.makeExact}} tehnični del spremeni v pravo telo CAD, na katerem ima izvrtina en okrogel rob, ki mu zaokrožitev lahko sledi. Datoteka STEP prinese natančno geometrijo že od začetka.
+
+Več: [Uvoženo mrežo naredi natančno](chapter:datoteke-in-shranjevanje#uvozeno-mrezo-naredi-natancno)
+
+### Zakaj so kopije krožnega polja tako daleč narazen?
+
+Krožno polje vrti kopije okoli središča, razdalja dela do tega središča pa je polmer. Če ne nastaviš osi vrtenja, je središče sredina plošče. Del, ki stoji stran od sredine, zato dobi velik krog. Za tesen obroč nastavi {{ui:array.centerX}} in {{ui:array.centerY}} polja na položaj samega dela ali pa pred odpiranjem polja z {{ui:editor.tool.rotationPivot}} klikni ploskev dela.
+
+Več: [Polja: vrsta in krog](chapter:izbiranje-in-razporejanje#polja-vrsta-in-krog)
+
+### Kako posnamem ali zaokrožim odprtine na telesu s površinsko teksturo ali gosto mrežo?
+
+{{ui:inspector.surfaceTexture}} spremeni obliko v gosto trikotniško mrežo nad mejo 4.000 trikotnikov orodij {{ui:editor.tool.chamfer}} in {{ui:editor.tool.fillet}}, {{ui:editor.tool.simplify}} pod 4.000 trikotnikov pa bi uničil drobne utore ali vzorce. Teksturo zato nanesi šele na koncu: razdruži skupino, klikni {{ui:inspector.surfaceRemove}} ([[Alt+X]]), da dobiš gladko natančno obliko nazaj, združi jo z luknjami, uporabi {{ui:editor.tool.chamfer}} ali {{ui:editor.tool.fillet}} na robovih in šele na koncu znova nanesi {{ui:inspector.surfaceTexture}} (pusti {{ui:inspector.surfaceInside}} izklopljeno ali z {{ui:inspector.surfaceFacesPick}} izberi le zunanje stene). Pri uvoženi mreži STL postavi {{ui:shape.cylinder}} kot luknjo poravnano z vrhom odprtine in z višino posnetja, pod {{ui:inspector.taper}} vklopi {{ui:inspector.keepProportions}}, nastavi {{ui:prop.topWidth}} za dvakratnik posnetja širše od {{ui:prop.bottomWidth}} ter združi, da neposredno v mrežo vrežeš 45°-posnetje.
+
+Več: [Površinska tekstura](chapter:oblike#povrsinska-tekstura) in [Posnetje in zaokrožitev robov](chapter:robovi-in-izdolbljenje#posnetje-in-zaokrozitev-robov)
+
+## Skupine, luknje in mere
+
+### Zakaj luknje postanejo ovalne, ko raztegnem skupino?
+
+Skupina, ki ji spremeniš velikost, raztegne vse v sebi, kot bi bilo narisano na gumi. V nastavitvah skupine pri {{ui:inspector.groupResize}} izberi {{ui:inspector.groupResizeKeepParts}}: deli, ki segajo čez vso skupino, se raztegnejo, luknje in majhni deli pa ohranijo svojo velikost in razdaljo do bližje strani.
+
+Več: [Spreminjanje velikosti skupine: luknje in majhni deli ostanejo](chapter:telesa-in-luknje#spreminjanje-velikosti-skupine-luknje-in-majhni-deli-ostanejo)
+
+### Zakaj moj valj ostane okrogel, ko vlečem eno stran?
+
+Valj ima en sam premer, zato vsaka ročica spremeni obe strani hkrati, ne glede na to, ali je {{ui:inspector.keepProportions}} vklopljeno. Za oval izberi valj in v njegovih lastnostih klikni {{ui:inspector.makeEllipse}}: postane {{ui:shape.ellipse}}, isto telo, ki mu nato dolžino in širino nastaviš posebej. Valja s posnetjem, zaokrožitvijo ali steno ali zasukanega ali združenega v skupino ni mogoče tako spremeniti; zanje že na začetku vzemi {{ui:shape.ellipse}}.
+
+Več: [Nastavitve oblike](chapter:oblike#nastavitve-oblike)
+
+### Zakaj združevanje v skupino ne uspe ali zakaj ima rezultat vrzeli?
+
+Bodisi kateri od delov ni zaprt, kar sporočilo imenuje, bodisi se dva dela skoraj srečata, a se v resnici ne dotikata. Razdruži skupino, dele natančno poravnaj ali nekoliko spremeni velikost ali položaj in jih znova združi. Zelo goste mreže nad mejo za rezanje uvoženih mrež se sploh ne spojijo.
+
+Več: [Združevanje v skupino](chapter:telesa-in-luknje#zdruzevanje-v-skupino)
+
+### Zakaj je pri združevanju v skupino izginil del?
+
+V skupini luknje izrežejo vsako polno telo v njej, ki se ga dotikajo. Del, ki sodi v luknjo, na primer puša v izvrtino, se prav tako izreže, če vse združiš v enem koraku. Skupino znova razdruži s [[Ctrl]]+[[Shift]]+[[G]], najprej združi telo z njegovimi luknjami, nato izberi to skupino skupaj z delom in združi še enkrat. Luknje prve skupine potem režejo samo to, kar je v njej.
+
+Več: [Združevanje v skupino](chapter:telesa-in-luknje#zdruzevanje-v-skupino)
+
+### Zakaj ne morem razdružiti skupine?
+
+Skupina ali sveženj je zaklenjen ali pa je zaklenjena njegova oblika (ključavnica ali ščit na vrhu nastavitev sveti, ob ročicah pa je ključavnica). Odkleni ga s [[Ctrl]]+[[L]] (ali [[Ctrl]]+[[Shift]]+[[L]] za zaklep oblike) oziroma klikni ključavnico ali ščit v nastavitvah ali na seznamu objektov; nato {{ui:editor.tool.ungroup}} ([[Ctrl]]+[[Shift]]+[[G]]) in {{ui:inspector.separateParts}} spet delujeta.
+
+Če je deljenje, skaliranje ali urejanje skupine zavrnjeno s sporočilom, ki navaja ime dela v njej, ima ta del zaklenjeno obliko (njegov ščit se prikaže, ko skupino razširiš na seznamu objektov). Izberi skupino in pritisni [[Ctrl]]+[[Shift]]+[[L]] ali klikni njen ščit, da hkrati odkleneš skupino in vse dele z zaklenjeno obliko v njej.
+
+Več: [Združevanje v skupino](chapter:telesa-in-luknje#zdruzevanje-v-skupino)
+
+### Kako spremenim en del znotraj skupine?
+
+Izberi skupino in pritisni [[E]] ali jo dvoklikni. Deli takrat ležijo ločeno in jih lahko spreminjaš; ko končaš, se skupina zgradi znova. Zaokrožitve in posnetja, ki so bila na celi skupini, se pri ponovni gradnji izgubijo.
+
+Več: [Urejanje skupine](chapter:telesa-in-luknje#urejanje-skupine)
+
+### Kako dobim nazaj en del iz prejšnjega stanja?
+
+Odpri pogled zgodovine, premakni drsnik na stanje, v katerem je del še bil, klikni del in izberi {{ui:historyView.bringBack}}. V trenutnem načrtu se pojavi kopija, takšna, kot je bila, in tam, kjer je bila, s časom v imenu.
+
+Več: [Pogled nazaj: pogled zgodovine](chapter:izbiranje-in-razporejanje#pogled-nazaj-pogled-zgodovine)
+
+### Kako postavim luknjo na sredino trikotnika?
+
+{{ui:editor.tool.align}} centrira po okviru okoli oblike. Pri trikotniku sredina tega okvira ni točka, ki je enako oddaljena od vseh treh oglišč, tja pa sodi gred ali vijak. Za {{ui:shape.polygon}} s tremi enako dolgimi stranicami: luknjo centrirajte z {{ui:editor.tool.align}} od leve proti desni in od spredaj nazaj, nato jo premaknite za {{ui:prop.length}}, deljeno s 6, proti ravni stranici, ki poteka vzdolž mere {{ui:prop.width}}. To naredite, preden trikotnik zavrtite. Vse tri stranice so enake, ko je {{ui:prop.length}} enaka {{ui:prop.width}}, pomnoženi z 0,866: pri širini 30 mm je dolžina 25,98 mm in luknja se premakne za 4,33 mm.
+
+Več: [Postavljanje in nastavljanje oblik](chapter:oblike#dodaj-obliko)
+
+### Kako visoko je telo iz skice in kako to spremenim?
+
+Posebnega koraka za vlečenje obrisa navzgor ni. {{ui:sketch.extrude}} določi le, kaj bo nastalo iz obrisa, {{ui:sketch.finishSketch}} pa nato naredi 10 mm visoko telo. Izberi ga in v lastnostih spremeni {{ui:prop.height}}, kot pri vsaki drugi obliki.
+
+Več: [Iz tega narediti telo](chapter:skice#iz-tega-narediti-telo)
+
+### Kako naredim rob okoli imena, kot zamik v LightBurnu?
+
+Izberite besedilo in na vrhu njegovih nastavitev kliknite {{ui:nameTag.makeLayers}}: črke ostanejo zgoraj, pod njimi pa so širše plasti v svojih barvah. Nastavite, koliko vsaka plast sega čez črke, plasti odstranite z **–**, za podlago brez odprtin označite {{ui:nameTag.noHoles}} in po potrebi dodajte {{ui:nameTag.keyring}}. Pri drugih telesih {{ui:editor.tool.offset}} z označeno možnostjo {{ui:offset.sideways}} poveča samo obris, višina pa ostane.
+
+Več: [Plasti in napisi z imenom](chapter:besedilo#plasti-in-napisi-z-imenom)
+
+### Kako dobim enake razmike med deli?
+
+Izberi tri ali več delov, pritisni [[L]] ({{ui:editor.tool.align}}) in ob srednji piki na eni od črt klikni širšo piko s črtico na vsaki strani. Razmik med sosednjimi robovi je potem povsod enak, tudi če so deli različno veliki; prvi in zadnji ostaneta na mestu. Če je izbran tudi ploski kvader, na katerem stojijo, in je v tej smeri daljši od vseh, je enak tudi odmik od njegovih robov. Če želiš en del ponoviti z razmikom, ki ga vtipkaš, uporabi {{ui:editor.tool.array}}.
+
+Več: [Enaki razmiki](chapter:izbiranje-in-razporejanje#enaki-razmiki)
+
+### Kako naredim dno izdolbenega telesa debelejše od njegovih sten?
+
+{{ui:editor.tool.hollow}} da stenam in dnu enako debelino. Telo najprej izdolbi, nato ga izberi in odpri {{ui:faceTool.title}} v skupini {{ui:editor.section.mirrorPattern}}, klikni na notranjo stran dna, izberi {{ui:faceTool.direction.out}}, pusti {{ui:faceTool.inset}} pri 0 in nastavi {{ui:faceTool.depth}} na dodatno debelino, na primer 2 mm za 4 mm debelo dno pod 2 mm debelimi stenami. Nato klikni {{ui:faceTool.apply}}. Zunanje mere ostanejo take, kot so.
+
+Več: [Vlečenje ploskve navzven ali navznoter](chapter:izbiranje-in-razporejanje#vlecenje-ploskve-navzven-ali-navznoter)
+
+### Kako izberem, katera polovica pri rezanju dobi čepe?
+
+Pri {{ui:split.connectors.plugs}}, {{ui:split.connectors.lip}} in {{ui:split.connectors.dovetail}} stojijo čepi, rob ali pero vedno na polovici za puščico rezalne ravnine (minus polovici), luknje, poglobitev ali utor pa so v polovici, kamor kaže puščica (plus polovici). Klikni {{ui:split.swapSides}} v oknu {{ui:split.title}}, da ravnino na mestu obrneš za 180° — polovici zamenjata vlogi brez premika reza.
+
+Več: [Rezanje](chapter:telesa-in-luknje#rezanje)
+
+## Tiskanje in izvoz
+
+### STL, 3MF, OBJ ali STEP: kaj izbrati?
+
+Za tiskalnik 3MF ali STL. 3MF ohrani vsako telo kot del z imenom in barvo; STL je ena mreža v eni barvi. Tudi OBJ prenese barve. STEP je za druge programe CAD: vsebuje natančno geometrijo z zaokrožitvami in posnetji.
+
+Več: [Izvoz](chapter:datoteke-in-shranjevanje#izvoz)
+
+### Kako spravim svoje barve v rezalnik?
+
+Izvozi 3MF. Vsako telo ohrani svojo barvo, telo, pobarvano z več barvami, pa ima barve na svojih ploskvah. Bambu Studio in OrcaSlicer ob odpiranju vprašata, kako se barve ujemajo s tvojimi filamenti. Vsako telo pride s filamentom svoje barve, ki ga lahko v rezalniku spremeniš; telo z več barvami ima ploskve pobarvane še z njihovimi filamenti, tako da te barve prevzamejo tudi OrcaSlicer in rezalniki, zgrajeni na njem. Okno za izvoz pokaže barve pod {{ui:export.colors.title}}, oštevilčene v vrstnem redu, v katerem jih rezalnik spremeni v filamente 1, 2, 3 …: če pridejo barve v tisku zamenjane, poglej, kateri filament je dobila katera številka. Dve skoraj enaki barvi sta kljub temu dva filamenta; {{ui:export.colors.merge}} ju združi v eno.
+Kateri koli drugi dve barvi združiš pod {{ui:export.colors.combine}}: izberi barvo, ki izgine, in tisto, v katero se spremeni. Tako izgine tudi barva, ki si jo skoraj povsod prebarval, a so njeni zadnji ostanki še vedno postali svoj filament.
+
+Če vaš rezalnik, na primer Creality Print, ne prevzame barv ločenih teles, izberite vse dele, kliknite {{ui:editor.tool.group}}, vklopite {{ui:inspector.multicolor}} ([[Shift+M]]) in znova izvozite v 3MF.
+
+Več: [Barvanje v več barvah](chapter:oblike#barvanje-v-vec-barvah)
+
+### Moji deli se ne prilegajo drug v drugega. Koliko zračnosti potrebujejo?
+
+Običajno od 0,2 do 0,4 mm, odvisno od tiskalnika. Izmeri jo preizkus ujemanja: natisni majhno ploščo s sedmimi luknjami, poišči najtesnejšo luknjo, v kateri se zatič še vrti, in to vrednost vpiši kot zračnost svojega tiskalnika. Novi pokrovi, lastovičji repi in navoji potem izhajajo iz nje.
+
+Več: [Zračnost tvojega tiskalnika: preizkus ujemanja](chapter:tiskanje#zracnost-tvojega-tiskalnika-preizkus-ujemanja)
+
+### Zakaj layerling pravi, da del ne gre v tiskalnik?
+
+Del sega čez rob plošče ali je višji, kot lahko natisne izbrani tiskalnik. To je samo namig in ga lahko zapreš. V nastavitvah izberi svoj tiskalnik ali prevelik del razreži z orodjem {{ui:editor.tool.split}}.
+
+Več: [Kadar kaj ne ustreza](chapter:tiskanje#kadar-kaj-ne-ustreza)
+
+### Zakaj se luknje na boku natisa zgoraj povesijo?
+
+Vodoravno luknjo je treba zgoraj premostiti in tam se filament povesi. Luknja s konico zgoraj se temu izogne, ker vsaka plast leži na tisti pod njo. Za eno luknjo dodaj obliko {{ui:shape.teardrop}}, jo spremeni v luknjo in združi z delom. Za veliko lukenj odpri {{ui:holePattern.title}} in pri {{ui:holePattern.form}} izberi {{ui:holePattern.form.teardrop}}.
+
+Več: [Kapljična izvrtina](chapter:navoji-in-mehanika#kapljicna-izvrtina)
+
+## O programu layerling
+
+### Kako nastaja layerling in koliko stane?
+
+layerling razvijamo polni delovni čas, vsak dan, skupaj z agenti umetne inteligence. En agent zgradi spremembo, drugi agenti jo neodvisno pregledajo, poskusijo najti napake in jo preizkusijo, nato se vrne k prvemu, da jo popravi. To se ponavlja v številnih krogih in vsak krog traja dolgo, ker se vsak korak temeljito preveri, preden gre karkoli ven. Moduli, ki so jih drugi prispevali v layerling, gredo skozi popolnoma enaka preverjanja, prav tako prijave in pull requesti uporabnikov: umetna inteligenca dela na vsem tem.
+
+layerling je brezplačen, ne zahteva računa in bo ostal brezplačen. Ni pa brezplačno narediti ga: agenti umetne inteligence zanj vsak mesec stanejo veliko denarja, layerling pa je delo s polnim delovnim časom, ki mora tudi nekaj prinesti za preživetje. [Majhna donacija](support:) pomaga pokriti vse to: delo umetne inteligence, strežnik in razvijalčev čas.
+
+Več: [Lastno upravljanje](chapter:offline-in-namestitev#lastno-upravljanje)
+
+### Ali je layerling brezplačen in ali smem prodajati, kar v njem oblikujem?
+
+layerling je prosta programska oprema pod licenco AGPL-3.0, brez računa. Licenca se nanaša na program: kdor layerling spremeni in ga drugim ponuja prek omrežja, mora ponuditi tudi izvorno kodo. Za modele, ki jih narediš, ne postavlja nobenih pogojev. Pisave in modeli, ki jih uvoziš, ohranijo svoje licence.
+
+Če želiš podpreti projekt, [majhna donacija](support:) pomaga pri stroških strežnika in razvoja. Je prostovoljna in nič v layerlingu ni odvisno od nje.
+
+Več: [Lastno upravljanje](chapter:offline-in-namestitev#lastno-upravljanje)
+
+### Ali lahko layerling uporabljam pri pouku v šolskem razredu?
+
+Da. Na layerling.com ali v nameščeni aplikaciji za delo brez povezave razred začne brez računov in brez prijave; {{ui:workspace.simpleMode}} (`?mode=simple`) zoži orodno vrstico za mlajše učence, {{ui:workspace.classicLook}} se ujema z mrežo in osvetlitvijo iz Tinkercada, začetne datoteke `.lyl` pa lahko vsebujejo postopne [opombe](chapter:merjenje-in-opombe#opombe) in [{{ui:editor.attachments}}](chapter:datoteke-in-shranjevanje#priloge). Če layerling gostite sami v šolskem omrežju ali na strežniku v oblaku, `LAYERLING_SHARED_PROJECTS_DIR` skupaj z `LAYERLING_NEW_DESIGNS_ON_SERVER=always` ohrani vse načrte na strežniku, učenci lahko predloge odpirajo prek {{ui:dashboard.openCopy}}, `LAYERLING_USER_HEADER` za Basic Auth ali šolskim SSO pa vsakega učenca loči v lastno mapo `.users/<user>/` na strežniku.
+
+Več: [Uporaba programa layerling v šolah in pri pouku](chapter:offline-in-namestitev#using-layerling-in-schools-and-classes)
+
+### Kako prijavim napako ali kaj predlagam?
+
+{{ui:editor.bugReport}} v nogi strani shrani datoteko ZIP z načrtom in kratkim besedilom o različici in brskalniku; osebnih podatkov v njej ni. Priloži jo na forumu ali v razpravah na GitHubu. Vprašanja in želje so dobrodošli na obeh mestih.
+
+Več: [Prijava napake](chapter:datoteke-in-shranjevanje#prijava-napake) in [Pomoč in povratne informacije](chapter:offline-in-namestitev#pomoc-in-povratne-informacije)
+
+### Kje lahko prenesem logotip layerling?
+
+Slikovni znak, napis za svetla in temna ozadja ter ikona aplikacije so na [strani z logotipi](/logos.html?lang=sl) na voljo kot SVG, prosojni PNG in v enem arhivu ZIP. Z veseljem jih uporabi v videih, vodičih, člankih ali objavah na forumih o layerling.
+
+Več: [Pomoč in povratne informacije](chapter:offline-in-namestitev#pomoc-in-povratne-informacije)

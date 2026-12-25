@@ -1,0 +1,468 @@
+---
+title: Vanliga frågor
+summary: Korta svar på det som folk oftast frågar, om att spara, stora modeller, avrundningar, AI och utskrift, alltid med vägen till den fullständiga förklaringen.
+contents: questions
+---
+
+Varje svar är kort och slutar med stället i den här handboken som förklarar det i sin helhet. Sökrutan längst upp hittar en fråga via vilket ord som helst i den.
+
+## Spara och säkerhetskopiera
+
+### Var sparas mina designer, och finns det ett moln?
+
+I webbläsaren på din egen dator. Det finns inget konto och inget moln, och ingenting laddas upp; varje ändring sparas automatiskt. Den som kör layerling på en egen server kan också ha designer i en delad mapp där.
+
+Mer: [Var dina designer bor](chapter:files-and-saving#var-dina-designer-bor)
+
+### Mina designer är borta. Vad har hänt?
+
+Designer finns i en webbläsare på en dator. De är borta om webbläsarens data för sidan har rensats, och de syns inte i en annan webbläsare eller på en annan dator. Safari på Mac, iPhone och iPad raderar en sidas data efter sju dagar utan besök, om inte layerling är installerat som app. Har du en säkerhetskopia hämtar {{ui:dashboard.restoreBackup}} på startsidan tillbaka designerna, med deras mappar och bilder. Om ett designs kort finns kvar men innehållet är borta öppnar layerling det inte tomt, så att inget sparas över det; hämta tillbaka det med {{ui:dashboard.restoreBackup}} eller {{ui:backups.title}}. Har designer förlorat sitt innehåll nämner {{ui:dashboard.backupAll}} dem före säkerhetskopieringen, och säkerhetskopiemappen lämnas som den är, så att en äldre säkerhetskopia som fortfarande har dem inte skrivs över.
+
+Mer: [Dina designer, din säkerhetskopia](chapter:files-and-saving#dina-designer-din-saekerhetskopia)
+
+### Hur säkerhetskopierar jag allt, även automatiskt till en mapp?
+
+{{ui:dashboard.backupAll}} på startsidan packar alla designer i en enda ZIP-fil. Dessutom sparar layerling självt tidigare versioner av varje design, och i Chrome och Edge kan det skriva var och en av dem som en .lyl-fil i en mapp som du väljer. Versionerna i webbläsaren försvinner när webbläsarens data försvinner, så de ersätter varken ZIP-filen eller mappen.
+
+Mer: [Tidigare versioner](chapter:files-and-saving#tidigare-versioner)
+
+### Hur säkerhetskopierar jag till en mapp på iPhone eller iPad?
+
+På iPhone och iPad lämnar {{ui:dashboard.backupAll}} ZIP-filen till delningsmenyn. Välj ”Spara i Filer” där och en mapp, till exempel på iPaden eller i iCloud Drive. Tar packningen längre tid öppnar först ett tryck på {{ui:status.backupShareNow}} i meddelandet menyn, eftersom Safari kräver ett nytt tryck för det. Stänger du menyn utan att spara erbjuder meddelandet {{ui:status.saveAsDownload}}. Som nedladdning frågar Safari om filen ska laddas ned ”på layerling.com”; det betyder: från layerling.com.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Filer från Dropbox saknas i layerling på en iPad. Vad göra?
+
+layerling ser bara det som appen Filer visar, eftersom fönstret för filer på en iPad är systemets. Saknas mappar eller filer där fast Dropbox-appen visar dem, öppna Dropbox på iPaden, gå till Account → Settings → Files och välj ”Convert all to classic integration”. Öppna sedan Filer och titta på Dropbox igen.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Vilka säkerhetskopior i ZIP behöver jag spara?
+
+Varje ZIP från {{ui:dashboard.backupAll}} innehåller alla designer i den här webbläsaren vid det tillfället, med sina mappar och dina egna former, så den senaste ensam tar tillbaka allt. Äldre ZIP-filer behövs bara för en design du har tagit bort sedan dess eller för ett äldre läge av en design. Att spara de senaste och en per månad räcker gott.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Hur tar jag med en design till en annan dator eller webbläsare?
+
+Spara den som en .lyl-fil från exportfönstret och öppna filen på den andra datorn från startsidan. För alla designer på en gång använder du {{ui:dashboard.backupAll}} här och {{ui:dashboard.restoreBackup}} där; designer som redan finns läggs inte till två gånger. Har säkerhetskopian en nyare version av en design som redan finns får du en fråga: {{ui:backupDiffers.replace}} eller {{ui:backupDiffers.copy}}. Så hålls två datorer lika: {{ui:dashboard.backupAll}} på den ena, {{ui:dashboard.restoreBackup}} på den andra.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#saekerhetskopiera-och-dela)
+
+### Vad händer när jag rensar webbläsarens data?
+
+Designerna som finns i den webbläsaren tas bort, och även de tidigare versioner som layerling sparade där. En ZIP-fil från {{ui:dashboard.backupAll}}, dina .lyl-filer och en säkerhetskopieringsmapp på din hårddisk påverkas inte. Säkerhetskopiera först och rensa sedan.
+
+Mer: [Dina designer, din säkerhetskopia](chapter:files-and-saving#dina-designer-din-saekerhetskopia)
+
+### Mina inställningar följer inte med till nya designer. Vad gör jag?
+
+Ändringar i inställningsfönstret gäller designen som är öppen. För att varje ny design, och varje STL- eller 3MF-fil du öppnar, ska börja med dem trycker du på {{ui:workspace.makeDefault}} längst ner i inställningsfönstret; knappen visar sedan {{ui:workspace.defaultSaved}}. {{ui:inspector.saveDefaults}} i en forms egenskaper sparar bara storlek, inställningar och färg för den sortens form. En .lyl-fil har med sig sina egna inställningar; {{ui:workspace.useMyDefault}} ger en sådan design dina. På layerling.com ligger standarden i webbläsarens lagring, så om webbläsarens data rensas, även när den stängs, försvinner den.
+
+Mer: [Inställningsfönstret](chapter:view-and-workplane#instaellningsfoenstret)
+
+### Hur återanvänder jag delar i andra designer?
+
+En del som ska in i många designer sparar du under {{ui:myShapes.title}}: markera den, öppna formbiblioteket och klicka på {{ui:myShapes.saveSelection}}. Sedan sätter du in den i vilken design som helst med ett klick eller genom att dra. Ska de markerade delarna hellre bli en egen design att bygga vidare på, använd {{ui:newFromSelection.command}}; den öppna designen förblir som den är.
+
+Mer: [Egna former](chapter:shapes#egna-former), [Ny design från markering](chapter:shapes#ny-design-fran-markering)
+
+### Hur kommer jag tillbaka till ett tidigare läge?
+
+Ångra går bakåt steg för steg. Historikvyn visar varje steg med ett skjutreglage utan att ändra designen, och kan göra en ny design av vilket som helst av dem. För ett läge från tidigare i dag eller förra veckan öppnar listan över tidigare versioner en gammal version som en ny design och lämnar den nuvarande som den är.
+
+Mer: [Se bakåt: historikvyn](chapter:select-and-arrange#se-bakat-historikvyn) och [Tidigare versioner](chapter:files-and-saving#tidigare-versioner)
+
+### Kan STL och 3MF hamna direkt i min projektmapp? Och hur får jag en nedladdning igen?
+
+I Chrome och Edge frågar den första exporten av en design var den ska sparas, och senare exporter skrivs till samma fil utan att fråga. Firefox och Safari laddar alltid ner. Vill du ha en nedladdning varje gång slår du på {{ui:workspace.stlAsDownload}} i inställningarna.
+
+Mer: [Exportera](chapter:files-and-saving#exportera)
+
+### Spardialogen stängdes och det finns ingen fil. Varför?
+
+Webbläsaren rapporterar en dialog som den inte kunde använda på samma sätt som en som du har avbrutit, och en fil som ett antivirusprogram blockerar kan inte heller skrivas. Meddelandet längst upp erbjuder då {{ui:status.saveAsDownload}}, som lägger filen bland dina nedladdningar. Vill du slippa dialogen för gott slår du på {{ui:workspace.lylAsDownload}} och {{ui:workspace.stlAsDownload}} i inställningarna.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#saekerhetskopiera-och-dela)
+
+## Installation och uppdateringar
+
+### Finns det en app att ladda ner?
+
+layerling installeras från webbläsaren: då får det en egen ikon och ett eget fönster och startar utan nätverk. Det finns inget installationsprogram att ladda ner, och det kommer inte heller något för Windows, macOS, iOS, iPadOS, Linux eller något annat system: webbläsarversionen fungerar redan på nästan alla plattformar, en version för varje system skulle behöva byggas om vid varje uppdatering, det kostar pengar, och appar för Apple-enheter kan bara byggas på Apple-enheter. Sådana versioner skulle inte ge några fördelar i prestanda, säkerhet eller något annat, snarare tvärtom: de skulle ge extra ballast, eftersom var och en måste leverera sin egen webbserver. Originalet finns bara på layerling.com. **Ladda inte ner och kör inte ett installationsprogram för ”layerling” för något system från någon annan webbplats:** det kommer inte från layerling och kan innehålla skadlig kod. För säkerhets skull ska du alltid hämta layerling bara från layerling.com. Vill du köra en egen kopia finns det en snabbstart för Windows och en Docker-avbildning.
+
+Mer: [Installera som app](chapter:offline-and-install#installera-som-app) och [Köra själv](chapter:offline-and-install#koera-sjaelv)
+
+### Fungerar layerling utan internet?
+
+Ja, efter det första besöket startar det utan nätverk, helst installerat som app. En sak laddas först när den behövs för första gången: CAD-kärnan för den första STEP-exporten, cirka 22 MB.
+
+Mer: [Installera som app](chapter:offline-and-install#installera-som-app)
+
+### Hur får jag en uppdatering?
+
+Av sig själv. En öppen sida märker att det finns en ny version och visar ett kort med vad som är nytt; {{ui:newVersion.reload}} sparar först den öppna designen och laddar sedan den nya versionen. Startsidan visar också en nyare version.
+
+Mer: [Uppdateringar](chapter:offline-and-install#uppdateringar)
+
+### Vilka webbläsare och surfplattor fungerar?
+
+Chrome, Edge, Firefox och Safari, på en dator, en surfplatta eller en telefon; 3D-vyn kräver WebGL. Några saker kan bara Chrome och Edge: skriva i dina egna filer och mappar, säkerhetskopieringsmappen och att öppna .lyl-filer med ett dubbelklick. På en surfplatta gör ett finger det som vänster musknapp gör. Brave kan också skriva i dina egna filer och säkerhetskopiemappen om du öppnar `brave://flags`, sätter **File System Access API** till Enabled och startar om Brave; där är det avstängt från början.
+
+Mer: [Fingrar och pekpenna](chapter:tablet-and-touch#fingrar-och-pekpenna)
+
+### Varför står mitt vyfält i två kolumner?
+
+För att 3D-vyn inte är hög nog för en kolumn; i två hamnar ingen knapp under nederkanten. Större reglage ({{ui:workspace.toolbarSize}}) behöver mer höjd: i en kolumn vill fältet ha ett webbläsarfönster som är ungefär 1030 px högt med mellanstora reglage och ungefär 1430 px med stora. Med {{ui:workspace.measureBar}} påslaget är fältet tre knappar kortare och stannar i en kolumn redan från ungefär 920 px (mellan) eller 1270 px (stor).
+
+Mer: [Vyfältet](chapter:view-and-workplane#the-view-bar)
+
+### Min 3D-mus hittas inte eller vrider åt fel håll. Vad kan jag göra?
+
+Öppna inställningarna i Chrome eller Edge, klicka under {{ui:workspace.controls}} på {{ui:workspace.spaceMouseConnect}} och välj enheten; det behövs bara en gång. Vissa 3D-möss hittar webbläsaren också som en spelkontroll: då tar layerling musen i bruk så fort du rör på hatten, utan det klicket. En omvänd riktning bockar du för under knappen; de två sätten minns sina bockar var för sig. Musens extra knappar används inte.
+
+Mer: [Förflytta sig i vyn](chapter:view-and-workplane#moving-around)
+
+### Ett klick på Ovan på vykuben vrider hela min design. Varför?
+
+Ovan vrider alltid vyn så att plattans framsida hamnar nederst. Tittade du innan bakifrån eller från sidan svänger designen runt för att komma dit. Vill du att vyn ska stå kvar vriden som den är, öppna inställningarna och slå på {{ui:workspace.viewCubeKeepsTurn}} under {{ui:workspace.appearance}}: Ovan och Under, och tangenterna [[5]] och [[6]], tittar då rakt ned eller upp och behåller vridningen, avrundad till närmaste kvarts varv.
+
+Mer: [Utseende: vyn](chapter:view-and-workplane#appearance-the-view)
+
+## AI
+
+### Vad är det enklaste sättet att ställa in en AI?
+
+Ge en AI som kan arbeta på din dator adressen `https://github.com/henmedia/layerling` och be den att ställa in layerling med dess MCP-server åt dig. Den behöver ett program som fliken Code i Claude-appen, Claude Code, Codex, Antigravity eller Grok Build. För Windows och Mac har handboken också stegen ett i taget.
+
+Mer: [Steg för steg för nybörjare](chapter:ai-with-mcp#steg-foer-steg-foer-nyboerjare)
+
+### Varför når AI:n inte layerling.com?
+
+Bryggan mellan AI:n och editorn finns bara i en kopia av layerling som körs på din egen dator. På layerling.com är den alltid avstängd, och en chatt i webbläsaren kan inte installera något. AI:n behöver alltså ett layerling som startats lokalt och ett program som talar MCP.
+
+Mer: [Ställa in](chapter:ai-with-mcp#staella-in)
+
+### Är den installerade appen en lokal kopia?
+
+Nej, inte om du har installerat den från layerling.com: det är fortfarande layerling.com i ett eget fönster, även om den också startar utan internet. Med en lokal kopia körs en liten server på din dator, och genom den pratar AI:n med editorn via MCP; webbappen har ingen sådan server. Efter snabbstarten körs din egen kopia på `http://127.0.0.1:3000/`.
+
+Mer: [Ställa in](chapter:ai-with-mcp#staella-in)
+
+### Vilken AI fungerar, och vad kostar det?
+
+Alla program som talar MCP; handboken beskriver Claude, Codex, Antigravity och Grok Build. En chatt på en webbplats eller i en mobilapp når inte layerling, eftersom den inte kan starta något på din dator. layerling självt kostar ingenting. Vad AI:n kostar bestämmer dess leverantör: fliken Code i Claude-appen ingår till exempel i de betalda Claude-abonnemangen.
+
+Mer: [Ställa in](chapter:ai-with-mcp#staella-in)
+
+### Gemini CLI fungerar inte längre – vad nu?
+
+Sedan juni 2026 låter Google inte längre privata konton använda Gemini CLI. Ta Google Antigravity i stället, appen eller dess kommandoradsverktyg `agy`: det hittar layerling-skillen i projektmappen av sig självt, och MCP-servern läggs in i dess globala konfiguration.
+
+Mer: [Antigravity](chapter:ai-with-mcp#antigravity)
+
+### Hur får min egen kopia uppdateringar?
+
+Startar du den med genvägen "Start layerling" hämtar den den senaste versionen varje gång den startar, MCP-servern inräknad. Har den startats på annat sätt, till exempel av AI:n med `npm run dev`, förblir den som den är: starta den med genvägen från och med nu, eller be AI:n uppdatera layerling (`git pull` och `npm install`) och starta den igen. Starta sedan om AI-klienten också, så att den ser nya verktyg. Medan layerling fortfarande körs öppnar genvägen det bara igen: stäng först fönstret "layerling server". Fönstret som genvägen öppnar säger om det uppdaterade eller varför uppdateringen hoppades över, till exempel för att filer i mappen ändrats. Vill du behålla versionen som den är och hoppa över uppdateringen, skapa en tom fil med namnet no-update.txt i layerling-mappen; ta bort den för att få uppdateringar igen. Du behöver inte zip-filen från versionsinformationen.
+
+Mer: [Ställa in](chapter:ai-with-mcp#staella-in)
+
+### Vilka data går till AI-leverantören?
+
+Det som AI:n läser: objekten i den öppna designen och de bilder av vyn som den tar. Det går till leverantören av ditt AI-program, precis som allt annat du skriver där. Själva bryggan körs på din dator, och utan en AI lämnar ingenting den.
+
+Mer: [Vad AI:n kan göra](chapter:ai-with-mcp#vad-ai-n-kan-goera)
+
+## Minne, hastighet och historik
+
+### Varför blir layerling långsamt med min STL?
+
+En STL är en mesh av trianglar, och en mycket stor sådan gör editorn långsammare, tar mycket minne och gör sparandet långsamt. layerling säger det efter importen från 400 000 trianglar i en mesh, eller en miljon i hela designen. Förenkla meshen först, importera bara de delar du behöver, eller bygg delen av layerlings egna former.
+
+Mer: [Stora mesh](chapter:files-and-saving#stora-mesh)
+
+### Varför saknas det steg i min historik?
+
+Två saker kortar den. Inställningen {{ui:workspace.savedHistory}} behåller 100 steg per design om du inte ändrar den, och äldre tas bort. Och när en design är för stor för att sparas med hela sin historik sparar layerling den med hälften av stegen, sedan hälften igen, och talar om det för dig. Själva designen sparas alltid hel.
+
+Mer: [Sparad historik](chapter:view-and-workplane#sparad-historik)
+
+### Vad gör jag när webbläsarens lagring är full?
+
+Stäng inte fliken och ladda inte om den: dina senaste ändringar finns bara där. Spara först en kopia genom att exportera som .lyl. Skaffa sedan plats: ta bort steg i historikvyn, ta bort designer som du inte längre behöver, eller säkerhetskopiera dem och ta bort dem.
+
+Mer: [Dina designer, din säkerhetskopia](chapter:files-and-saving#dina-designer-din-saekerhetskopia)
+
+### Designen sparas inte, fast lagringen är nästan tom. Vad gör jag nu?
+
+Då är webbläsarens lagring för layerling.com skadad: den vägrar varje skrivning fast det finns plats, och varken att ta bort designer eller en uppdatering hjälper. Spara först dina designer: den här genom att exportera som .lyl, de andra med {{ui:dashboard.backupAll}} på startsidan. Ta sedan bort webbplatsdata för layerling.com i webbläsarens inställningar (i Chrome under `chrome://settings/content/all`; det gäller även den installerade appen), öppna layerling igen och hämta tillbaka allt med {{ui:dashboard.restoreBackup}}. Kommer meddelandet tillbaka, kontrollera hur mycket ledigt utrymme som finns kvar på disken. Den röda notisen kan fällas ihop till en liten remsa med pilen uppe till höger och flyttas i titelraden.
+
+Mer: [Dina designer, din säkerhetskopia](chapter:files-and-saving#dina-designer-din-saekerhetskopia)
+
+### Hur stor får en design vara?
+
+Det finns inget enskilt tal; det beror på var designen ligger. I webbläsaren sätter webbläsaren gränsen, inte layerling: Chrome och Edge låter en webbplats använda upp till 60 % av disken, oftast många gigabyte för alla dina designer tillsammans. En design, som .lyl eller sparad i ett stycke, får vara upp till 512 MB packad och 1 GB uppackad, och ett enskilt importerat nät upp till ungefär 3,3 miljoner trianglar. Med serverlagring på din egen server är det också 512 MB per design. Det som gör en design stor är oftast historiken, eftersom varje steg behåller sina nät.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#saekerhetskopiera-och-dela)
+
+### Min design är för stor för att sparas. Vad gör jag nu?
+
+Dess historik och mesh tar tillsammans för mycket plats. layerling har redan försökt med färre historiksteg innan det säger det. Ta bort historiken i historikvyn, förenkla de tyngsta importerade mesharna, eller spara en .lyl med bara det aktuella läget. Den röda noteringen i redigeraren har knappen {{ui:historyView.delete}}, så du behöver inte öppna historikvyn för det. Om meddelandet säger att ett objekt är för stort är ett enda nät eller en importerad fil mer än en projektfil rymmer: då är det inte historiken som står i vägen, och det hjälper bara att förenkla nätet eller ta bort objektet.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#saekerhetskopiera-och-dela) och [Förenkla en importerad mesh](chapter:files-and-saving#foerenkla-en-importerad-mesh)
+
+### Webbläsaren har slut på minne. Vad hjälper?
+
+Det händer med mesh på miljontals trianglar, där ett enda steg behöver mer minne än en webbläsarflik får. Minska antalet trianglar i importerade mesh med {{ui:editor.tool.simplify}}, stäng andra flikar och försök igen. En kortare historik hjälper också om det händer när du sparar. Den röda noteringen i redigeraren erbjuder {{ui:historyView.delete}} för det.
+
+Mer: [Stora mesh](chapter:files-and-saving#stora-mesh)
+
+### En design öppnas mycket långsamt eller inte alls. Vad kan jag göra?
+
+Oftast har dess historik av ångrasteg blivit väldigt stor. {{ui:dashboard.openWithoutHistory}} i designens meny på startsidan läser bara det aktuella läget; de tidigare stegen tas bort för gott, så säkerhetskopiera designen först om du vill behålla dem. En tidigare version från säkerhetskopiorna öppnas som en ny design.
+
+Mer: [Säkerhetskopiera och dela](chapter:files-and-saving#saekerhetskopiera-och-dela)
+
+### layerling hackar. Vilka inställningar hjälper?
+
+{{ui:workspace.fastMode}} i inställningarna stänger av skuggorna, kantlinjerna på alla kroppar och kamerans tröghet, och ritar vyn bara i skärmens upplösning. Kontrollera att webbläsaren använder grafikkortet: på `chrome://gpu` eller `edge://gpu` ska det stå ”Hardware accelerated” bredvid WebGL. Stora importerade mesh är den andra vanliga orsaken.
+
+Mer: [När layerling känns långsamt](chapter:view-and-workplane#naer-layerling-kaenns-langsamt)
+
+### Editorn står still eller räknar länge. Vänta eller ladda om?
+
+Vänta först. Skärningar, grupper och kantbearbetningar beräknas i bakgrunden, och {{ui:status.computing}} visas medan de pågår; långa jobb som urgröpning avbryts av sig själva med ett meddelande och ändrar ingenting. Om CAD-kärnan måste startas om säger meddelandet det, och du behöver inte ladda om. Det är säkert att ladda om, eftersom varje ändring sparas automatiskt, med ett undantag: så länge den röda notisen {{ui:notice.designNotSavedTitle}} visas ska du först exportera en .lyl.
+
+Mer: [När layerling känns långsamt](chapter:view-and-workplane#naer-layerling-kaenns-langsamt)
+
+### 3D-vyn förblir tom, eller ett meddelande säger att den inte kunde starta. Vad gör jag nu?
+
+Webbläsaren kunde inte starta WebGL, som ritar 3D-vyn. Orsaken ligger i webbläsaren eller grafikdrivrutinen, inte i din design, och dina sparade designer tas inte bort. Stäng andra flikar med 3D-innehåll och starta om webbläsaren, slå på maskinvaruacceleration, tillåt WebGL om en sekretessinställning eller ett tillägg blockerar det, och uppdatera webbläsaren och grafikdrivrutinen. En annan webbläsare är ett snabbt test.
+
+Mer: [När layerling känns långsamt](chapter:view-and-workplane#naer-layerling-kaenns-langsamt)
+
+## Importerade modeller
+
+### ”Förenkla nät” eller ”Gör exakt”: vilken ska jag välja?
+
+{{ui:editor.tool.simplify}} behåller en andel av trianglarna, så att en tung modell blir lättare; den förblir en mesh. {{ui:editor.tool.makeExact}} bygger om en modell som består av plan, cylindrar, koner och sfärer till en riktig CAD-kropp, så att avrundningar och fasningar följer rena kanter och en STEP-export får med sig riktiga ytor. Den tar upp till 400 000 trianglar; en figur eller en skanning förblir en mesh. För en stor teknisk del: förenkla först, med {{ui:simplify.keepEdges}} påslagen, och gör den sedan exakt.
+
+Mer: [Förenkla en importerad mesh](chapter:files-and-saving#foerenkla-en-importerad-mesh) och [Göra en importerad mesh exakt](chapter:files-and-saving#goera-en-importerad-mesh-exakt)
+
+### Varför misslyckas en skärning, eller varför är mitt nät ”inte vattentätt”?
+
+En kropp kan bara skäras när dess yta är sluten. Om en importerad mesh har glipor anger layerling vilken del det är och antalet öppna kanter, och utelämnar den. Små hål stänger det självt; större måste repareras i programmet som modellen kommer från eller i ett verktyg för reparation av mesh. Utskriftskontrollen visar vilken kropp som är öppen.
+
+Mer: [Kontrollera utskriften](chapter:printing#kontrollera-utskriften)
+
+### Hur importerar jag en SVG på rätt sätt?
+
+En SVG kommer in som en skisskropp, 4 mm hög, och dess punkter kan ändras i skissläget. Skriv in bredden i millimeter i importfönstret före importen; utan ett tal behåller den sin egen storlek. Konturer som korsar sig själva kan inte bli en solid; de utelämnas och räknas: slå ihop överlappande delar och slut konturerna i ritprogrammet, och importera sedan igen. Går konturerna inte att bygga till en exakt kropp kommer SVG-filen in som ett nät, och redigeraren säger det: ett nät har inga fyllningsinställningar och inget {{ui:nameTag.makeLayers}}.
+
+Mer: [Importera](chapter:files-and-saving#importera)
+
+### Hur får jag konturen eller silhuetten av en SVG i flera färger?
+
+En SVG i flera färger kommer in som en kropp per färg, så dess fyllning går inte att ställa in för alla på en gång. Markera alla dess delar och klicka på {{ui:camera.sketchFromOutline}} i vyfältet: deras gemensamma kontur sedd ovanifrån blir en ny skiss, och {{ui:sketch.finishSketch}} gör den till en kropp. I dess egenskaper utelämnar {{ui:prop.sketchSilhouette}} hålen, och {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} gör den till en yttre linje. De färgade delarna förblir som de är.
+
+Mer: [Importera](chapter:files-and-saving#importera)
+
+### Hur gör jag en ihålig importerad modell massiv?
+
+En modell som exporterats med vägg och tomt inre består av två ytor: det yttre och det inre skalet. Markera den och klicka på {{ui:inspector.separateParts}} (finns också i menyn med högerklick): det inre skalet blir en egen kropp. Markera det och radera det, så finns det yttre skalet kvar som en massiv kropp. Du behöver inte skära.
+
+Mer: [Dela upp delar](chapter:solids-and-holes#dela-upp-delar)
+
+## Avrundningar och fasningar
+
+### Hur rundar jag av hörnen på en låda eller platta?
+
+För en ny del tar du {{ui:shape.roundedBox}} från {{ui:library.section.basic}} i stället för {{ui:shape.box}}. {{ui:prop.cornerFillet}} i egenskaperna, eller punkten på modellen, ställer in radien för de fyra stående hörnen, och de förblir runda när du ändrar storleken. {{ui:prop.topBottomFillet}} rundar även kanterna upptill och nedtill; låt den stå på 0 för en platt platta. På en kropp som redan finns: markera den, klicka på {{ui:editor.tool.fillet}}, sedan på {{ui:edge.verticalEdges}}, ställ in storleken och klicka på {{ui:edge.apply}}.
+
+Mer: [Fasa och avrunda kanter](chapter:edges-and-hollowing#fasa-och-avrunda-kanter)
+
+### Varför går en avrundning inte att använda?
+
+Oftast är den för stor för platsen: den skulle gå in i de angränsande ytorna, eller så böjer kanten snävare än radien. En eller två millimeter mindre räcker ofta, och vid spetsiga vinklar behöver en avrundning mer plats än radien antyder. Om kanterna inte kan avrundas tillsammans tar du färre åt gången; kanten som är i vägen ritas röd. {{ui:edge.findLargest}} söker fram storleken åt dig.
+
+För yttre kanter finns det också en omväg: bygg en enkel form med samma kontur och samma mått, till exempel en låda eller en kapsel, fasa eller runda av den, lägg den exakt över din del, markera båda och klicka på {{ui:editor.tool.intersect}}. Bara det som båda har gemensamt blir kvar, så din del får samma kanter. På så sätt kan man bara ta bort material.
+
+Mer: [Fasa och avrunda kanter](chapter:edges-and-hollowing#fasa-och-avrunda-kanter)
+
+### Varför är mina avrundningar borta efter att jag ändrade skissen?
+
+Efter {{ui:inspector.editSketch}} byggs kroppen på nytt och får nya kanter. layerling lägger avrundningar och fasningar på nytt på de kanter som ligger där de gamla låg, så länge kroppen har lika många kanter som förut. Med ett hörn mer eller mindre utelämnas de, och meddelandet säger hur många. Ångra hämtar tillbaka allt.
+
+Mer: [Göra en kropp av skissen](chapter:sketches#goera-en-kropp-av-skissen)
+
+### Varför kan jag inte välja vissa kanter på en importerad modell?
+
+STL, OBJ och 3MF innehåller bara trianglar, och kantverktygen fungerar på mesh med upp till 4 000 trianglar. {{ui:editor.tool.makeExact}} gör en teknisk del till en riktig CAD-kropp, där ett borrhål har en enda rund kant som en avrundning kan följa. En STEP-fil har exakt geometri från början.
+
+Mer: [Göra en importerad mesh exakt](chapter:files-and-saving#goera-en-importerad-mesh-exakt)
+
+### Varför ligger kopiorna i ett cirkelmönster så långt från varandra?
+
+Ett cirkelmönster vrider kopiorna runt en mittpunkt, och delens avstånd till mittpunkten är radien. Har du inte angett någon rotationspunkt är mittpunkten mitt på plattan. En del som står vid sidan om mitten får därför en stor cirkel. För en tät ring sätter du {{ui:array.centerX}} och {{ui:array.centerY}} i mönstret till delens egen position, eller klickar på en yta på delen med {{ui:editor.tool.rotationPivot}} innan du öppnar mönstret.
+
+Mer: [Mönster: rad och cirkel](chapter:select-and-arrange#moenster-rad-och-cirkel)
+
+### Hur fasar eller avrundar jag öppningar på en kropp med ytstruktur eller ett tätt nät?
+
+{{ui:inspector.surfaceTexture}} gör om en form till ett tätt triangelnät över gränsen på 4 000 trianglar för {{ui:editor.tool.chamfer}} och {{ui:editor.tool.fillet}}, och {{ui:editor.tool.simplify}} ner till 4 000 trianglar skulle förstöra fina räfflor eller mönster. Lägg i stället på strukturen sist: dela upp gruppen, klicka på {{ui:inspector.surfaceRemove}} ([[Alt+X]]) för att få tillbaka den släta exakta formen, gruppera den med hålen, kör {{ui:editor.tool.chamfer}} eller {{ui:editor.tool.fillet}} på kanterna och lägg på {{ui:inspector.surfaceTexture}} igen på slutet (lämna {{ui:inspector.surfaceInside}} av eller välj bara ytterväggarna med {{ui:inspector.surfaceFacesPick}}). På ett importerat STL-nät sätter du en {{ui:shape.cylinder}} som hål i liv med öppningen med fasens höjd, slår på {{ui:inspector.keepProportions}} under {{ui:inspector.taper}}, gör {{ui:prop.topWidth}} dubbelt så mycket bredare än {{ui:prop.bottomWidth}} som fasen och grupperar för att skära en 45°-fas direkt i nätet.
+
+Mer: [En ytstruktur](chapter:shapes#en-ytstruktur) och [Fasa och avrunda kanter](chapter:edges-and-hollowing#fasa-och-avrunda-kanter)
+
+## Grupper, hål och storlekar
+
+### Varför blir hål ovala när jag sträcker ut en grupp?
+
+En grupp som får ny storlek sträcker ut allt i den, som om det vore ritat på gummi. Välj {{ui:inspector.groupResizeKeepParts}} under {{ui:inspector.groupResize}} i gruppens inställningar: delar som sträcker sig tvärs över gruppen sträcks ut, och hål och små delar behåller sin storlek och sitt avstånd till den närmaste sidan.
+
+Mer: [Ändra storlek på en grupp: behålla hål och små delar](chapter:solids-and-holes#aendra-storlek-pa-en-grupp-behalla-hal-och-sma-delar)
+
+### Varför förblir min cylinder rund när jag drar i en sida?
+
+En cylinder har bara en diameter, så varje handtag ändrar båda sidorna samtidigt, oavsett om {{ui:inspector.keepProportions}} är på eller av. För en oval markerar du cylindern och klickar på {{ui:inspector.makeEllipse}} i dess egenskaper: den blir en {{ui:shape.ellipse}}, samma kropp, vars längd och bredd du sedan ställer in var för sig. En cylinder med fas, avrundning eller vägg, eller en vriden eller grupperad, kan inte ändras så; ta {{ui:shape.ellipse}} från början för dem.
+
+Mer: [Formens inställningar](chapter:shapes#formens-instaellningar)
+
+### Varför misslyckas grupperingen, eller varför har resultatet glipor?
+
+Antingen är en del inte sluten, och då anger meddelandet vilken, eller så möts två delar nästan utan att röra vid varandra på riktigt. Dela upp gruppen, rikta in delarna exakt eller ändra en storlek eller en position lite, och gruppera igen. Mycket täta mesh över gränsen för att skära i importerade mesh slås inte ihop alls.
+
+Mer: [Gruppera](chapter:solids-and-holes#gruppera)
+
+### Varför försvann en del när jag grupperade?
+
+I en grupp skär hålen i varje solid kropp i gruppen som de rör vid. En del som hör hemma inuti ett hål, till exempel en bussning i ett borrhål, skärs också bort om du grupperar allt på en gång. Dela upp gruppen igen med [[Ctrl]]+[[Shift]]+[[G]], gruppera först kroppen med dess hål, markera sedan den gruppen tillsammans med delen och gruppera igen. Hålen i den första gruppen skär då bara i det som finns i den.
+
+Mer: [Gruppera](chapter:solids-and-holes#gruppera)
+
+### Varför kan jag inte lösa upp en grupp?
+
+Gruppen eller bunten är låst, eller så är formen låst (hänglåset eller skölden högst upp i inställningarna lyser och ett hänglås syns vid handtagen). Lås upp med [[Ctrl]]+[[L]] (eller [[Ctrl]]+[[Shift]]+[[L]] för formlåset), eller klicka på hänglåset eller skölden i inställningarna eller objektlistan; sedan fungerar {{ui:editor.tool.ungroup}} ([[Ctrl]]+[[Shift]]+[[G]]) och {{ui:inspector.separateParts}} igen.
+
+Om delning, skalning eller redigering av en grupp nekas med ett meddelande som anger en del inuti den har den delen låst form (dess sköld syns när du fäller ut gruppen i objektlistan). Markera gruppen och tryck [[Ctrl]]+[[Shift]]+[[L]] eller klicka på dess sköld för att låsa upp gruppen och alla formlåsta delar i den på en gång.
+
+Mer: [Gruppera](chapter:solids-and-holes#gruppera)
+
+### Hur ändrar jag en del inuti en grupp?
+
+Markera gruppen och tryck [[E]], eller dubbelklicka på den. Delarna ligger då var för sig och kan ändras; när du avslutar byggs gruppen upp igen. Avrundningar och fasningar som lagts på hela gruppen går förlorade när den byggs om.
+
+Mer: [Redigera en grupp](chapter:solids-and-holes#redigera-en-grupp)
+
+### Hur får jag tillbaka en enda del från ett tidigare läge?
+
+Öppna historikvyn, dra reglaget till det läge som fortfarande hade delen, klicka på delen och välj {{ui:historyView.bringBack}}. En kopia hamnar i den aktuella designen, som delen var och där den var, med tidpunkten i namnet.
+
+Mer: [Se bakåt: historikvyn](chapter:select-and-arrange#se-bakat-historikvyn)
+
+### Hur sätter jag ett hål i mitten av en triangel?
+
+{{ui:editor.tool.align}} centrerar efter ramen runt en form. På en triangel är mitten av den ramen inte den punkt som ligger lika långt från alla tre hörnen, och det är där en axel eller skruv ska sitta. För en {{ui:shape.polygon}} med tre lika långa sidor: centrera hålet med {{ui:editor.tool.align}} från vänster till höger och framifrån och bakåt, och flytta det sedan {{ui:prop.length}} delat med 6 mot den plana sida som går längs {{ui:prop.width}}. Gör det innan du vrider triangeln. De tre sidorna är lika långa när {{ui:prop.length}} är {{ui:prop.width}} gånger 0,866: med 30 mm bredd blir längden 25,98 mm, och hålet flyttas 4,33 mm.
+
+Mer: [Placera och anpassa former](chapter:shapes#laegga-till-en-form)
+
+### Hur hög blir en kropp från en skiss, och hur ändrar jag det?
+
+Det finns inget eget steg för att dra upp konturen. {{ui:sketch.extrude}} anger bara vad konturen ska bli, och {{ui:sketch.finishSketch}} bygger sedan kroppen 10 mm hög. Markera den och ändra {{ui:prop.height}} bland dess egenskaper, som för vilken annan form som helst.
+
+Mer: [Göra en kropp av skissen](chapter:sketches#goera-en-kropp-av-skissen)
+
+### Hur får jag en kant runt ett namn, som en offset i LightBurn?
+
+Markera texten och klicka på {{ui:nameTag.makeLayers}} överst i dess inställningar: bokstäverna ligger kvar överst och under dem ligger bredare lager i egna färger. Ställ in hur långt varje lager sticker ut utanför bokstäverna, ta bort lager med **–**, kryssa i {{ui:nameTag.noHoles}} för en botten utan öppningar och lägg till {{ui:nameTag.keyring}} vid behov. För andra kroppar gör {{ui:editor.tool.offset}} med {{ui:offset.sideways}} ikryssat bara konturen större och höjden blir kvar.
+
+Mer: [Lager och namnskyltar](chapter:text#lager-och-namnskyltar)
+
+### Hur får jag lika stora mellanrum mellan mina delar?
+
+Markera tre eller fler delar, tryck på [[L]] ({{ui:editor.tool.align}}) och klicka på den bredare punkten med ett streck på var sida, bredvid mittpunkten på en linje. Då är avståndet mellan intilliggande kanter lika stort överallt, även om delarna är olika stora; den första och den sista står kvar. Är den platta låda de står på också markerad och längre i den riktningen än alla delarna, blir avståndet till dess kanter lika stort. Vill du upprepa en del med ett avstånd som du skriver in, använd {{ui:editor.tool.array}}.
+
+Mer: [Lika mellanrum](chapter:select-and-arrange#lika-mellanrum)
+
+### Hur gör jag botten på en urholkad kropp tjockare än väggarna?
+
+{{ui:editor.tool.hollow}} ger väggarna och botten samma tjocklek. Urholka först kroppen, markera den sedan och öppna {{ui:faceTool.title}} i gruppen {{ui:editor.section.mirrorPattern}}, klicka på insidan av botten, välj {{ui:faceTool.direction.out}}, låt {{ui:faceTool.inset}} stå på 0 och ställ in {{ui:faceTool.depth}} på den extra tjockleken, till exempel 2 mm för en 4 mm tjock botten under 2 mm tjocka väggar. Klicka sedan på {{ui:faceTool.apply}}. Yttermåtten förblir som de är.
+
+Mer: [Dra ut eller trycka in en yta](chapter:select-and-arrange#dra-ut-eller-trycka-in-en-yta)
+
+### Hur väljer jag vilken halva vid delning som får tapparna?
+
+Med {{ui:split.connectors.plugs}}, {{ui:split.connectors.lip}} och {{ui:split.connectors.dovetail}} sitter tapparna, kanten eller fjädern alltid på halvan bakom snittplanets pil (minushalvan), och hålen, urtaget eller spåret hamnar i halvan som pilen pekar mot (plushalvan). Klicka på {{ui:split.swapSides}} i fönstret {{ui:split.title}} för att vända planet 180° på plats — halvorna byter roller utan att snittet flyttas.
+
+Mer: [Dela](chapter:solids-and-holes#dela)
+
+## Utskrift och export
+
+### STL, 3MF, OBJ eller STEP: vilken ska jag välja?
+
+Till skrivaren 3MF eller STL. 3MF behåller varje kropp som en del med namn och färg; STL är en enda mesh i en färg. OBJ har också med färger. STEP är för andra CAD-program: den innehåller den exakta geometrin med avrundningar och fasningar.
+
+Mer: [Exportera](chapter:files-and-saving#exportera)
+
+### Hur får jag in mina färger i slicern?
+
+Exportera 3MF. Varje kropp behåller sin färg, och en kropp som är målad i flera färger har målningen på sina ytor. Bambu Studio och OrcaSlicer frågar vid öppning hur färgerna ska fördelas på dina filament. Varje kropp kommer in med sin färgs filament, som du kan ändra i slicern; en kropp i flera färger har också sina ytor målade med sina filament, så att även OrcaSlicer och slicers som bygger på den tar med de färgerna. Exportfönstret visar färgerna under {{ui:export.colors.title}}, numrerade i den ordning slicern gör dem till filament 1, 2, 3 …: kommer färgerna ombytta i utskriften, kontrollera vilket filament varje nummer fick. Två nästan likadana färger blir ändå två filament; {{ui:export.colors.merge}} gör dem till en.
+Två valfria andra slår du ihop under {{ui:export.colors.combine}}: välj färgen som försvinner och den den blir. Så försvinner också en färg som du har målat över nästan överallt men vars sista fläckar ändå blev ett eget filament.
+
+Om din slicer, till exempel Creality Print, inte tar över färgerna från separata kroppar, markera alla delar, klicka på {{ui:editor.tool.group}}, slå på {{ui:inspector.multicolor}} ([[Shift+M]]) och exportera 3MF igen.
+
+Mer: [Måla i flera färger](chapter:shapes#mala-i-flera-faerger)
+
+### Mina delar passar inte i varandra. Hur mycket spelrum behöver de?
+
+Oftast 0,2 till 0,4 mm, beroende på skrivaren. Passningstestet mäter det: skriv ut den lilla plattan med sju hål, hitta det trängsta hålet där stiftet fortfarande går att vrida, och ange det värdet som din skrivares spel. Nya lock, laxstjärtar och gängor utgår sedan från det.
+
+Mer: [Skrivarens spel: passningstestet](chapter:printing#skrivarens-spel-passningstestet)
+
+### Varför säger layerling att en del inte får plats i skrivaren?
+
+Delen sticker ut över plattans kant eller är högre än vad skrivaren du har valt kan bygga. Det är bara ett tips och kan stängas. Välj din skrivare i inställningarna, eller dela en för stor del med {{ui:editor.tool.split}}.
+
+Mer: [När något inte får plats](chapter:printing#naer-nagot-inte-far-plats)
+
+### Varför hänger hål i sidan av en utskrift ned upptill?
+
+Ett liggande hål måste överbryggas upptill, och där hänger filamentet ned. Ett hål med en spets upptill undviker det, eftersom varje lager vilar på lagret under. För ett enstaka hål lägger du till formen {{ui:shape.teardrop}}, gör den till ett hål och grupperar den med delen. För många hål öppnar du {{ui:holePattern.title}} och väljer {{ui:holePattern.form.teardrop}} under {{ui:holePattern.form}}.
+
+Mer: [Dropphål](chapter:threads-and-mechanics#dropphal)
+
+## Om layerling
+
+### Hur byggs layerling, och vad kostar det?
+
+layerling utvecklas på heltid, varje dag, tillsammans med AI-agenter. En agent bygger en ändring, andra agenter granskar den oberoende av varandra, försöker hitta fel och testar den, och sedan går den tillbaka till den första för att rättas. Det går fram och tillbaka genom många varv, och varje varv tar lång tid, eftersom varje steg kontrolleras ordentligt innan något går ut. Moduler som andra har bidragit med till layerling går igenom exakt samma kontroller, och det gör även rapporter och pull requests från användare: AI:n arbetar med allt detta.
+
+layerling är gratis, kräver inget konto och kommer att förbli gratis. Att göra det är däremot inte gratis: AI-agenterna bakom kostar mycket pengar varje månad, och layerling är ett heltidsjobb som också måste gå att leva på. En [liten donation](support:) hjälper till att betala för allt detta: AI-arbetet, servern och utvecklarens tid.
+
+Mer: [Köra själv](chapter:offline-and-install#koera-sjaelv)
+
+### Är layerling gratis, och får jag sälja det jag designar med det?
+
+layerling är fri programvara under licensen AGPL-3.0, utan konto. Licensen gäller programmet: den som ändrar layerling och erbjuder det till andra via ett nätverk måste också erbjuda källkoden. Den ställer inga villkor för modellerna du gör. Typsnitt och modeller som du importerar behåller sina egna licenser.
+
+Om du vill stötta projektet hjälper en [liten donation](support:) till med kostnaderna för server och utveckling. Den är frivillig, och ingenting i layerling är beroende av den.
+
+Mer: [Köra själv](chapter:offline-and-install#koera-sjaelv)
+
+### Kan jag använda layerling med en skolklass?
+
+Ja. På layerling.com eller installerad som offlineapp sätter en klass igång utan konton eller inloggning; {{ui:workspace.simpleMode}} (`?mode=simple`) smalnar av verktygsfältet för yngre elever, {{ui:workspace.classicLook}} matchar Tinkercads rutnät och ljussättning, och `.lyl`-startfiler kan innehålla [anteckningar](chapter:measuring-and-notes#notes) steg för steg samt [{{ui:editor.attachments}}](chapter:files-and-saving#attachments). Om du kör layerling på egen server i skolans nätverk eller i molnet ser `LAYERLING_SHARED_PROJECTS_DIR` tillsammans med `LAYERLING_NEW_DESIGNS_ON_SERVER=always` till att alla designer sparas på servern, eleverna kan öppna mallar via {{ui:dashboard.openCopy}}, och `LAYERLING_USER_HEADER` bakom Basic Auth eller skolans SSO isolerar varje elev i `.users/<user>/` på servern.
+
+Mer: [Använda layerling i skolor och klassrum](chapter:offline-and-install#using-layerling-in-schools-and-classes)
+
+### Hur rapporterar jag ett fel eller önskar något?
+
+{{ui:editor.bugReport}} i sidfoten sparar en ZIP-fil med designen och en kort text om version och webbläsare; ingenting personligt finns i den. Bifoga den i forumet eller i diskussionerna på GitHub. Frågor och önskemål är välkomna på båda ställena.
+
+Mer: [Rapportera ett fel](chapter:files-and-saving#rapportera-ett-fel) och [Hjälp och återkoppling](chapter:offline-and-install#hjaelp-och-aterkoppling)
+
+### Var kan jag ladda ner layerlings logotyp?
+
+Bildmärket, ordmärket för ljusa och mörka bakgrunder och appikonen finns som SVG, transparent PNG och samlat i en ZIP-fil på [logotypsidan](/logos.html?lang=sv). Använd dem gärna i videor, guider, artiklar eller foruminlägg om layerling.
+
+Mer: [Hjälp och återkoppling](chapter:offline-and-install#hjaelp-och-aterkoppling)

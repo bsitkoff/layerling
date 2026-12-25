@@ -42,7 +42,7 @@ import type { PlacementPoint, PlacementWorkplane } from "@/lib/placementWorkplan
 import { mcpShapeSummary } from "@/lib/editorMcpSummary";
 import { dedupeProjectAssets } from "@/lib/projectAssets";
 import { displayShapeName } from "@/lib/shapeCatalog";
-import { packBackup, unpackBackup } from "@/lib/projectBackup";
+import { loadProgramPart } from "@/lib/lazyPanel";
 import { dropBackupTarget, pickBackupTarget, writeBackupTarget } from "@/lib/lylFileAccess";
 import { CUSTOM_SHAPE_FOLDER_DEPTH, FOLDER_PATH_SEPARATOR, folderAncestry, folderPathName, joinFolderPath, parentFolderPath } from "@/lib/customShapeFolders";
 import { storeFolderNameProblem } from "@/lib/storeFolderName";
@@ -224,14 +224,17 @@ export function useCustomShapes(options: CustomShapesOptions) {
    * after the ones already here (so numbered on from them), all in one undo step.
    */
   const addInsertedBodies = (assets: ProjectAsset[], placed: { shapes: WorkplaneShape[]; notes: WorkplaneNote[]; dropped: number }, message: string) => {
+    // The History view takes no new bodies: refused before the source files are added, which nothing would take back,
+    // and said as an error, so "Insert into this design" does not report the bodies as in (Antigravity round 34).
+    if (historyViewStateRef.current) throw new Error(t("status.historyViewBlocksEdits"));
     if (assets.length > 0) {
       const nextAssets = dedupeProjectAssets([...projectAssetsRef.current, ...assets]);
       projectAssetsRef.current = nextAssets;
       setProjectAssets(nextAssets);
     }
-    if (placed.notes.length > 0 && !historyViewStateRef.current) notesRef.current = [...notesRef.current, ...placed.notes];
+    if (placed.notes.length > 0) notesRef.current = [...notesRef.current, ...placed.notes];
     commitShapes([...shapesRef.current, ...placed.shapes], placed.shapes.map((shape) => shape.id), message);
-    if (placed.dropped > 0 && !historyViewStateRef.current) setNotice(t("status.noteLimitReached", { count: NOTE_COUNT_LIMIT }));
+    if (placed.dropped > 0) setNotice(t("status.noteLimitReached", { count: NOTE_COUNT_LIMIT }));
     return placed.shapes;
   };
 
@@ -251,6 +254,10 @@ export function useCustomShapes(options: CustomShapesOptions) {
    */
   const insertDesignFile = useCallback(async (file: File) => {
     const sourceProjectId = projectInfoRef.current.projectId;
+    if (historyViewStateRef.current) {
+      setNotice(t("status.historyViewBlocksEdits"));
+      return false;
+    }
     setNotice(t("status.validatingFile", { name: file.name }), true);
     try {
       const restored = await importLylProject(await file.arrayBuffer());
@@ -382,17 +389,29 @@ export function useCustomShapes(options: CustomShapesOptions) {
       });
       return;
     }
-    const entries = await customShapesBackupEntries();
-    const count = entries.length - 1;
-    if (count <= 0) {
+    let count = 0;
+    try {
+      const entries = await customShapesBackupEntries();
+      count = entries.length - 1;
+      if (count <= 0) {
+        await dropBackupTarget(target);
+        setNotice(t("status.myShapesNoneToBackUp"));
+        return;
+      }
+      // The ZIP code loads when a backup is made, not with the editor (Antigravity round 22, review round 1).
+      const { packBackup } = await loadProgramPart(() => import("@/lib/projectBackup"));
+      const zipped = packBackup(entries);
+      const buffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;
+      await writeBackupTarget(target, new Blob([buffer], { type: "application/zip" }), async (name, blob) => {
+        await downloadBlob(name, blob);
+        return true;
+      });
+    } catch (error) {
+      // The file picked first is empty yet: it goes again, so no ZIP of nothing stays behind (round 23).
       await dropBackupTarget(target);
-      setNotice(t("status.myShapesNoneToBackUp"));
-      return;
+      throw error;
     }
-    const zipped = packBackup(entries);
-    const buffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;
-    await writeBackupTarget(target, new Blob([buffer], { type: "application/zip" }), downloadBlob);
-    setNotice(t("status.myShapesBackedUp", { count }));
+    setNotice(t(count === 1 ? "status.myShapesBackedUpOne" : "status.myShapesBackedUp", { count }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
@@ -431,7 +450,9 @@ export function useCustomShapes(options: CustomShapesOptions) {
         added += fromBackup.added;
         skipped += fromBackup.skipped;
         await refreshMyShapes();
-        const loose = fromBackup.added + fromBackup.skipped + fromBackup.unlisted.length > 0 ? fromBackup.unlisted : unpackBackup(bytes);
+        const loose = fromBackup.added + fromBackup.skipped + fromBackup.unlisted.length > 0
+          ? fromBackup.unlisted
+          : (await loadProgramPart(() => import("@/lib/projectBackup"))).unpackBackup(bytes);
         if (loose.length === 0 && fromBackup.added + fromBackup.skipped === 0) failures.push(file.name);
         for (const entry of loose) {
           try {

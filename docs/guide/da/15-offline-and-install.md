@@ -7,6 +7,8 @@ summary: Start layerling som et almindeligt program, også uden netværk, og hvo
 
 layerling kan installeres som et almindeligt program. Det får så et ikon og sit eget vindue, uden en adresselinje. Efter det første besøg starter det også **uden internet**. Dine designs bliver på din computer. Det er værd at installere: Appen starter hurtigere, fordi den ikke skal hentes igen hver gang, den virker uden internet og aflaster serveren. Du mister ingenting, for layerling fortæller dig stadig, når der kommer en ny version. Det beskytter også dine designs: Safari på Mac, iPhone og iPad sletter de gemte data fra et websted, der ikke har været besøgt i syv dage, men ikke fra en installeret app.
 
+Første gang gemmer layerling sin offlinekopi (ca. 100 MB) i baggrunden. Så snart den er færdig, viser et kort nederst til højre {{ui:offlineReady.title}}. Vent på det, før du afbryder forbindelsen første gang.
+
 På startsiden vises et tip med {{ui:installHint.install}} hvis din browser kan gøre det. Ellers:
 
 - **Chrome og Edge:** Klik installer-ikonet til højre for adresselinjen, eller vælg "Installér som app" i browsermenuen.
@@ -30,6 +32,8 @@ Når layerling er åben i flere faner, holder de øje med hinanden: hvis en ande
 
 Du sætter sproget øverst til højre, tysk eller engelsk. Farveskemaet ved siden af tilbyder {{ui:theme.short.system}} (følger operativsystemet), {{ui:theme.short.light}}, {{ui:theme.short.dark}} og {{ui:theme.short.graphite}}, en neutral mørkegrå.
 
+Har du kun brug for få, beholder {{ui:common.languageChoose}} nederst på listen kun dem, du sætter flueben ved; {{ui:common.languageShowAll}} henter dem alle tilbage.
+
 ## Kør det selv
 
 layerling er fri software (AGPL-3.0) og kan køres på din egen computer eller server, for eksempel i et værksted, en klub eller en skole. Der er flere måder, beskrevet i [README på GitHub](https://github.com/henmedia/layerling/blob/main/README.md#getting-started):
@@ -39,6 +43,15 @@ layerling er fri software (AGPL-3.0) og kan køres på din egen computer eller s
 - **Statisk eksport:** Resultatet er almindelige filer som enhver webserver kan servere. De hører hjemme ved roden af en adresse (`https://layerling.eksempel.dk/` eller `http://192.168.0.5:8080/`), ikke i en undermappe og ikke åbnet fra disk; README har trinnene. Med en skrivbar mappe `store` ved siden af `index.html` og PHP på serveren bliver det også den delte lagring for designs.
 
 MCP-broen for AI-assistenter findes kun i udviklingsserveren eller i en kopi, du selv hoster og slår den til i, se [Byg med en AI](chapter:ai-with-mcp).
+
+## Brug af layerling på skoler og i undervisningen
+
+layerling kræver hverken konto eller registrering, så en klasse kan gå i gang med det samme i browseren eller i den installerede offline-app. Indbyggede klassekoder, elevlogins eller tjeklister for gennemførte øvelser er med vilje ikke en del af layerling, men indstillingerne og servermulighederne dækker typiske opsætninger i klasseværelset:
+
+- **Velkendt betjening og en fokuseret værktøjslinje:** {{ui:workspace.classicLook}} sætter det hvide arbejdsplan, millimetergitteret, kantlinjerne og lyset oppefra, som man kender fra Tinkercad, og {{ui:workspace.selectBeforeMoving}} forhindrer utilsigtede træk. Til yngre klasser reducerer {{ui:workspace.simpleMode}} (et link der slutter på `?mode=simple`, eller `LAYERLING_SIMPLE_MODE=always` på en server) båndet og formbiblioteket til kerneværktøjerne, gør knapperne større og fjerner eksterne links fra startsiden. På en server, I selv hoster, kan `LAYERLING_EDITOR_PROFILE` tilpasse enkelte værktøjer i båndet og standardværdier pr. klasse.
+- **Startdesigns og opgavebeskrivelser:** En `.lyl`-fil rummer ikke kun 3D-legemerne og deres historik, men også fastgjorte [noter](chapter:measuring-and-notes) på arbejdsplanet eller på dele samt [{{ui:editor.attachments}}](chapter:files-and-saving) (arbejdsark som `.md`, `.txt`, billeder eller PDF). Udlevér en delvist færdig `.lyl`-startfil, som eleverne åbner, eller læg den i en delt servermappe, hvor eleverne vælger {{ui:dashboard.openCopy}}, så alle arbejder videre i deres egen kopi uden at ændre skabelonen.
+- **Central lagring på et skolenetværk eller en server:** På delte computere i et faglokale, hvor browserlageret nulstilles, eller hvor eleverne skifter plads, kan I køre layerling med `LAYERLING_SHARED_PROJECTS_DIR` og `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (se [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)), så {{ui:dashboard.newOnServer}} forbliver låst slået til, og hvert design gemmes som en `.lyl`-fil på serveren.
+- **Separate mapper pr. elev og overblik for læreren:** På et betroet lokalnetværk i klassen gør undermapper pr. klasse eller elev i den delte servermappe det muligt for læreren at åbne ethvert design direkte fra startsiden, når nogen har brug for hjælp. Hvor eleverne skal logge ind og kun må se deres egne filer, sættes en godkendende reverse proxy (HTTP Basic Auth eller skolens SSO som Authelia, oauth2-proxy eller Cloudflare Access) foran layerling med `LAYERLING_USER_HEADER`: hver elev får en isoleret `.users/<user>/`-mappe, mens læreren kan gennemse, kopiere filer ind i eller åbne enhver `.users/<user>/*.lyl`-fil fra servermappen.
 
 ## Hjælp og feedback
 

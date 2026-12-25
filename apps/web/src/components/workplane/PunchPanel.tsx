@@ -1,6 +1,7 @@
 "use client";
 
 import { GuideHelpLink } from "@/components/GuideHelpLink";
+import { NoticeHelpLink } from "@/components/NoticeHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
 import { ArrowLeftRight, Check, LoaderCircle, X } from "lucide-react";
 import { EdgeModifierSlider } from "@/components/workplane/EdgeModifierPanel";
@@ -20,6 +21,8 @@ const PUNCH_STEP = 0.05;
 export function PunchPanel({
   punchName,
   targetName,
+  punchColor,
+  targetColor,
   axis,
   clearance,
   workspace,
@@ -33,6 +36,8 @@ export function PunchPanel({
 }: {
   punchName: string;
   targetName: string;
+  punchColor?: string;
+  targetColor?: string;
   axis: SectionPlaneAxis;
   clearance: number;
   workspace: WorkplaneWorkspaceSettings;
@@ -66,9 +71,15 @@ export function PunchPanel({
       </div>
 
       <div className="edge-modifier-field tool-roles">
-        <span>{t("punch.punch")}: <strong>{punchName}</strong></span>
-        <span>{t("punch.target")}: <strong>{targetName}</strong></span>
-        <button type="button" className="secondary" disabled={busy} onClick={onSwap}>
+        <span className="tool-role-row">
+          <span className="outliner-swatch" style={punchColor ? { backgroundColor: punchColor } : undefined} aria-hidden="true" />
+          <span>{t("punch.punch")}: <strong>{punchName}</strong></span>
+        </span>
+        <span className="tool-role-row">
+          <span className="outliner-swatch" style={targetColor ? { backgroundColor: targetColor } : undefined} aria-hidden="true" />
+          <span>{t("punch.target")}: <strong>{targetName}</strong></span>
+        </span>
+        <button type="button" className="secondary" disabled={busy} title={t("punch.swapTooltip")} onClick={onSwap}>
           <ArrowLeftRight size={16} /> {t("punch.swap")}
         </button>
       </div>
@@ -106,7 +117,7 @@ export function PunchPanel({
       />
       <span className="shell-openings-summary">{t("punch.clearanceHint")}</span>
 
-      {error ? <div className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)}</div> : null}
+      {error ? <div className="edge-modifier-error" role="alert">{cadModifierUserErrorMessage(error)} <NoticeHelpLink message={cadModifierUserErrorMessage(error)} /></div> : null}
       <div className="edge-modifier-footer">
         <button type="button" className="secondary" onClick={onCancel}>{t("common.cancel")}</button>
         <button type="button" className="primary" disabled={busy} onClick={onApply}>

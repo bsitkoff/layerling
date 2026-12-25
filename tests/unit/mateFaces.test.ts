@@ -134,6 +134,28 @@ describe("Centre the faces (Discussion #2168)", () => {
     expect([other.x, other.y, other.z]).toEqual([42, 2, 2]);
   });
 
+  it("keeps two faces apart that only meet in a corner", () => {
+    // Two 10 x 10 squares in one plane, corner to corner at (10, 2, 10).
+    const cornerVertices: Array<[number, number, number]> = [
+      [0, 2, 0], [10, 2, 0], [10, 2, 10], [0, 2, 10],
+      [10, 2, 10], [20, 2, 10], [20, 2, 20], [10, 2, 20],
+    ];
+    const first = faceCentre(cornerVertices, faces, { x: 2, y: 2, z: 3 }, up)!;
+    expect([first.x, first.y, first.z]).toEqual([5, 2, 5]);
+    const second = faceCentre(cornerVertices, faces, { x: 18, y: 2, z: 17 }, up)!;
+    expect([second.x, second.y, second.z]).toEqual([15, 2, 15]);
+  });
+
+  // Issue #2173: a face also hangs together over a side that a corner of the other splits, as the Face tool takes it.
+  it("takes in a tab whose corners lie on the face's edge, though they share no corner", () => {
+    // A 10 x 10 top, and under its edge a 2 x 5 tab whose corners lie a thousandth off that edge: the outline round
+    // both is 130 mm².
+    const tabCorners: Array<[number, number, number]> = [[0, 0, 0], [0, 0, 10], [10, 0, 10], [10, 0, 0], [4, 0, -5], [4, 0, -0.001], [6, 0, -0.001], [6, 0, -5]];
+    const middle = faceCentre(tabCorners, [[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]], { x: 5, y: 0, z: 5 }, up)!;
+    expect(middle.x).toBeCloseTo(5, 6);
+    expect(middle.z).toBeCloseTo(265 / 78, 6);
+  });
+
   it("finds nothing where no face of that plane and direction lies", () => {
     expect(faceCentre(vertices, faces, { x: 1, y: 7, z: 1 }, up)).toBeNull();
     expect(faceCentre(vertices, faces, { x: 1, y: 2, z: 1 }, { x: 0, y: -1, z: 0 })).toBeNull();
