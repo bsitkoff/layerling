@@ -3,8 +3,10 @@
 import { DEFAULT_STENCIL_BRIDGES, MAX_BRIDGE_COUNT, normalizedStencilBridges, type StencilBridgeOptions } from "@/lib/stencilBridges";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
+import { DrawingDimensionsWindow, type DrawingDimensionSource } from "@/components/workplane/DrawingDimensionsWindow";
 import { ArchiveRestore, CloudUpload, Download, Send, EyeOff, FilePlus2, FolderOpen, ImagePlus, Info, Server, X, RotateCcw } from "lucide-react";
 import { OPEN_FILE_BACKUPS_EVENT } from "@/lib/fileBackups";
+import { similarColorPairs } from "@/lib/exportColors";
 import { DRAWING_INFO_MAX_LENGTH, drawingPrintPaper, readDesignDrawingInfo, readDrawingPrintPaper, readDrawnBy, writeDesignDrawingInfo, writeDrawingPrintPaper, writeDrawnBy, type DesignDrawingInfo, type DrawingInfo, type DrawingPrintPaper } from "@/lib/drawingInfo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -14,7 +16,7 @@ import { AttachmentsPanel } from "./AttachmentsPanel";
 import { ServerDesignPicker } from "./ServerDesignPicker";
 import { DEFAULT_INFILL_PERCENT, DEFAULT_PRINT_MATERIAL, DEFAULT_WALLS, INFILL_CHOICES, PRINT_MATERIALS, WALL_CHOICES, normalizeInfillPercent, normalizePrintMaterial, normalizeWalls, printEstimateWithInfill, type PrintMaterial } from "@/lib/printEstimate";
 import { type EditorHistoryExportLimit } from "@/lib/editorHistory";
-import { isUntitledName, projectExportFileName, suggestedExportName, stlNameAsksForNewFile } from "@/lib/exportNames";
+import { exportNameAsksForNewFile, exportNameWithoutEnding, isUntitledName, projectExportFileName, suggestedExportName } from "@/lib/exportNames";
 import { DEFAULT_IMPORT_COLOR, readImportColor, readImportSvgSize, readKeepMeshPosition, readKeepSvgPage, setImportSvgSize, storeImportColor, storeKeepMeshPosition, storeKeepSvgPage } from "@/lib/importPreferences";
 import { lylFileAccessSupported } from "@/lib/lylFileAccess";
 import { hostAcceptsFile, type EmbedHost } from "@/lib/embedHost";
@@ -45,25 +47,33 @@ export function TopActionPanel({
   scopeLabel,
   selectionLeavesOut,
   plateScope,
+  keepOverlaps,
   onSelectAll,
   onlyHoles,
   hiddenCount = 0,
+  exportColors = [],
+  onMergeExportColors,
+  onReplaceExportColor,
   estimateShapes,
   onEstimatePrint,
   onClose,
   onExport,
-  stlFileName = null,
+  linkedFileNames = null,
+  linkedRequestedNames = null,
   onExportLyl,
   lylSelectedCount = 0,
   onExportStep,
   onExportDrawing,
   drawingExporting,
   drawingProjectId = null,
+  onLoadDrawingViews,
+  drawingSourceKey,
   onExportImage,
   sharedProjectsEnabled,
   sendTarget = null,
   lylExporting,
   stepExporting,
+  fileExporting = false,
   onImportFiles,
   onPickFile,
   onPickProjectFile,
@@ -87,18 +97,30 @@ export function TopActionPanel({
   /** Set when a selection is exported that leaves out visible bodies: how many are selected, how many are visible. */
   selectionLeavesOut?: { selected: number; total: number } | null;
   /** With several build plates and nothing selected (#456): what to write - all plates, one file per plate, or one plate. */
+  /** "Keep overlapping bodies as they are" for STL, 3MF and OBJ (#2489). */
+  keepOverlaps?: { value: boolean; onChange: (value: boolean) => void } | null;
   plateScope?: { plates: readonly string[]; /** Each plate's own name, "" without one: what a plate's file is called (#1860). */ names?: readonly string[]; value: "all" | "each" | number; onChange: (value: "all" | "each" | number) => void } | null;
   onSelectAll?: () => void;
   onlyHoles?: boolean;
   /** Ausgeblendete Teile, die der Export auslaesst - gesagt, bevor er laeuft. */
   hiddenCount?: number;
+  /** The colours of a 3MF in the order the slicer turns them into filaments 1, 2, 3 ... (exportColorOrder). */
+  exportColors?: readonly string[];
+  /** Makes two colours that look nearly alike one, so they print with one filament; left out where nothing can change. */
+  onMergeExportColors?: (a: string, b: string) => void;
+  /**
+   * Gives every body, part and paint stroke of one colour another, any two (Discussion #2210): a leftover of a colour
+   * painted over almost everywhere, a few hidden triangles, still became a filament of its own.
+   */
+  onReplaceExportColor?: (from: string, to: string) => void;
   /** Was exportiert wuerde - daraus Volumen, Gewicht und Filament. */
   estimateShapes: readonly WorkplaneShape[];
   onEstimatePrint: (shapes: readonly WorkplaneShape[]) => Promise<ExportSolidVolume>;
   onClose: () => void;
   onExport: (format: DirectExportFormat, exportName: string, chooseFile?: boolean, svgView?: SvgExportView, destination?: ExportDestination, bridges?: StencilBridgeOptions | null) => void;
-  /** The STL file this design exports into, once one was chosen (Chrome and Edge). */
-  stlFileName?: string | null;
+  /** The STL and 3MF files this design exports into, once one was chosen (Chrome and Edge). */
+  linkedFileNames?: { stl: string | null; "3mf": string | null } | null;
+  linkedRequestedNames?: { stl: string | null; "3mf": string | null } | null;
   onExportLyl: (exportName: string, historyLimit: LylHistoryLimit, target?: LylExportTarget, selectedOnly?: boolean) => void;
   /** How many objects are selected for the .lyl's "Selected only" choice; 0 offers only the whole design. */
   lylSelectedCount?: number;
@@ -107,12 +129,18 @@ export function TopActionPanel({
   drawingExporting: boolean;
   /** The design whose drawing number and revision the 2D tab shows and keeps (forum, Lofo). */
   drawingProjectId?: string | null;
+  /** The views the 2D export would draw now, for picking dimensions on them (forum, Lofo 628562). */
+  onLoadDrawingViews?: () => Promise<DrawingDimensionSource>;
+  /** Changes when what the export draws changes: the dimension window draws the views again. */
+  drawingSourceKey?: unknown;
   onExportImage: (exportName: string, options: ViewImageOptions, destination?: ExportDestination) => void;
   sharedProjectsEnabled: boolean;
   /** The app that frames the editor, once it has said who it is (Discussion #2144): a target next to the download. */
   sendTarget?: EmbedHost | null;
   lylExporting: boolean;
   stepExporting: boolean;
+  /** A direct export (STL, 3MF, OBJ, SVG, DXF) is being made: the export buttons wait for it. */
+  fileExporting?: boolean;
   onImportFiles: (files: FileList | File[]) => void;
   onPickFile: () => void;
   onPickProjectFile: () => void;
@@ -132,6 +160,8 @@ export function TopActionPanel({
 }) {
   const [serverDesignsOpen, setServerDesignsOpen] = useState(false);
   const [keepSvgPage, setKeepSvgPage] = useState(false);
+  const [combineFrom, setCombineFrom] = useState("");
+  const [combineTo, setCombineTo] = useState("");
   useEffect(() => setKeepSvgPage(readKeepSvgPage()), []);
   const [keepMeshPosition, setKeepMeshPosition] = useState(false);
   const [importColor, setImportColor] = useState(DEFAULT_IMPORT_COLOR);
@@ -166,6 +196,9 @@ export function TopActionPanel({
     setDrawingInfo(next);
     writeDesignDrawingInfo(drawingProjectId, next);
   };
+  // The window to put dimensions of one's own on the drawing; they belong to the design like the number.
+  const [dimensionsOpen, setDimensionsOpen] = useState(false);
+  const dimensionCount = drawingInfo.dimensions?.length ?? 0;
   const [svgView, setSvgView] = useState<SvgExportView>("silhouette");
   const [dxfView, setDxfView] = useState<DxfExportView>("silhouette");
   // Stencil bridges for the parts a cut would let fall out (the middle of an "o"): off unless asked for.
@@ -356,9 +389,13 @@ export function TopActionPanel({
     : exportFormat === "drawing" ? drawingFormat
     : plateScope?.value === "each" && (exportFormat === "stl" || exportFormat === "3mf" || exportFormat === "obj") ? "zip"
     : exportFormat;
+  // The STL or 3MF file the design writes into while that format is chosen, and with it "Save as…". A ZIP of plates is a download.
+  const linkedSlicerFormat = (exportFormat === "stl" || exportFormat === "3mf") && writtenExtension === exportFormat ? exportFormat : null;
+  const linkedFileName = linkedSlicerFormat ? linkedFileNames?.[linkedSlicerFormat] ?? null : null;
+  const linkedRequestedName = linkedSlicerFormat ? linkedRequestedNames?.[linkedSlicerFormat] ?? null : null;
   const sendsToHost = sendTarget !== null && writtenExtension !== null && hostAcceptsFile(sendTarget, `file.${writtenExtension}`);
   const runSelectedExport = (destination: ExportDestination = "download") => {
-    if (drawingExporting || stepExporting || lylExporting) return;
+    if (drawingExporting || stepExporting || lylExporting || fileExporting) return;
     // The fields as they stand go with the export, also for a design that has no place to keep them yet.
     if (exportFormat === "drawing") onExportDrawing(exportName, drawingFormat, destination, { ...drawingInfo, drawnBy }, printPaper);
     else if (exportFormat === "step") onExportStep(exportName, destination);
@@ -560,7 +597,7 @@ export function TopActionPanel({
                 onChange={(event) => setExportName(event.target.value)}
                 onFocus={(event) => event.currentTarget.select()}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting) runSelectedExport();
+                  if (event.key === "Enter" && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting && !fileExporting) runSelectedExport();
                 }}
               />
               <span>.{exportFormat === "drawing" ? drawingFormat : exportFormat}</span>
@@ -637,6 +674,25 @@ export function TopActionPanel({
                 </label>
                 <p className="export-drawing-info-hint">{t("export.drawing.infoHint")}</p>
               </div>
+              {onLoadDrawingViews ? (
+                <div className="export-drawing-dimensions" data-help-section="drawingExport">
+                  <button type="button" className="export-shared-button" data-testid="drawing-dimensions-open" disabled={shapeCount === 0} onClick={() => setDimensionsOpen(true)}>
+                    {t("export.drawing.dimensions")}
+                  </button>
+                  <span className="export-drawing-info-hint">
+                    {dimensionCount ? t("export.drawing.dimensionsCount", { count: dimensionCount }) : t("export.drawing.dimensionsHint")}
+                  </span>
+                </div>
+              ) : null}
+              {dimensionsOpen && onLoadDrawingViews ? (
+                <DrawingDimensionsWindow
+                  load={onLoadDrawingViews}
+                  sourceKey={drawingSourceKey}
+                  dimensions={drawingInfo.dimensions ?? []}
+                  onChange={(dimensions) => changeDrawingInfo({ dimensions })}
+                  onClose={() => setDimensionsOpen(false)}
+                />
+              ) : null}
             </section>
           ) : null}
 
@@ -671,6 +727,61 @@ export function TopActionPanel({
             </section>
           ) : null}
 
+          {exportFormat === "3mf" && exportColors.length > 1 ? (
+            <section className="export-setting-section export-colors-section" data-help-section="exporting">
+              <div className="export-section-heading">
+                <div>
+                  <strong>{t("export.colors.title")}</strong>
+                  <span>{t("export.colors.hint", { count: exportColors.length })}</span>
+                </div>
+              </div>
+              <ol className="export-color-list">
+                {exportColors.map((color, index) => (
+                  <li key={color} title={color}>
+                    <span className="export-color-number">{index + 1}</span>
+                    <span className="export-color-swatch" style={{ background: color }} aria-hidden="true" />
+                    <span className="export-color-code">{color}</span>
+                  </li>
+                ))}
+              </ol>
+              {/* Two colours nearly alike become two filaments all the same: five colours on a printer with four heads. */}
+              {similarColorPairs(exportColors).map(([a, b]) => (
+                <div key={`${a}-${b}`} className="export-holes-only-warning export-color-similar" role="status">
+                  <span>{t("export.colors.similar", { a, b })}</span>
+                  {onMergeExportColors ? (
+                    <button type="button" className="export-select-all-button" onClick={() => onMergeExportColors(a, b)}>{t("export.colors.merge")}</button>
+                  ) : null}
+                </div>
+              ))}
+              {onReplaceExportColor ? (
+                <div className="export-color-combine" title={t("export.colors.combineHint")}>
+                  <span>{t("export.colors.combine")}</span>
+                  <select aria-label={t("export.colors.combineFrom")} value={exportColors.includes(combineFrom) ? combineFrom : ""} onChange={(event) => setCombineFrom(event.target.value)}>
+                    <option value="">{t("export.colors.pick")}</option>
+                    {exportColors.map((color, index) => <option key={color} value={color}>{`${index + 1}  ${color}`}</option>)}
+                  </select>
+                  <span aria-hidden="true">→</span>
+                  <select aria-label={t("export.colors.combineTo")} value={exportColors.includes(combineTo) ? combineTo : ""} onChange={(event) => setCombineTo(event.target.value)}>
+                    <option value="">{t("export.colors.pick")}</option>
+                    {exportColors.filter((color) => color !== combineFrom).map((color) => <option key={color} value={color}>{`${exportColors.indexOf(color) + 1}  ${color}`}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    className="export-select-all-button"
+                    disabled={!exportColors.includes(combineFrom) || !exportColors.includes(combineTo) || combineFrom === combineTo}
+                    onClick={() => {
+                      onReplaceExportColor(combineFrom, combineTo);
+                      setCombineFrom("");
+                      setCombineTo("");
+                    }}
+                  >
+                    {t("export.colors.merge")}
+                  </button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           {exportsBodies && plateScope ? (
             <section className="export-setting-section export-plate-scope">
               <label>
@@ -688,7 +799,22 @@ export function TopActionPanel({
                   {plateScope.plates.map((label, index) => <option key={index} value={String(index)}>{label}</option>)}
                 </select>
               </label>
-              <p className="export-plate-scope-hint">{t("export.platesHint")}</p>
+              <p className="export-plate-scope-hint">{t("export.platesHint")}{exportFormat === "3mf" ? ` ${t("export.platesArrange")}` : ""}</p>
+            </section>
+          ) : null}
+
+          {keepOverlaps && (exportFormat === "stl" || exportFormat === "3mf" || exportFormat === "obj") ? (
+            <section className="export-setting-section export-keep-overlaps">
+              <label className="import-option">
+                <input
+                  type="checkbox"
+                  checked={keepOverlaps.value}
+                  data-testid="export-keep-overlaps"
+                  onChange={(event) => keepOverlaps.onChange(event.currentTarget.checked)}
+                />
+                <span>{t("export.keepOverlaps")}</span>
+              </label>
+              <p className="export-plate-scope-hint">{t("export.keepOverlapsHint")}</p>
             </section>
           ) : null}
 
@@ -879,14 +1005,14 @@ export function TopActionPanel({
           </div>
 
           <footer className="export-dialog-footer">
-            {exportFormat === "stl" && stlFileName ? (
-              stlNameAsksForNewFile(exportName, projectName, stlFileName)
-                ? <span className="export-linked-file" title={exportName}>{t("export.stlNewFile", { name: projectExportFileName(exportName.trim().replace(/\.stl$/i, ""), "stl") })}</span>
-                : <span className="export-linked-file" title={stlFileName}>{t("export.stlLinkedFile", { name: stlFileName })}</span>
+            {linkedSlicerFormat && linkedFileName ? (
+              exportNameAsksForNewFile(exportName, projectName, linkedFileName, linkedSlicerFormat, linkedRequestedName)
+                ? <span className="export-linked-file" title={exportName}>{t("export.stlNewFile", { name: projectExportFileName(exportNameWithoutEnding(exportName, linkedSlicerFormat), linkedSlicerFormat) })}</span>
+                : <span className="export-linked-file" title={linkedFileName}>{t("export.stlLinkedFile", { name: linkedFileName })}</span>
             ) : null}
             <div>
-              {exportFormat === "stl" && stlFileName ? (
-                <button className="export-shared-button" type="button" onClick={() => onExport("stl", exportName, true)} disabled={shapeCount === 0}>
+              {linkedSlicerFormat && linkedFileName ? (
+                <button className="export-shared-button" type="button" onClick={() => onExport(linkedSlicerFormat, exportName, true)} disabled={shapeCount === 0}>
                   <span>{t("export.stlSaveAs")}</span>
                 </button>
               ) : null}
@@ -901,7 +1027,7 @@ export function TopActionPanel({
                   className="export-shared-button"
                   type="button"
                   onClick={() => onExportLyl(exportName, lylHistoryLimit, "shared", lylSelectedOnly)}
-                  disabled={lylExporting || stepExporting || drawingExporting}
+                  disabled={lylExporting || stepExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
                   <span>{t("export.saveToShared")}</span>
@@ -913,7 +1039,7 @@ export function TopActionPanel({
                   type="button"
                   title={t("export.saveFileToServerHint")}
                   onClick={() => runSelectedExport("server")}
-                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting}
+                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
                   <span>{t("export.saveToShared")}</span>
@@ -925,13 +1051,13 @@ export function TopActionPanel({
                   type="button"
                   title={t("export.sendToHostHint", { name: sendTarget.name })}
                   onClick={() => runSelectedExport("host")}
-                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting}
+                  disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
                 >
                   <Send />
                   <span>{t("export.sendToHost", { name: sendTarget.name })}</span>
                 </button>
               ) : null}
-              <button className="export-primary-button" onClick={() => runSelectedExport()} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting}>
+              <button className="export-primary-button" onClick={() => runSelectedExport()} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}>
                 <Download />
                 {exportFormat === "lyl" ? (lylExporting ? t("export.savingProject") : t("export.saveProject")) : null}
                 <span hidden={exportFormat === "lyl"}>

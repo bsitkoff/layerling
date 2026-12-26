@@ -6,7 +6,7 @@ import { OcctKernel, type ShapeHandle } from "occt-wasm";
 import type { WorkplaneShape } from "@/types/layerling";
 import type { CadModifierProfilePart } from "@/lib/cadModifierTypes";
 import { cadModifierProfileForShape, cadProfileExpectation } from "@/lib/cadProfileExtrusion";
-import { cadProfileSolidMismatch, profileExtrusionSolid } from "@/lib/cadProfileSolid";
+import { cadProfileSolidMismatch, profileArea, profileExtrusionSolid } from "@/lib/cadProfileSolid";
 import { cadTransformRequiresGeneralTransform } from "@/lib/cadModifierRuntime";
 import { createPrismGeometry } from "@/lib/prismGeometry";
 import { createBooleanHollowCylinderGeometry } from "@/lib/roundBodyGeometry";
@@ -16,6 +16,7 @@ import { createStarGeometry } from "@/lib/starGeometry";
 import { createHeartGeometry } from "@/lib/heartGeometry";
 import { createCrescentGeometry } from "@/lib/crescentGeometry";
 import { createHoneycombGeometry } from "@/lib/honeycombGeometry";
+import { createWindowFrameGeometry } from "@/lib/windowFrameGeometry";
 import { createDovetailGeometry } from "@/lib/dovetailGeometry";
 import { createRoundedBoxGeometry } from "@/lib/roundedBoxGeometry";
 import { createKnurlGeometry } from "@/lib/knurlGeometry";
@@ -50,6 +51,15 @@ function localGeometry(source: WorkplaneShape) {
     case "heart": return createHeartGeometry({ width, depth, height });
     case "crescent": return createCrescentGeometry({ width, depth, height });
     case "honeycomb": return createHoneycombGeometry({ width, depth, height });
+    case "windowFrame": return createWindowFrameGeometry({ ...source, width, depth, height });
+    case "roof": {
+      // createBooleanRoofGeometry (editorMeshCore.ts), which it keeps to itself.
+      const [w, d] = [width / 2, depth / 2];
+      const roof = new THREE.BufferGeometry();
+      roof.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-w, 0, -d, w, 0, -d, 0, height, -d, -w, 0, d, w, 0, d, 0, height, d]), 3));
+      roof.setIndex([0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4]);
+      return roof;
+    }
     case "dovetail": return createDovetailGeometry({ width, depth, height });
     case "roundedBox": return createRoundedBoxGeometry({ width, depth, height, topBottomFillet: source.topBottomFillet });
     case "knurl": return createKnurlGeometry({ width, height, knurlPattern: source.knurlPattern, knurlCount: source.knurlCount, knurlDepth: source.knurlDepth, knurlChamfer: source.knurlChamfer });
@@ -118,9 +128,9 @@ describe("tapered and leaning shapes: exact lofts", () => {
     cad = await OcctKernel.init({ wasm });
   });
 
-  function body(source: WorkplaneShape) {
+  function body(source: WorkplaneShape, kind: "loft" | "extrusion" = "loft") {
     const profile = cadModifierProfileForShape(source);
-    expect(profile?.kind).toBe("loft");
+    expect(profile?.kind).toBe(kind);
     const mesh = worldMesh(source);
     const expected = cadProfileExpectation(mesh.vertices, mesh.faces);
     const part = { ...(profile as CadModifierProfilePart), expected };
@@ -171,6 +181,8 @@ describe("tapered and leaning shapes: exact lofts", () => {
     ["a leaning capsule", shape("slot", { width: 40, depth: 16, height: 20, taperTopWidth: 30, taperTopDepth: 12, extrudeTopOffsetX: 6 })],
     ["a tapered crescent", shape("crescent", { width: 30, depth: 30, height: 8, taperTopWidth: 20, taperTopDepth: 20 })],
     ["a tapered honeycomb plate", shape("honeycomb", { width: 50, depth: 40, height: 6, taperTopWidth: 44, taperTopDepth: 34 })],
+    // Antigravity round 33: a window frame lofts like the honeycomb plate.
+    ["a tapered, leaning window frame", shape("windowFrame", { width: 60, depth: 40, height: 6, taperTopWidth: 54, taperTopDepth: 36, extrudeTopOffsetX: 2 })],
     ["a tapered dovetail", shape("dovetail", { width: 30, depth: 20, height: 10, taperTopWidth: 24, taperTopDepth: 18 })],
     ["a rounded box with round corners only, tapered", shape("roundedBox", { width: 40, depth: 30, height: 20, topBottomFillet: 0, taperTopWidth: 28, taperTopDepth: 20 })],
     // #630: a knurl takes taper, lean and twist; its 45 degree ends narrow with it.
@@ -179,6 +191,11 @@ describe("tapered and leaning shapes: exact lofts", () => {
     ["a tapered, leaning round knurl with chamfered ends", shape("knurl", { width: 30, depth: 30, height: 20, knurlPattern: "round", knurlCount: 20, knurlDepth: 1, knurlChamfer: 1, taperBottomWidth: 24, taperBottomDepth: 24, taperTopWidth: 36, taperTopDepth: 36, extrudeTopOffsetX: 4, extrudeTopOffsetZ: -3 })],
     ["a twisted knurl with chamfered ends", shape("knurl", { width: 30, depth: 30, height: 20, knurlCount: 16, knurlDepth: 1, knurlChamfer: 1, extrudeTwist: 45 })],
     ["a twisted knurl without chamfer", shape("knurl", { width: 30, depth: 30, height: 20, knurlCount: 16, knurlDepth: 1, knurlChamfer: 0, extrudeTwist: 45 })],
+    // Chamfers from a quarter of the height up to the largest the panel allows: the two cones nearly meet in the middle.
+    ["a tapered knurl chamfered a quarter of its height", shape("knurl", { height: 10, knurlCount: 24, knurlDepth: 0.6, knurlChamfer: 2.5, taperTopWidth: 16, taperTopDepth: 16 })],
+    ["a tapered knurl with the largest chamfer", shape("knurl", { height: 10, knurlCount: 24, knurlDepth: 0.6, knurlChamfer: 4.95, taperTopWidth: 16, taperTopDepth: 16 })],
+    ["a leaning knurl with a large chamfer", shape("knurl", { height: 10, knurlCount: 24, knurlDepth: 0.6, knurlChamfer: 3, extrudeTopOffsetX: 3 })],
+    ["a tapered, leaning round knurl with a large chamfer", shape("knurl", { height: 10, knurlPattern: "round", knurlCount: 18, knurlDepth: 0.6, knurlChamfer: 4, taperTopWidth: 16, taperTopDepth: 16, extrudeTopOffsetX: 3 })],
   ];
 
   it.each(outlineCases)("builds %s where the display mesh stands, turned and mirrored too", (_name, source) => {
@@ -187,6 +204,17 @@ describe("tapered and leaning shapes: exact lofts", () => {
       expect(cadProfileSolidMismatch(cad, solid, expected)).toBeNull();
       trueBounds(solid).forEach((value, index) => expect(Math.abs(value - expected.bounds[index])).toBeLessThan(0.15));
       expect(Math.abs(cad.getVolume(solid) / expected.volume - 1)).toBeLessThan(0.015);
+    }
+  });
+
+  // Antigravity round 33: a gable roof is its triangle pushed along the depth, like the wedge.
+  it("builds a gable roof where the display mesh stands, turned and mirrored too", () => {
+    const roof = shape("roof", { width: 40, depth: 30, height: 15 });
+    for (const placed of [roof, { ...roof, x: 12.5, z: -7, elevation: 4, rotation: 33, rotationX: 90, rotationZ: 15, mirrorX: true }]) {
+      const { solid, expected } = body(placed, "extrusion");
+      expect(cadProfileSolidMismatch(cad, solid, expected)).toBeNull();
+      trueBounds(solid).forEach((value, index) => expect(Math.abs(value - expected.bounds[index])).toBeLessThan(0.05));
+      expect(cad.getVolume(solid) / expected.volume).toBeCloseTo(1, 6);
     }
   });
 
@@ -289,6 +317,74 @@ describe("tapered and leaning shapes: exact lofts", () => {
     const shelled = shellSolid(cad, solid, 1.5, "top");
     expect(cad.isValid(shelled)).toBe(true);
     expect(cad.getVolume(shelled)).toBeLessThan(cad.getVolume(solid) * 0.6);
+  });
+
+  // A circle or an ellipse has no corner the loft through closed sections could hold on to. Measured on occt-wasm
+  // 5.22.1 before these were lofted in quarters: the ellipse 20 x 10 x 30 twisted 30 degrees had 1035 instead of
+  // 4712 mm³ (a valid solid, and so it went into a STEP file), twisted 180 degrees the loft failed, and a twisted
+  // round tube was never a valid solid.
+  const roundTwistCases: Array<[string, WorkplaneShape, number]> = [
+    // [name, shape, area of the undeformed section]
+    ["an ellipse twisted 30 degrees", shape("ellipse", { width: 20, depth: 10, height: 30, extrudeTwist: 30 }), Math.PI * 10 * 5],
+    ["an ellipse twisted 45 degrees", shape("ellipse", { width: 20, depth: 10, height: 30, extrudeTwist: 45 }), Math.PI * 10 * 5],
+    ["an ellipse twisted half a turn", shape("ellipse", { width: 20, depth: 10, height: 30, extrudeTwist: 180 }), Math.PI * 10 * 5],
+    ["an ellipse twisted the other way", shape("ellipse", { width: 20, depth: 10, height: 30, extrudeTwist: -90 }), Math.PI * 10 * 5],
+    ["a round cylinder twisted", shape("cylinder", { width: 20, depth: 20, height: 30, extrudeTwist: 90 }), Math.PI * 10 * 10],
+    ["an ellipse twisted, tapered and leaning", shape("ellipse", { width: 20, depth: 10, height: 30, extrudeTwist: 45, taperTopWidth: 12, taperTopDepth: 8, extrudeTopOffsetX: 4 }), Math.PI * 10 * 5],
+    ["a cylinder twisted and tapered to an oval long across", shape("cylinder", { width: 20, depth: 20, height: 20, extrudeTwist: 45, taperTopWidth: 14, taperTopDepth: 4, extrudeTopOffsetZ: -6 }), Math.PI * 10 * 10],
+    ["a twisted round tube", shape("tube", { width: 30, depth: 30, height: 20, bevel: 3, extrudeTwist: 90 }), Math.PI * (15 * 15 - 12 * 12)],
+    ["a twisted oval tube", shape("tube", { width: 20, depth: 10, height: 30, bevel: 2, extrudeTwist: 45 }), Math.PI * (10 * 5 - 8 * 3)],
+  ];
+
+  it.each(roundTwistCases)("builds %s with the volume its slices have, where the display mesh stands", (_name, source, area) => {
+    const taper = shapeTaperDimensions(source);
+    const exact = taperedVolume(area, source.height, taper.bottomWidth / source.width, taper.bottomDepth / source.depth, taper.topWidth / source.width, taper.topDepth / source.depth);
+    for (const placed of [source, { ...source, x: 12.5, z: -7, elevation: 4, rotation: 33, rotationX: 90, mirrorX: true }]) {
+      const { solid, expected } = body(placed);
+      expect(cad.getVolume(solid) / exact).toBeCloseTo(1, 4);
+      expect(cadProfileSolidMismatch(cad, solid, expected)).toBeNull();
+      trueBounds(solid).forEach((value, index) => expect(Math.abs(value - expected.bounds[index])).toBeLessThan(0.2));
+    }
+  });
+
+  it("builds a twisted ellipse as two flat ends and four quarters, read back from a STEP file as the same solid", () => {
+    const { solid } = body(roundTwistCases[1][1]);
+    const faces = cad.getSubShapes(solid, "face");
+    expect(faces).toHaveLength(6);
+    expect(faces.filter((face) => cad.surfaceType(face) === "plane")).toHaveLength(2);
+    expect(cad.getSubShapes(solid, "edge")).toHaveLength(12);
+    const back = cad.importStep(cad.exportStep(solid));
+    expect(cad.isValid(back)).toBe(true);
+    expect(cad.getVolume(back) / (Math.PI * 10 * 5 * 30)).toBeCloseTo(1, 4);
+  });
+
+  it("takes a fillet and a chamfer on a twisted ellipse's rim, a fillet on its seams and a shell", () => {
+    const { solid } = body(roundTwistCases[1][1]);
+    const top = cad.getSubShapes(solid, "face").reduce((best, face) => (cad.getBoundingBox(face).ymin > cad.getBoundingBox(best).ymin ? face : best));
+    const rim = cad.getSubShapes(top, "edge");
+    expect(rim).toHaveLength(4);
+    for (const treated of [cad.fillet(solid, rim, 1), cad.chamfer(solid, rim, 1), cad.fillet(solid, cad.getSubShapes(solid, "edge"), 0.5)]) {
+      expect(cad.isValid(treated)).toBe(true);
+      expect(cad.getVolume(treated)).toBeLessThan(cad.getVolume(solid));
+      expect(cad.getVolume(treated)).toBeGreaterThan(cad.getVolume(solid) * 0.9);
+    }
+    const shelled = shellSolid(cad, solid, 1.5, "top");
+    expect(cad.isValid(shelled)).toBe(true);
+    expect(cad.getVolume(shelled)).toBeLessThan(cad.getVolume(solid) * 0.7);
+  });
+
+  it("leaves a twisted outline with corners or straight sides the one loft it was: the same faces, the outline's volume", () => {
+    const kept: Array<[WorkplaneShape, number]> = [
+      [shape("roundedBox", { width: 40, depth: 30, height: 20, topBottomFillet: 0, extrudeTwist: 90 }), 2 + 8],
+      [shape("slot", { width: 40, depth: 16, height: 20, extrudeTwist: 180 }), 2 + 4],
+      [shape("crescent", { width: 30, depth: 30, height: 20, extrudeTwist: 90 }), 2 + 4],
+    ];
+    for (const [source, faces] of kept) {
+      const profile = cadModifierProfileForShape(source) as CadModifierProfilePart;
+      const { solid } = body(source);
+      expect(cad.getSubShapes(solid, "face")).toHaveLength(faces);
+      expect(cad.getVolume(solid) / (profileArea(profile) * source.height)).toBeCloseTo(1, 2);
+    }
   });
 
   it("builds a tapered rounded box with plane sides, so a chamfer along them stays flat (#612)", () => {

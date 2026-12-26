@@ -50,7 +50,7 @@ type CoveringPart = { key: string; min: Point; max: Point; vertices: Vec3[]; fac
  * sunk into a plate, or a plate printed upside down on its letters. Such a face becomes the inside of what prints and
  * needs no supports. Each part of a bundle counts on its own, so a group of a plate and its text reads the same.
  */
-export type OverhangCover = { parts: CoveringPart[] };
+export type OverhangCover = { parts: CoveringPart[]; byKey?: Map<string, CoveringPart> };
 
 function partKeys(shape: WorkplaneShape) {
   return expandBundles([shape]).filter((part) => !part.hole && !part.hidden).map((part, index) => ({ part, key: `${shape.id}/${index}` }));
@@ -74,14 +74,19 @@ export function overhangCover(shapes: readonly WorkplaneShape[]): OverhangCover 
       parts.push({ key, min, max, vertices: mesh.vertices, faces: mesh.faces, bvh: null });
     }
   }
-  return { parts };
+  return { parts, byKey: new Map(parts.map((part) => [part.key, part])) };
 }
 
 function coveringTree(part: CoveringPart) {
   if (!part.bvh) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(part.vertices.flat()), 3));
-    geometry.setIndex(part.faces.flat());
+    // Filled in a loop: flat() made a list of every number first.
+    const positions = new Float32Array(part.vertices.length * 3);
+    part.vertices.forEach((vertex, index) => positions.set(vertex, index * 3));
+    const indices = new Uint32Array(part.faces.length * 3);
+    part.faces.forEach((face, index) => indices.set(face, index * 3));
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     part.bvh = new MeshBVH(geometry);
   }
   return part.bvh;
@@ -96,10 +101,12 @@ function insidePart(part: CoveringPart, point: Point) {
   }
   const tree = coveringTree(part);
   let votes = 0;
-  for (const direction of COVER_RAYS) {
+  for (let ray = 0; ray < COVER_RAYS.length; ray += 1) {
     coverRay.origin.set(point[0], point[1], point[2]);
-    coverRay.direction.copy(direction);
+    coverRay.direction.copy(COVER_RAYS[ray]);
     if (tree.raycast(coverRay, THREE.DoubleSide).length % 2 === 1) votes += 1;
+    // Two of three decide: once two agree, the third cannot change the answer.
+    if (ray === 1 && votes !== 1) break;
   }
   return votes >= 2;
 }
@@ -148,15 +155,18 @@ export function bodyOverhang(shape: WorkplaneShape, angle: number, startsWithinM
   const rest = parts.filter(({ part }) => !standsOnBreakawayBase(part));
   // Which part each triangle comes from, as runs: the first triangle of each part and its key.
   type Mesh = { vertices: Vec3[]; faces: [number, number, number][]; footMm: number; owners: Array<{ from: number; key: string }> };
-  const meshes: Mesh[] = onBase.map(({ part, key }) => ({ ...meshForShape(part), footMm: BREAKAWAY_FOOT_MM, owners: [{ from: 0, key }] }));
-  if (rest.length === 1) meshes.push({ ...meshForShape(rest[0].part), footMm: 0, owners: [{ from: 0, key: rest[0].key }] });
+  // The cover has read each part's mesh already: read again, an imported mesh of a million triangles made ten million
+  // small arrays a second time, on the thread the editor runs on.
+  const meshOf = (part: WorkplaneShape, key: string): { vertices: Vec3[]; faces: [number, number, number][] } => cover?.byKey?.get(key) ?? meshForShape(part);
+  const meshes: Mesh[] = onBase.map(({ part, key }) => ({ ...meshOf(part, key), footMm: BREAKAWAY_FOOT_MM, owners: [{ from: 0, key }] }));
+  if (rest.length === 1) meshes.push({ ...meshOf(rest[0].part, rest[0].key), footMm: 0, owners: [{ from: 0, key: rest[0].key }] });
   else if (rest.length > 1) {
     const vertices: Vec3[] = [];
     const faces: [number, number, number][] = [];
     const owners: Mesh["owners"] = [];
     rest.forEach(({ part, key }) => {
       owners.push({ from: faces.length, key });
-      appendMeshData(vertices, faces, meshForShape(part));
+      appendMeshData(vertices, faces, { name: "", ...meshOf(part, key) });
     });
     meshes.push({ vertices, faces, footMm: 0, owners });
   }
@@ -164,6 +174,9 @@ export function bodyOverhang(shape: WorkplaneShape, angle: number, startsWithinM
   let lowestY: number | null = null;
   let steepestDegrees: number | null = null;
   for (const mesh of meshes) {
+    // Only faces that begin within `startsWithinMm` of the plate count: a mesh that lies wholly higher has none, and
+    // is not read at all (the orientation of its faces alone takes a walk over all of them).
+    if (Number.isFinite(startsWithinMm) && lowestVertexY(mesh.vertices) > startsWithinMm) continue;
     const ownerOf = (face: number) => {
       let key = mesh.owners[0].key;
       for (const run of mesh.owners) if (run.from <= face) key = run.key;
@@ -178,6 +191,12 @@ export function bodyOverhang(shape: WorkplaneShape, angle: number, startsWithinM
     if (found.steepestDegrees !== null) steepestDegrees = steepestDegrees === null ? found.steepestDegrees : Math.max(steepestDegrees, found.steepestDegrees);
   }
   return { id: shape.id, name: shape.name, areaMm2, lowestY, steepestDegrees };
+}
+
+function lowestVertexY(vertices: readonly Vec3[]) {
+  let lowest = Infinity;
+  for (let index = 0; index < vertices.length; index += 1) if (vertices[index][1] < lowest) lowest = vertices[index][1];
+  return lowest;
 }
 
 /** The overhang an edge treatment makes right where the body lies on the plate: its steepest angle against the limit. */
@@ -201,10 +220,19 @@ const PLATE_EDGE_AREA_GROWTH = 2;
  * treatment adds counts, so a ball that overhangs there anyway says nothing about its edges. Null when the treated
  * edge prints as it is.
  */
+// Kept per body, not in one place for the module: that held the last body tried, with its mesh, after it was gone.
+const plateBefore = new WeakMap<WorkplaneShape, { angle: number; found: BodyOverhang }>();
+
 export function plateEdgeOverhang(before: WorkplaneShape, after: WorkplaneShape, angle: number): PlateEdgeOverhang | null {
   const treated = bodyOverhang(after, angle, OVERHANG_PLATE_TOLERANCE);
   if (treated.steepestDegrees === null || treated.areaMm2 <= 0) return null;
-  const untreated = bodyOverhang(before, angle, OVERHANG_PLATE_TOLERANCE);
+  // The body before does not change while its edges are tried out: read once, not at every step of the preview.
+  let known = plateBefore.get(before);
+  if (!known || known.angle !== angle) {
+    known = { angle, found: bodyOverhang(before, angle, OVERHANG_PLATE_TOLERANCE) };
+    plateBefore.set(before, known);
+  }
+  const untreated = known.found;
   if (treated.areaMm2 <= untreated.areaMm2 * PLATE_EDGE_AREA_GROWTH + PLATE_EDGE_AREA_NOISE) return null;
   return { angle, degrees: treated.steepestDegrees };
 }

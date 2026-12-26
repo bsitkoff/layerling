@@ -7,6 +7,8 @@ summary: Start layerling like a normal program, even without a network, and how 
 
 layerling can be installed like a normal program. It then gets an icon and a window of its own, without an address bar. After the first visit it starts even **without internet**. Your designs stay on your computer. Installing is worth it: the app starts faster, because it does not have to be loaded again each time, it works without internet and it spares the server. You lose nothing, as layerling still tells you when a new version is out. This also protects your designs: Safari on the Mac and on iPhone and iPad clears the stored data of a website that has not been visited for seven days, but not that of an installed app.
 
+The first time, layerling stores its offline copy (about 100 MB) in the background. As soon as it is complete, a card at the bottom right says {{ui:offlineReady.title}}. Wait for it before you disconnect for the first time.
+
 On the start page a hint with {{ui:installHint.install}} appears if your browser can do it. Otherwise:
 
 - **Chrome and Edge:** Click the install icon at the right of the address bar, or choose "Install as app" in the browser menu.
@@ -30,6 +32,8 @@ When layerling is open in several tabs, they look out for each other: if another
 
 You choose the language at the top right, from the language list. The colour scheme beside it offers {{ui:theme.short.system}} (follows the operating system), {{ui:theme.short.light}}, {{ui:theme.short.dark}} and {{ui:theme.short.graphite}}, a neutral dark grey.
 
+If you need only a few, {{ui:common.languageChoose}} at the end of the list keeps just those you tick; {{ui:common.languageShowAll}} brings them all back.
+
 ## Running it yourself
 
 layerling is free software (AGPL-3.0) and can be run on your own computer or server, for example in a workshop, a club or a school. There are several ways, described in the [README on GitHub](https://github.com/henmedia/layerling/blob/main/README.md#getting-started):
@@ -39,6 +43,15 @@ layerling is free software (AGPL-3.0) and can be run on your own computer or ser
 - **Static export:** The result is plain files that any web server can serve. They belong at the root of an address (`https://layerling.example.com/` or `http://192.168.0.5:8080/`), not in a subfolder and not opened from disk; the README has the steps. With a writable folder `store` next to `index.html` and PHP on the server it also becomes the shared storage for designs.
 
 The MCP bridge for AI assistants exists only in the development server, or in a copy you host yourself that switches it on, see [Building with an AI](chapter:ai-with-mcp).
+
+## Using layerling in schools and classes
+
+layerling needs no account and no registration, so a class can start right away in the browser or in the installed offline app. Built-in class codes, student logins or tutorial-completion checklists are intentionally not part of layerling, but its settings and server options cover typical classroom setups:
+
+- **Familiar controls and a focused toolbar:** {{ui:workspace.classicLook}} sets up the white workplane, millimetre grid, edge lines and top light known from Tinkercad, and {{ui:workspace.selectBeforeMoving}} prevents accidental drags. For younger classes, {{ui:workspace.simpleMode}} (a link ending in `?mode=simple`, or `LAYERLING_SIMPLE_MODE=always` on a server) reduces the ribbon and shape library to the core tools, enlarges the buttons and removes external links from the start page. On a self-hosted server, `LAYERLING_EDITOR_PROFILE` can tailor individual ribbon tools and defaults per class.
+- **Starter designs and lesson instructions:** A `.lyl` file carries not only the 3D bodies and their history, but also pinned [notes](chapter:measuring-and-notes) on the workplane or on parts and [{{ui:editor.attachments}}](chapter:files-and-saving) (worksheets as `.md`, `.txt`, images or PDF). Hand out a partial starter `.lyl` file for students to open, or place it in a shared server folder where students pick {{ui:dashboard.openCopy}} so everyone works in their own copy without changing the template.
+- **Central storage on a school network or server:** On shared lab computers where browser storage resets or students switch seats, run layerling with `LAYERLING_SHARED_PROJECTS_DIR` and `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (see [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)) so {{ui:dashboard.newOnServer}} stays locked on and every design is saved as a `.lyl` file on the server.
+- **Separate folders per student and teacher review:** On a trusted classroom LAN, subfolders per class or student in the shared server folder let the teacher open any design right from the start page when someone needs help. Where students should sign in and only see their own files, put an authenticating reverse proxy (HTTP Basic Auth or school SSO such as Authelia, oauth2-proxy or Cloudflare Access) in front of layerling and set `LAYERLING_USER_HEADER`: each student gets an isolated `.users/<user>/` folder, while the teacher can inspect, copy into or open any `.users/<user>/*.lyl` file from the server directory.
 
 ## Help and feedback
 

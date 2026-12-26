@@ -23,14 +23,27 @@ export type SweepSketchRequest = {
   section: SweepSectionRequest;
   /** Which part of the section runs along the path; the middle when left out (#732). */
   anchor?: SweepAnchor;
+  /** The section's size at the end of the path in percent of its start; 100 when left out (#2263). */
+  endSize?: number;
 };
 
 const MAX_SIZE = 1000;
+
+/** The sizes a section can have at the end of its path, in percent of its start (#2263). */
+export const MIN_SWEEP_END_SIZE = 1;
+export const MAX_SWEEP_END_SIZE = 500;
+
+export function isSweepEndSize(value: unknown): value is number {
+  return typeof value === "number" && value >= MIN_SWEEP_END_SIZE && value <= MAX_SWEEP_END_SIZE;
+}
 
 function finiteSize(value: unknown, label: string) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_SIZE) throw new Error(`${label} must be a number above 0 and up to ${MAX_SIZE} mm`);
   return value;
 }
+
+/** How far a path point may lie from the origin, as the MCP's other places and sizes (1e6 mm). */
+const MAX_PATH_COORDINATE = 1e6;
 
 /** The path points as given - [x, z] pairs or { x, z } objects - or an error sentence. */
 export function sweepPathFromParams(value: unknown): Array<{ x: number; z: number }> {
@@ -38,6 +51,8 @@ export function sweepPathFromParams(value: unknown): Array<{ x: number; z: numbe
   return value.map((entry) => {
     const point = Array.isArray(entry) ? { x: entry[0], z: entry[1] } : (entry as { x?: unknown; z?: unknown } | null) ?? {};
     if (typeof point.x !== "number" || typeof point.z !== "number" || !Number.isFinite(point.x) || !Number.isFinite(point.z)) throw new Error("every path point needs numbers x and z");
+    // A path out past a kilometre made a body the saved design could not be opened with again (Antigravity round 33).
+    if (Math.abs(point.x) > MAX_PATH_COORDINATE || Math.abs(point.z) > MAX_PATH_COORDINATE) throw new Error(`every path point must lie within ${MAX_PATH_COORDINATE} mm`);
     return { x: point.x, z: point.z };
   });
 }
@@ -47,6 +62,13 @@ export function sweepAnchorFromParams(value: unknown): SweepAnchor {
   if (value === undefined || value === null) return "center";
   if (value === "left" || value === "center" || value === "right") return value;
   throw new Error("anchor must be left, center or right");
+}
+
+/** How large the section is at the end of the path, in percent, or an error sentence. */
+export function sweepEndSizeFromParams(value: unknown): number {
+  if (value === undefined || value === null) return 100;
+  if (!isSweepEndSize(value)) throw new Error(`endSize must be a number from ${MIN_SWEEP_END_SIZE} to ${MAX_SWEEP_END_SIZE}, in percent`);
+  return value;
 }
 
 export function sweepSectionFromParams(value: unknown): SweepSectionRequest {
@@ -101,5 +123,11 @@ export function sweepSketchProfile(request: SweepSketchRequest, makeId: (prefix:
   for (let index = 0; index < count; index += 1) {
     segments.push({ id: makeId("sweep-path-segment"), startId: pathPoints[index].id, endId: pathPoints[(index + 1) % pathPoints.length].id, kind: "line", construction: true });
   }
-  return { points, segments, images: [], ...(request.anchor && request.anchor !== "center" ? { sweepAnchor: request.anchor } : {}) };
+  return {
+    points,
+    segments,
+    images: [],
+    ...(request.anchor && request.anchor !== "center" ? { sweepAnchor: request.anchor } : {}),
+    ...(request.endSize !== undefined && request.endSize !== 100 ? { sweepEndSize: request.endSize } : {}),
+  };
 }

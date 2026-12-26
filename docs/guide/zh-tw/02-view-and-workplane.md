@@ -15,6 +15,7 @@ summary: 在場景中移動、正對著觀察，以及把新形狀放到任何�
 | 滑鼠滾輪 | 放大與縮小 |
 | 按住 [[Ctrl]] / [[Cmd]] 並以左鍵拖曳 | 也可平移檢視（在 MacBook 觸控式軌跡板上：按住 [[Cmd]]，按下並拖曳） |
 | 按兩下工作平面上的空白處或平台旁邊 | 平移檢視，使該處位於中央；之後檢視繞該處旋轉 |
+| 按右鍵，然後選 {{ui:contextMenu.centreView}} | 平移檢視，使指標下的位置（實體上或工作平面上）來到中央；之後檢視繞著它旋轉 |
 
 滾輪縮放的速度在設定的 {{ui:workspace.controls}} 下用 {{ui:workspace.zoomSpeed}} 設定：滑桿範圍 1 到 14，初始值為 5。它只影響滾輪與觸控式軌跡板：按鈕與 [[+]]、[[−]] 鍵一律以相同的小步距縮放。滑鼠滾輪的一格在任何瀏覽器中的縮放幅度都相同，觸控式軌跡板則依你滑過的距離縮放。其下方的 {{ui:workspace.panSpeed}} 設定平移時檢視跟隨滑鼠的速度：滑桿範圍 1 到 9，初始值為 5，此時你抓住的點會一直停在游標下。
 
@@ -38,7 +39,39 @@ summary: 在場景中移動、正對著觀察，以及把新形狀放到任何�
 
 ### 檢視列
 
-左側邊緣有一條窄列。由上而下：
+左邊緣有一條窄欄。下面一眼列出它從上到下的全部按鈕；表格上方的按鈕可把表格列印在一張紙上放在電腦旁，或儲存為 PDF：
+
+{{print-table}}
+
+| | 按鈕 | 作用 | 按鍵 |
+|---|---|---|---|
+| {{icon:house}} | {{ui:camera.home}} | 整個場景進入畫面 | [[Home]] |
+| {{icon:crosshair}} | {{ui:camera.focusSelection}} | 縮放到選取的物件；未選取時為整個場景 | [[F]] |
+| {{icon:plus}} | {{ui:camera.zoomIn}} | 放大一步 | [[+]] |
+| {{icon:minus}} | {{ui:camera.zoomOut}} | 縮小一步 | [[−]] |
+| {{icon:rotate-3d}} | {{ui:camera.touchRotate}} | 單指旋轉視圖，在形狀上也可以（僅觸控螢幕） |  |
+| {{icon:pointer}} | {{ui:camera.touchHandles.all}} | 手指能觸及哪些控點：全部、移動、尺寸、旋轉或無（僅觸控螢幕） |  |
+| {{icon:cuboid}} | {{ui:camera.orthographic}} | 無透視的平面視圖，或切回 | [[O]] |
+| {{icon:picture-in-picture-2}} | {{ui:camera.secondView}} | 在獨立視窗中開啟第二個視圖 |  |
+| {{icon:ViewScrollbarsIcon}} | {{ui:camera.showScrollbars}} | 用於平移視圖的捲軸 |  |
+| {{icon:GridEyeIcon}} | {{ui:camera.hideWorkplane}} | 隱藏底板及其網格，以便從下方查看 |  |
+| {{icon:sliders-vertical}} | {{ui:detail.title}} | 模型周圍繪製多少內容：註解、尺寸、網格等 | [[V]] 按住顯示全部 |
+| {{icon:panels-top-left}} | {{ui:camera.placeWorkplane}} | 把工作平面放到一個面上 | [[W]] |
+| {{icon:square-dashed-mouse-pointer}} | {{ui:camera.sketchFromFace}} | 從點擊的面的輪廓產生草圖 |  |
+| {{icon:scan}} | {{ui:camera.sketchFromOutline}} | 從選取物件的輪廓產生草圖 |  |
+| {{icon:scan-eye}} | {{ui:camera.lookOntoWorkplane}} | 把視圖正對工作平面 | [[P]] |
+| {{icon:eye}} | {{ui:camera.hideFaceWorkplane}} | 隱藏面上的工作平面（僅當它位於面上時） |  |
+| {{icon:arrow-down-to-line}} | {{ui:camera.resetWorkplane}} | 把工作平面放回底板（僅當它位於面上時） | [[Alt]]+[[W]] |
+| {{icon:slice}} | {{ui:camera.sectionView}} | 剖開視圖查看內部 |  |
+| {{icon:ruler-dimension-line}} | {{ui:camera.tapeTools}} | 測量點和邊之間的距離 |  |
+| {{icon:FramingSquareIcon}} | {{ui:camera.cornerRulerTool}} | 在角上放置帶刻度的直角尺 |  |
+| {{icon:ProtractorIcon}} | {{ui:camera.protractor}} | 測量點或面之間的角度 |  |
+| {{icon:ToolbarNoteIcon}} | {{ui:editor.tool.note}} | 在設計上放置註解 | [[N]] |
+| {{icon:eye}} | {{ui:visibility.notes}} | 顯示或隱藏註解和參考點 | [[Shift]]+[[N]] |
+
+有些按鈕只在能用的地方出現：觸控螢幕上那兩個手指按鈕、電腦上的第二視圖，以及工作平面位於面上時它的眼睛和箭頭。開啟 {{ui:workspace.measureBar}} 後，捲尺、直角尺、量角器和剖面視圖會放在獨立的一欄中。
+
+詳細說明：
 
 - {{ui:camera.home}} 將整個場景重新帶回畫面。快速鍵是 [[Home]]；沒有選取任何東西時，[[F]] 也可以。
 - {{ui:camera.focusSelection}} 縮放至選取項目（[[F]] 或 [[Shift]]+[[F]]）。
@@ -46,10 +79,12 @@ summary: 在場景中移動、正對著觀察，以及把新形狀放到任何�
 - {{ui:camera.orthographic}} 切換到平面檢視，平行邊會保持平行。對於量測與對齊邊，這通常比透視檢視更順手。[[O]] 可來回切換，再點一次也會返回。
 - {{ui:camera.secondView}} 在獨立的視窗中開啟設計的第二檢視，詳見下文。再點一次將其關閉。
 - {{ui:camera.showScrollbars}} 會在視圖底部和右側邊緣各顯示一條捲動軸。拖曳捲動軸可平順地移動視圖，按一下兩端的箭頭可小幅移動（按住會持續移動），按一下滑塊旁邊則移動幾乎整個視圖。視圖不會旋轉，而且與方向鍵不同，選取零件時捲動軸照樣可用——在近處處理小細節時很方便。再按一下即可隱藏；設定中的 {{ui:workspace.startWithScrollbars}} 決定設計開啟時是否顯示它們。此瀏覽器也會記住這個選擇。
-- {{ui:camera.hideWorkplane}}（網格上方的眼睛）會連同網格一起隱藏平台，讓你從下方查看設計的底面。改變的只有檢視：新形狀仍會落在工作平面上。再點一次就會重新顯示。當工作平面放在某個面上時，它叫做{{ui:camera.hideBuildPlate}}，只隱藏列印平台：面上的工作平面保留，它有自己的眼睛{{ui:camera.hideFaceWorkplane}}。
+- {{ui:camera.hideWorkplane}}（網格上方的眼睛）會連同網格一起隱藏平台，讓你從下方查看設計的底面。改變的只有檢視：新形狀仍會落在工作平面上。再點一次就會重新顯示。當工作平面放在某個面上時，它叫做{{ui:camera.hideBuildPlate}}，只隱藏列印平台：面上的工作平面保留，它有自己的眼睛{{ui:camera.hideFaceWorkplane}}。它也是命令搜尋中的一個命令，所以可以用你自己設定的按鍵來切換。
 - {{ui:camera.placeWorkplane}}、捲尺與角尺是各自的工具，下文以及[量測與備註](chapter:measuring-and-notes)中會介紹。
 
 列最頂端的小箭頭可在它擋住畫面時將它收起。拖曳同一個按鈕，可以把列移到編輯器中的任意位置，在草圖中也可以；按兩下可讓它回到原位。旋轉草圖的 3D 預覽也可以這樣拖曳其標題來移動。
+
+當檢視的高度放不下一欄檢視列時，它會排成兩欄，這樣沒有按鈕會落到下緣之外。控制項越大（{{ui:workspace.toolbarSize}}）需要的高度越多；開啟 {{ui:workspace.measureBar}} 後，檢視列少三個按鈕，在較矮的檢視中也能維持一欄。
 
 設計會以你離開時的樣子開啟：檢視的角度、縮放與位置會隨設計儲存在這個瀏覽器中，因此你可以從停下的地方繼續，即使回過首頁或關閉過頁面也一樣。儲存的檔案（.lyl）會一併帶上檢視，所以在其他地方開啟時也是這個視角。檢視不屬於復原歷史。
 
@@ -72,12 +107,14 @@ summary: 在場景中移動、正對著觀察，以及把新形狀放到任何�
 - 選擇平面橫跨的軸：X（寬度）、Y（深度）或 Z（高度），與位置欄位中的相同。平面會從設計中央開始。
 - {{ui:camera.sectionOrientation}} 設定這些軸要跟隨什麼。{{ui:camera.sectionOrientationWorld}} 採用設計的座標軸。{{ui:camera.sectionOrientationWorkplane}} 採用工作平面的座標軸：此時 Z 平行於它切割，X 與 Y 則與它垂直，位置從其原點起算。工作平面位於斜面時，你就平行於該面切割，移動工作平面時切口也會跟著移動。{{ui:camera.sectionOrientationView}} 會將平面轉向螢幕：它會移除前方遮擋的部分，滑桿則沿你的視線將平面往設計深處推，例如為了搆到埋在裡面的零件並點擊它。轉動檢視時，切口會跟著轉動；縮放和平移檢視不會移動它。關閉 {{ui:camera.sectionFollowView}} 可讓切口保持不動，從側面查看剖切面。
 - {{ui:camera.sectionCoarse}} 讓平面橫跨整個設計移動，{{ui:camera.sectionFine}} 則讓它在目前位置兩側小幅移動，以十分之一公釐為單位。也可以直接輸入位置。
+- 位置旁的 {{ui:camera.sectionTop}} 和 {{ui:camera.sectionBottom}} 會把剖切面放在所選物件頂部或底部的稍內側（未選取時為整個設計），例如用來正好在邊緣處測量。在 X 和 Y 上以及使用視圖的軸時，它們顯示為 {{ui:camera.sectionMax}} 和 {{ui:camera.sectionMin}}。
 - 座標軸旁的按鈕會切換到切口的另一側，{{ui:camera.sectionReset}} 將平面放回中央，{{ui:camera.sectionShowPlane}} 則隱藏藍色平面。
 - 你可以點擊並選取切口露出的內容，包括內壁。
 - {{ui:camera.sectionWorkplane}} 會將工作平面放到切口上。它位於剖面上，朝向保留下來的實體外側，就像切割留下的面。若你接著切換到草圖，草圖會正好從那裡開始，淡淡的輪廓會顯示切口，你可以沿著它繪製並吸附。例如，這就是為你用剖視圖打開的空腔畫出合適蓋子的方法。座標軸旁的按鈕可選擇保留哪一側，也就決定工作平面朝向哪邊。你可以照平常的方式將工作平面放回底板。
 - {{ui:camera.sectionSketch}} 直接在切口上開始一個新草圖，切口的輪廓已經作為線條放在裡面：孔是真正的圓，圓角是圓弧。修改它們，刪掉不需要的，繼續繪製，然後完成：實體從切口向被切掉的那一側長出，因此必須與另一個零件配合的零件，例如蓋子、嵌件或密封墊，正是從那個零件自己的輪廓開始。座標軸旁邊的按鈕選擇這一側。與 SVG 一樣，只計入可見實體，孔已經扣除。
 - {{ui:camera.sketchFromFace}}，即 {{ui:camera.placeWorkplane}} 旁邊的按鈕，一次點選就能做到同樣的事，不需剖面檢視：點選它，然後點選零件的一個平面。該面上會開始一個新草圖，帶有它的輪廓和其中的每個孔，孔為真正的圓；只計算你點選的那個零件。完成後實體從該面向外生長，因此必須與另一零件螺絲孔對齊的板或蓋子就從這些孔開始。[[Esc]] 或再次點選按鈕可取消。所謂面，是指透過邊相連的部分：同一平面內的其他內容（例如只在一個角上與它相接的第二個面，或該平面在零件更深處切出的截面）不會包含在內。
-- {{ui:camera.sectionMeasure}} 可直接在切口上量測：輪廓會以藍色顯示，在它上面點擊兩次即可得到距離，以及沿平面兩個軸的分量。兩個點都會吸附到輪廓上，並優先吸附角點。當第二次點擊落在對側壁面的任何位置時，它會與第一個點垂直對齊——因此不必精確瞄準，就能讀出壁厚、間隙與公差。第三次點擊會開始下一次量測，[[Esc]] 則結束量測。移動平面會清除量測結果。在圓形輪廓上，例如穿過圓柱或孔的切口，小十字會標出圓心，圓心也會吸附。點擊圓上的一點，再靠近它正對面的點：第二次點擊會正好落在圓心的另一側，讀數顯示 Ø，也就是直徑。從圓心到圓上的一點則得到 R，也就是半徑。第一個點位於圓上時，虛線圓環會標出對面的點，而且稍遠一些也能吸附。
+- 旁邊的 {{ui:camera.sketchFromOutline}} 使用整個物件而不是一個面：選擇一個或多個物件，然後點擊它。它們垂直投影到工作平面上的輪廓會成為工作平面上的新草圖，貫穿的孔也包括在內。工作平面在底板上時，就是從上方看的輪廓；要得到側面的視圖，請先把工作平面放到側面上。隱藏的物件不計入，選取的孔會像匯出時一樣切掉其他物件。
+- {{ui:camera.sectionMeasure}} 可直接在切口上量測：輪廓會以藍色顯示，在它上面點擊兩次即可得到距離，以及沿平面兩個軸的分量。兩個點都會吸附到輪廓上，並優先吸附角點。當第二次點擊落在對側壁面的任何位置時，它會與第一個點垂直對齊——因此不必精確瞄準，就能讀出壁厚、間隙與公差。第三次點擊會開始下一次量測，[[Esc]] 則結束量測。這樣量測點也會清除，下次不會再出現；數字旁帶垃圾桶的按鈕可清除量測點而不結束量測。移動平面會清除量測結果。在圓形輪廓上，例如穿過圓柱或孔的切口，小十字會標出圓心，圓心也會吸附。點擊圓上的一點，再靠近它正對面的點：第二次點擊會正好落在圓心的另一側，讀數顯示 Ø，也就是直徑。從圓心到圓上的一點則得到 R，也就是半徑。第一個點位於圓上時，虛線圓環會標出對面的點，而且稍遠一些也能吸附。
 - {{ui:camera.sectionExportSvg}} 會將切割平面上的輪廓以 1:1 儲存為 SVG，供雷射切割機、繪圖機、模板或墊片使用。X 切口從右側觀看，Y 切口從前方觀看，Z 切口從上方觀看。與匯出時相同，只有可見的實體會包含在內，孔已經扣除，同色的實體會合併成一個輪廓。每種顏色各自保持為獨立的無填色路徑，讓雷射軟體能將它們當作不同圖層分開。
 
 工具視窗附著在它的按鈕上。如果它擋住東西，可以抓住標題列將它拖曳到工作平面上的任何位置；下次也會在那裡開啟。雙擊標題列或將它放回按鈕處，即可歸位。
@@ -112,12 +149,13 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 - 在列印板上新建的草圖也從目前列印板開始：草圖區域顯示該列印板及其上的實體，完成的實體也放在那裡。
 - {{ui:plates.moveLeft}} 和 {{ui:plates.moveRight}} 改變順序，物體隨其列印板一起移動。{{ui:plates.remove}} 移除目前的列印板；其上的物體會移到第一個列印板的相同位置。
 - {{ui:plates.arrange}} 將所選物體（或全部物體）逐行排列到列印板上，先放最大的，間距 5 公釐，並在需要時新增列印板。比列印板大的物體會留在原處。
+  所選物體從其所在的列印板開始排列（分佈在多個列印板上時從目前的列印板開始），並繼續排到後面的列印板，從不回到前面的列印板；找不到空間的物體留在原處。
 - 旁邊的清單{{ui:plates.perRow}}設定一列放多少個列印板：八個列印板可以排成兩列，每列四個。下一列在其前方，物體隨所在的列印板移動。復原只恢復物體的移動，不恢復列的設定；請在清單中改回。
 - {{ui:plates.export}} 一鍵將目前列印板寫成 3MF，以列印板的名稱命名，與選取無關。[[Shift]] 加點擊會開啟匯出視窗並選中該列印板，以便使用其他格式。
 - 選擇印表機後，每個物體都按自己的列印板檢查，列印高度從該列印板上最低的物體算起。有物體放不下的列印板，其數字顯示為紅色。
 - 在屬性中，X 從物體所在列印板的中心算起。
 
-匯出視窗隨後提供 {{ui:export.plates}}：所有列印板在一個檔案中，像設計中一樣並排；每個列印板一個檔案，打包成 ZIP（STL、3MF 和 OBJ）；或單一列印板，放到第一個列印板的位置。切片軟體會把每個檔案當作一個列印板開啟，所以要依序列印各個列印板，請使用按列印板分開的檔案。在列印板之間移動物體和分配物體可以復原；新增、命名、排序和移除列印板會隨設計儲存，但不能復原。
+匯出視窗隨後提供 {{ui:export.plates}}：所有列印板在一個檔案中，像設計中一樣並排；每個列印板一個檔案，打包成 ZIP（STL、3MF 和 OBJ）；或單一列印板，放到第一個列印板的位置。切片軟體會把每個檔案當作一個列印板開啟，所以要依序列印各個列印板，請使用按列印板分開的檔案。在 OrcaSlicer 中，對包含所有列印板的 3MF 使用「自動擺放」命令，會把無法一起放進一個列印板的物體各放到一個列印板上。在列印板之間移動物體和分配物體可以復原；新增、命名、排序和移除列印板會隨設計儲存，但不能復原。
 
 ## 網格與吸附
 
@@ -128,7 +166,7 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 ### 設定視窗
 
-標題列中的齒輪（{{ui:editor.workspaceSettings}}）會開啟設定。左側有九個區域：{{ui:workspace.appearance}}、{{ui:workspace.controls}}、{{ui:workspace.output}}、{{ui:workspace.ribbon}}、{{ui:workspace.measurement}}、{{ui:workspace.workplane}}、{{ui:workspace.shapeDefaults}}、{{ui:workspace.history}} 與 {{ui:backups.settingsTitle}}。變更會立即生效。底部的 {{ui:workspace.makeDefault}} 會將目前設定儲存為預設值，讓新設計從這些設定開始。開啟的檔案會帶著它自己的設定；旁邊的 {{ui:workspace.useMyDefault}} 會把你儲存的顏色、網格等套用到開啟的設計上，同時保留它的單位。如果你的預設設定裡有印表機，這台印表機連同它的平台尺寸也會一起帶過來；沒有的話，設計保留原有的平台與印表機。右上角的 {{ui:workspace.close}} 則關閉視窗。本節會逐一說明這些設定。
+標題列中的齒輪（{{ui:editor.workspaceSettings}}）會開啟設定。左側有九個區域：{{ui:workspace.appearance}}、{{ui:workspace.controls}}、{{ui:workspace.output}}、{{ui:workspace.ribbon}}、{{ui:workspace.measurement}}、{{ui:workspace.workplane}}、{{ui:workspace.shapeDefaults}}、{{ui:workspace.history}} 與 {{ui:backups.settingsTitle}}。變更會立即生效。底部的 {{ui:workspace.makeDefault}} 會將目前設定儲存為預設值，讓新設計從這些設定開始。開啟的檔案會帶著它自己的設定；旁邊的 {{ui:workspace.useMyDefault}} 會把你儲存的顏色、網格、精度、吸附網格等套用到開啟的設計上，同時保留它的單位和比例（單位相同時一併套用精度和吸附網格）。如果你的預設設定裡有印表機，這台印表機連同它的平台尺寸也會一起帶過來；沒有的話，設計保留原有的平台與印表機。右上角的 {{ui:workspace.close}} 則關閉視窗。本節會逐一說明這些設定。在開始頁面，頂部的{{ui:dashboard.settings}}會在沒有設計的情況下開啟同一個視窗：在那裡的每項變更都會直接成為新設計的預設設定，也沒有在設計與預設設定之間搬移設定的按鈕。屬於此瀏覽器的部分，例如{{ui:backups.settingsTitle}}，兩處相同。
 
 上方的{{ui:profiles.title}}保存多套設定，例如每台印表機一套。{{ui:profiles.save}}以一個名稱儲存視窗的設定，此瀏覽器中最多十二個；{{ui:profiles.apply}}像{{ui:workspace.useMyDefault}}一樣把它們用於開啟的設計，包括印表機及其列印板和鎖點步距。設定檔案會帶上它們。
 
@@ -150,9 +188,11 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 {{ui:workspace.ribbonButtons}} 把你從不使用的群組和按鈕從功能區中移除。按一下群組開啟它的清單：{{ui:workspace.ribbonGroupShown}} 移除整個群組，按鈕旁的勾選框只移除這一個按鈕。{{ui:workspace.ribbonShowAll}} 把一切恢復。沒有按鈕的群組會消失，其他群組隨之前移，一列就能放下更多功能區。
 
-移除的內容只是不在功能區中：命令搜尋（[[Ctrl]]+[[K]]）仍能找到它，它的快速鍵仍能執行它。群組旁邊的箭頭會把它在清單中上移或下移，也就是在功能區中移動；{{ui:workspace.ribbonResetOrder}}會恢復原來的順序。按鈕旁邊的箭頭以同樣方式在其群組內移動它。「說明」始終保留。「形狀」群組可以像其他群組一樣移動和移除；移除後，它的面板仍可從命令搜尋開啟。這個瀏覽器會記住你的選擇，它也會寫入 {{ui:workspace.exportSettings}} 的檔案。它適用於 3D 編輯器；草圖有自己的工具列。
+移除的內容只是不在功能區中：命令搜尋（[[Ctrl]]+[[K]]）仍能找到它，它的快速鍵仍能執行它。群組旁邊的箭頭會把它在清單中上移或下移，也就是在功能區中移動；{{ui:workspace.ribbonResetOrder}}會恢復原來的順序。按鈕旁邊的箭頭以同樣方式在其群組內移動它。「說明」始終保留。「形狀」群組可以像其他群組一樣移動和移除；移除後，它的面板仍可從命令搜尋開啟。這個瀏覽器會記住你的選擇，它也會寫入 {{ui:workspace.exportSettings}} 的檔案。它適用於 3D 編輯器；草圖有自己的工具列。在那裡，只要 {{ui:editor.group.clipboard}} 和 {{ui:editor.group.history}} 在 3D 功能區中位於 {{ui:editor.group.shapes}} 之前，它們就排在最前面；移到 {{ui:editor.group.shapes}} 之後，它們就留在 {{ui:sketch.group.select}} 之後。
 
-群組清單中 {{ui:workspace.ribbonGroupShown}} 下方的 {{ui:workspace.ribbonFold}} 決定視窗放不下所有群組時這個群組怎麼做。{{ui:workspace.ribbonFoldAuto}} 是預設設定：最少用到的群組先摺疊。{{ui:workspace.ribbonFoldAlways}} 讓這個群組即使在寬視窗中也摺疊成一個按鈕，佔用空間很少，又隨手可用。{{ui:workspace.ribbonFoldKeep}} 讓它在其他所有群組之後才摺疊。{{ui:workspace.ribbonResetOrder}} 也會恢復這項選擇。{{ui:editor.section.mirrorPattern}}、{{ui:editor.section.splitShape}}、{{ui:editor.section.edgesWalls}} 與 {{ui:editor.section.surface}} 是四個獨立的群組：每個都可以單獨移動、摺疊和移除。
+群組清單中 {{ui:workspace.ribbonGroupShown}} 下方的 {{ui:workspace.ribbonFold}} 決定視窗放不下所有群組時這個群組怎麼做。{{ui:workspace.ribbonFoldAuto}} 是預設設定：最少用到的群組先摺疊。{{ui:workspace.ribbonFoldAlways}} 讓這個群組即使在寬視窗中也摺疊成一個按鈕，佔用空間很少，又隨手可用。{{ui:workspace.ribbonFoldKeep}} 讓它在其他所有群組之後才摺疊。{{ui:workspace.ribbonResetOrder}} 也會恢復這項選擇。{{ui:editor.section.mirrorPattern}}、{{ui:editor.section.splitShape}}、{{ui:editor.section.edgesWalls}} 與 {{ui:editor.section.surface}} 是四個獨立的群組：每個都可以單獨移動、摺疊和移除。 清單頂端的{{ui:workspace.ribbonFoldAll}}一次摺疊所有群組，功能區保持簡短，每個群組在滑鼠移上時開啟；{{ui:workspace.ribbonUnfoldAll}}可復原。
+
+{{ui:favorites.title}} 把你最常用的工具從各個分組集中到一處。右鍵點擊功能區的按鈕或形狀庫中的形狀，選擇 {{ui:favorites.add}}；在平板上則改為按住它片刻。上面清單中按鈕旁的星號也能做到同樣的事。收藏作為單獨的分組位於 {{ui:editor.group.file}} 旁邊。把它的名稱向下拖入視圖，收藏就會像測量列一樣作為工具列浮動在視圖上：第一個按鈕將其摺疊，拖動該按鈕可移動它，在功能區上方放開則回到功能區。右下角的把手決定並排放幾個按鈕，從一欄到一列。把一個收藏拖到另一個上即可改變順序（在平板上先按住它片刻，再移動它），也可以右鍵點擊它。即使把按鈕從它原來的分組中移除，收藏仍然保留。所有內容都保存在此瀏覽器中，並寫入 {{ui:workspace.exportSettings}} 的檔案。
 
 ### 外觀：快速模式
 
@@ -162,7 +202,7 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 工作區的顏色在 {{ui:workspace.appearance}} 下設定：淺色主題的 {{ui:workspace.backgroundColor}} 與 {{ui:workspace.surfaceColor}}（深色主題保留自己的顏色），網格顏色則在 {{ui:workspace.workplane}} 下。每種顏色都是一個顯示該顏色的按鈕。點擊後會開啟一個小視窗，其中有色域、一排現成顏色、十六進位值欄位，以及一個將顏色還原為 layerling 初始值的箭頭。按 [[Enter]] 會套用輸入的十六進位值，點擊視窗外也會套用。
 
-草圖檢視有自己的顏色：{{ui:workspace.sketchBackground}} 用於紙張周圍的視窗，{{ui:workspace.sketchPlateColor}} 用於網格下方的紙張，{{ui:workspace.sketchGridColor}} 用於網格，皆為淺色主題。{{ui:workspace.sketchMatch}} 可一鍵套用工作區的三種顏色。繪製草圖時也可以開啟設定視窗，新顏色會立即顯示。
+草圖檢視有自己的顏色：{{ui:workspace.sketchBackground}} 用於紙張周圍的視窗，{{ui:workspace.sketchPlateColor}} 用於網格下方的紙張，{{ui:workspace.sketchGridColor}} 用於網格，皆為淺色主題。{{ui:workspace.sketchGridMajorColor}}讓草圖的深色格線使用單獨的顏色；未設定時依格線顏色繪製。{{ui:workspace.sketchMatch}} 可一鍵套用工作區的顏色，包括深色格線的顏色。繪製草圖時也可以開啟設定視窗，新顏色會立即顯示。
 
 {{ui:workspace.classicLook}} 會將工作區佈置成 Tinkercad 的樣子：白色地面、淡藍色的公釐網格（每隔一公分有一條較深的線）、黑色邊線、來自上方的光線與柔和陰影。之後每個數值仍可個別變更。所有初始值都是 layerling 一直以來的樣貌，哪一種適合你取決於你的螢幕。
 
@@ -172,7 +212,7 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 ### 外觀：座標軸箭頭與邊線
 
-{{ui:workspace.showAxes}}（預設開啟）會在平台後左角畫出三個箭頭：**X** 為紅色指向右方，**Y** 為綠色指向後方，**Z** 為藍色指向上方，與位置欄位的計算方式一致。這就是 Tinkercad、CAD 程式與切片軟體也採用的右手定則。工作平面位於面上時，它們會跟隨該面。如果它們擋路，可以在這裡關閉。只要箭頭開著，網格的中心十字也會用它們的顏色：沿 X 的線是紅色，沿 Y 的線是綠色，這樣即使在小零件上也能一眼看出各軸的方向。
+{{ui:workspace.showAxes}}（預設開啟）會在平台後左角畫出三個箭頭：**X** 為紅色指向右方，**Y** 為綠色指向後方，**Z** 為藍色指向上方，與位置欄位的計算方式一致。這就是 Tinkercad、CAD 程式與切片軟體也採用的右手定則。工作平面位於面上時，它們會跟隨該面。如果它們擋路，可以在這裡關閉。只要箭頭開著，網格的中心十字也會用它們的顏色：沿 X 的線是紅色，沿 Y 的線是綠色，這樣即使在小零件上也能一眼看出各軸的方向。草圖中的兩條零線也使用這些顏色。
 
 {{ui:workspace.edgeLines}} 會為每個實體繪製輪廓，顏色由 {{ui:workspace.edgeColor}} 決定（初始為黑色，與 Tinkercad 相同）：當深色彼此混在一起時很有幫助。它預設關閉，而非常大的匯入網格會被略過。
 
@@ -216,6 +256,8 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 {{ui:workspace.showStepNotices}}：在合併等步驟之後，視圖方塊旁邊會出現一則簡短提示，說明剛才做了什麼，並提供{{ui:shortcuts.undo}}。關閉後不再顯示這些提示；需要你操作或回報問題的提示仍會出現，指向功能區中的{{ui:editor.tool.undo}}時仍會顯示該步驟。
 
+{{ui:workspace.showHoverHints}}：滑鼠停在按鈕、控點或箭頭上時出現的小標籤。關閉後它們在任何地方都不再出現；問號和指令搜尋（[[Ctrl]]+[[K]]）仍會說明各個工具。 關閉後，下方的{{ui:workspace.hoverHintsOffOnWorkplaneOnly}}會保留功能區、檢視列和視窗中的提示，只在 3D 檢視和草圖上方去掉它們。
+
 {{ui:workspace.viewCubeKeepsTurn}}：點擊視圖立方體的頂面或底面，或按 5 和 6 鍵，會正對下方或上方，並保留視圖目前的旋轉，取整到最近的 90°。如果你之前從右側看列印平台，右側會留在下方。關閉時（預設如此），前面總在下方。
 
 {{ui:workspace.startView}} 設定新設計開啟時的角度，也是 {{ui:camera.home}} 返回的角度。把檢視轉動、縮放到你喜歡的樣子，然後點擊 {{ui:workspace.startViewUseCurrent}}；{{ui:workspace.startViewStandard}} 恢復一般的右前方檢視。它對此瀏覽器中的所有設計都有效。再次開啟的設計仍依你離開時的樣子開啟。
@@ -230,7 +272,7 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 在設定的 {{ui:workspace.measurement}} 下設定 {{ui:workspace.units}}。使用 {{ui:units.imperial}} 時，layerling 會將所有量測顯示為英吋——形狀上、屬性面板中、捲尺與標尺上都是如此。吸附網格接著會提供從 1/64 到 1 英吋的步距，平台的網格也會以英吋繪製（1/8 到 1 英吋，預設為 1/4 英吋），每滿一英吋就有一條較粗的線。在 {{ui:workspace.inchFormat}} 下，你可以選擇英吋要以像 Tinkercad 那樣的分數顯示（1 5/8，四捨五入到 1/64 英吋），或以小數顯示（1.625），小數位數則依 {{ui:workspace.accuracy}} 的設定。兩種寫法都能輸入，包括「1 5/8」。在公釐與英吋之間快速切換的方法，是屬性視窗底部 {{ui:inspector.snapGrid}} 旁的小開關 **mm | in**：它會像設定一樣改變單位、平台網格與吸附步距，且只作用於目前這個設計。
 
-在 {{ui:workspace.customSnapGrids}} 下可以新增自己的吸附步距：一個名稱與一個以公釐為單位的大小，例如「Pin pitch 2.54 mm」代表 DIP 晶片、排針與洞洞板孔的間距，或用 19.05 mm 的「MX Key Unit」代表鍵盤按鍵的間距。吸附步距選單接著會提供該尺寸的整份、一半與四分之一（1 ×、½ × 與 ¼ ×），因此形狀可以按一個間距、半個間距或四分之一個間距移動。如果你只想要該尺寸本身，取消勾選旁邊的 {{ui:workspace.customSnapGridParts}}；選單就只會有這一個步距。自訂步距會隨設計儲存，也會跟著 {{ui:workspace.makeDefault}} 一起儲存。
+在 {{ui:workspace.customSnapGrids}} 下可以新增自己的吸附步距：一個名稱與一個以公釐為單位的大小，例如「Pin pitch 2.54 mm」代表 DIP 晶片、排針與洞洞板孔的間距，或用 19.05 mm 的「MX Key Unit」代表鍵盤按鍵的間距。吸附步距選單接著會提供該尺寸的整份、一半與四分之一（1 ×、½ × 與 ¼ ×），因此形狀可以按一個間距、半個間距或四分之一個間距移動。如果你只想要該尺寸本身，取消勾選旁邊的 {{ui:workspace.customSnapGridParts}}；選單就只會有這一個步距。自訂步距會隨設計儲存，也會跟著 {{ui:workspace.makeDefault}} 一起儲存。選單會在標準步距之後依清單順序列出它們：拖曳前方的把手來移動某個步距，用把手旁的箭頭上下移動，或用 {{ui:workspace.customSnapGridSort}} 一次依從小到大排列。
 
 {{ui:workspace.startWithCornerRuler}}：此瀏覽器中的每個新設計都會在原點自帶一把角尺，見 [量測與備註](chapter:measuring-and-notes)。既有的設計保持不變；你從某個設計中移除的角尺也不會再出現。下方的 {{ui:workspace.startCornerRulerPlace}} 可選 {{ui:workspace.startCornerRulerPlace.origin}} 或 {{ui:workspace.startCornerRulerPlace.plateCorner}}：角尺隨後覆蓋設定中所選印表機的平台，角位於左前方。
 
@@ -252,7 +294,7 @@ X 與 [[Esc]] 會關閉視窗；若正在量測，[[Esc]] 會先結束量測。�
 
 ### 形狀預設值
 
-在 {{ui:workspace.shapeDefaults}} 下，你可以用 {{ui:workspace.shape}} 選擇形狀，並設定新增它時的初始狀態：寬度、長度與高度。{{ui:workspace.useAppDefaults}} 會將該形狀還原為應用程式的初始值。有各自設定的形狀會在 {{ui:workspace.shapeDetails}} 下顯示這些設定。這些數值只套用於新形狀，不套用於已經在平台上的形狀。{{ui:workspace.customLimit}} 可為控制點與屬性允許將該形狀做多大設定你自己的上限；留空則維持一般限制。
+在 {{ui:workspace.shapeDefaults}} 下，你可以用 {{ui:workspace.shape}} 選擇形狀，並設定新增它時的初始狀態：顏色、寬度、長度與高度。顏色與形狀屬性中 {{ui:inspector.saveDefaults}} 儲存的相同。{{ui:workspace.useAppDefaults}} 會將該形狀還原為應用程式的初始值。有各自設定的形狀會在 {{ui:workspace.shapeDetails}} 下顯示這些設定。這些數值只套用於新形狀，不套用於已經在平台上的形狀。{{ui:workspace.customLimit}} 可為控制點與屬性允許將該形狀做多大設定你自己的上限；留空則維持一般限制。
 
 ### 儲存的歷史記錄
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { ArchiveRestore, ChevronLeft, ChevronRight, CornerLeftUp, Download, FilePlus2, FolderOpen, ListOrdered, LoaderCircle, Pause, Play, Trash2, X } from "lucide-react";
+import { ArchiveRestore, ChevronLeft, ChevronRight, CornerLeftUp, Download, FilePlus2, FolderOpen, ListOrdered, LoaderCircle, Pause, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
+import { markEscapeHandled } from "@/lib/escapeHandled";
 import { pressedKey } from "@/lib/keyPressed";
 import type { EditorHistoryEntry } from "@/lib/editorHistory";
 import type { HistoryStepDescription } from "@/lib/historyStepDescription";
@@ -23,17 +24,8 @@ const HISTORY_BAR: MovablePanelOptions = {
   area: (panel) => panel.ownerDocument.querySelector<HTMLElement>(".workplane-stage"),
 };
 
-/** Whether the list of steps is open, kept for the next time the view opens (#1023). */
-const STEP_LIST_STORAGE_KEY = "layerling.editor.historyViewList";
-
-/** Has the list of steps open the next time the view opens: the note that a stored copy kept fewer steps leads there (#1728). */
-export function requestHistoryStepList() {
-  try {
-    window.localStorage.setItem(STEP_LIST_STORAGE_KEY, "true");
-  } catch {
-    // The view opens without the list then.
-  }
-}
+export { requestHistoryStepList, formatHistoryStateTime, historyStateNameSuffix } from "@/components/workplane/historyViewNames";
+import { STEP_LIST_STORAGE_KEY, formatHistoryStateTime } from "@/components/workplane/historyViewNames";
 
 /** A step that frees less than this shows no size in the list, so the list stays calm. */
 const STEP_SIZE_SHOWN_BYTES = 10 * 1024;
@@ -57,32 +49,6 @@ function readPlaySpeed(): HistoryPlaySpeed {
     // Not read then; the normal speed.
   }
   return "normal";
-}
-
-/**
- * Wann ein Stand entstanden ist, in der Sprache der Oberflaeche. Staende aus
- * Projekten von vor dieser Angabe haben keine Zeit; dann steht hier nichts.
- */
-export function formatHistoryStateTime(at: number | undefined, language: string) {
-  if (typeof at !== "number" || !Number.isFinite(at)) return null;
-  try {
-    return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
-  } catch {
-    return new Date(at).toLocaleString();
-  }
-}
-
-/**
- * Der Zusatz, den ein Projekt oder eine Datei aus einem frueheren Stand im
- * Namen traegt: die Zeit des Standes, lesbar und ohne Zeichen, die ein
- * Dateiname nicht mag. Ohne Zeit gibt es keinen Zusatz - dann heisst die
- * Kopie wie jede andere Kopie.
- */
-export function historyStateNameSuffix(at: number | undefined) {
-  if (typeof at !== "number" || !Number.isFinite(at)) return null;
-  const date = new Date(at);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}.${pad(date.getMinutes())}`;
 }
 
 /**
@@ -110,6 +76,7 @@ export function HistoryViewOverlay({
   onOpenGroup,
   onBackOut,
   onIndexChange,
+  onGoToState,
   onExport,
   onCreateProject,
   onDeleteHistory,
@@ -147,6 +114,8 @@ export function HistoryViewOverlay({
   /** Closes the innermost open group again. */
   onBackOut: () => void;
   onIndexChange: (index: number) => void;
+  /** Closes the view and makes the shown state the current design, keeping the history list intact. */
+  onGoToState: () => void;
   onExport: () => void;
   onCreateProject: () => void;
   /** Wirft den ganzen Verlauf weg; der Entwurf behaelt seinen jetzigen Stand (#246). */
@@ -297,7 +266,11 @@ export function HistoryViewOverlay({
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          onClose();
+          markEscapeHandled(event.nativeEvent);
+          // An open question about deleting is cancelled first; the next Escape closes the view.
+          if (confirmingSteps) setConfirmingSteps(null);
+          else if (confirmingDelete) setConfirmingDelete(false);
+          else onClose();
         } else if (!event.ctrlKey && !event.metaKey && !event.altKey && historyKeyTarget(event.key, index, max, liveIndex) !== null) {
           // Page Up/Down jump ten states, Home and End to the oldest and the current one (#688).
           event.preventDefault();
@@ -542,6 +515,18 @@ export function HistoryViewOverlay({
         <button type="button" className="secondary" onClick={onExport}>
           <Download size={16} aria-hidden="true" />
           {t("historyView.export")}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={distance === 0}
+          aria-label={t("historyView.goTo")}
+          title={distance === 0 ? t("historyView.goToCurrent") : t("historyView.goToHint")}
+          data-testid="history-view-go-to"
+          onClick={onGoToState}
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+          {t("historyView.goTo")}
         </button>
         <button type="button" className="primary" disabled={creating || !canCreateProject} title={canCreateProject ? undefined : t("status.historyProjectUnavailable")} onClick={onCreateProject}>
           {creating ? <LoaderCircle size={16} className="history-view-spinner" aria-hidden="true" /> : <FilePlus2 size={16} aria-hidden="true" />}

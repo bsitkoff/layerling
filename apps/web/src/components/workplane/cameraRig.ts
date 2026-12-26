@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ThreeState } from "@/components/workplane/ViewportOverlays";
-import { orthographicFramingZoom, perspectiveFramingDistance } from "@/lib/cameraFraming";
-import { orbitOffsetByDrag, poleDirectionKeepingTurn, viewCubeAngles, viewFaceDirection, type ViewCubeFace } from "@/lib/viewCubeDrag";
+import { orthographicBoxFramingZoom, orthographicFramingZoom, perspectiveBoxFramingDistance, perspectiveFramingDistance, type CameraFramingBasis } from "@/lib/cameraFraming";
+import { orbitOffsetByDrag, poleDirectionKeepingTurn, viewCubeAngles, viewCubeYawNear, viewFaceDirection, type ViewCubeFace } from "@/lib/viewCubeDrag";
 import { cameraTurn, cameraTurnOffset, pivotSlide, pivotSlidePoint, prefersReducedMotion, type CameraTurn } from "@/lib/viewCubeTransition";
 import { readStartView, type DesignView } from "@/lib/designView";
 import { zoomDistanceScale } from "@/lib/workplaneSettings";
@@ -193,6 +193,15 @@ export function toggleCameraProjection(state: CameraRig) {
   next.lookAt(target);
   next.updateProjectionMatrix();
   fitCameraDepthRange(next, target);
+  // What rides on the camera (the "Soft light" light, #812, viewportScene.ts) moves to the new one, and the new one
+  // takes the old one's place in the scene: left behind, the light stayed frozen where the old camera last looked.
+  // The second view's camera is in no scene and carries nothing.
+  const parent = current.parent;
+  if (parent) {
+    while (current.children.length > 0) next.add(current.children[0]);
+    parent.remove(current);
+    parent.add(next);
+  }
   next.updateMatrixWorld();
   state.camera = next;
   state.controls.object = next;
@@ -323,7 +332,10 @@ export function syncViewCube(state: CameraRig, cube: HTMLDivElement | null) {
   }
 
   const { pitch, yaw } = viewCubeAngles(state.camera.position.clone().sub(state.controls.target));
-  cube.style.transform = `rotateX(${-pitch}deg) rotateY(${-yaw}deg)`;
+  // Turned past the back, the cube goes on the short way rather than spinning round once (Discussion #2325).
+  const shown = viewCubeYawNear(yaw, cube.dataset.yaw === undefined ? undefined : Number(cube.dataset.yaw));
+  cube.dataset.yaw = String(shown);
+  cube.style.transform = `rotateX(${-pitch}deg) rotateY(${-shown}deg)`;
 }
 
 /** A zoom step of the buttons or the + and - keys: the flat view enlarges, the normal view moves closer to its pivot. */
@@ -354,6 +366,37 @@ export function selectionBounds(state: Pick<ThreeState, "shapeRecords">, ids: re
   return bounds.isEmpty() ? null : bounds;
 }
 
+/**
+ * Zooms onto these objects, or onto every visible one when ids are left out, from the side the camera looks
+ * from once a turn under way has ended: F for MCP (layerling_saved_view frame), so a picture taken next shows
+ * them whole. A face of the view cube keeps the distance, so they stay whole from every side. Returns the box
+ * framed, or null when none of them is drawn.
+ */
+export function frameObjects(state: CameraRig & Pick<ThreeState, "shapeRecords">, ids?: readonly string[]) {
+  const chosen = ids?.length ? ids : [...state.shapeRecords.keys()].filter((id) => state.shapeRecords.get(id)?.object.visible);
+  const bounds = selectionBounds(state, chosen);
+  if (!bounds) return null;
+  // A turn to a saved view or onto the workplane in the same call would be cut short, and the
+  // camera left at the angle it started from.
+  if (state.cameraTurn) stepCameraTurn(state, Number.POSITIVE_INFINITY);
+  frameBounds(state, bounds);
+  return bounds;
+}
+
+const ORIGIN = new THREE.Vector3(0, 0, 0);
+
+function cameraBasisForDirection(direction: THREE.Vector3, cameraUp: THREE.Vector3): CameraFramingBasis {
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  new THREE.Matrix4().lookAt(direction, ORIGIN, cameraUp).extractBasis(right, up, forward);
+  return {
+    right: [right.x, right.y, right.z],
+    up: [up.x, up.y, up.z],
+    forward: [forward.x, forward.y, forward.z],
+  };
+}
+
 /** Zooms to a box from the side the camera looks from now (F). */
 export function frameBounds(state: CameraRig, bounds: THREE.Box3) {
   state.cameraTurn = null;
@@ -380,6 +423,45 @@ export function frameBounds(state: CameraRig, bounds: THREE.Box3) {
   // constrainCamera keeps the orbit target on the plate on every frame, as far out as this
   // part: one parked beyond the plate edge is centred too, as in Tinkercad (#352). The house
   // button takes the allowance back.
+  state.focusReach = bounds.clone();
+  state.controls.target.copy(center);
+  state.camera.lookAt(center);
+  state.camera.updateProjectionMatrix();
+  state.controls.update();
+  state.needsRender = true;
+}
+
+/**
+ * Frames `bounds` against the viewport's real width and height from the camera's current angle (after
+ * finishing any view-cube turn under way), so a wide grid of build plates fills a widescreen monitor
+ * instead of shrinking inside a bounding sphere fitted to the screen's height.
+ */
+export function frameBoundsToView(state: CameraRig, bounds: THREE.Box3) {
+  if (state.cameraTurn) stepCameraTurn(state, Number.POSITIVE_INFINITY);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const halfExtents: [number, number, number] = size.x <= 0 && size.y <= 0 && size.z <= 0
+    ? [0.5, 0.5, 0.5]
+    : [Math.max(0, size.x / 2), Math.max(0, size.y / 2), Math.max(0, size.z / 2)];
+  const canvas = state.renderer.domElement;
+  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  const offset = state.camera.position.clone().sub(state.controls.target);
+  const direction = offset.lengthSq() > 0
+    ? offset.clone().normalize()
+    : CAMERA_HOME.clone().sub(CAMERA_TARGET).normalize();
+  const basis = cameraBasisForDirection(direction, state.camera.up);
+
+  if (state.camera instanceof THREE.OrthographicCamera) {
+    const halfHeight = Math.max(0.001, (state.camera.top - state.camera.bottom) / 2);
+    const zoom = orthographicBoxFramingZoom(halfExtents, basis, halfHeight, aspect);
+    const range = orthographicZoomRange(state.camera);
+    if (zoom) state.camera.zoom = clamp(zoom, range.min, range.max);
+    state.camera.position.copy(center).add(direction.multiplyScalar(clamp(offset.length(), CAMERA_MIN_DISTANCE, CAMERA_MAX_DISTANCE)));
+  } else {
+    const distance = clamp(perspectiveBoxFramingDistance(halfExtents, basis, CAMERA_FOV, aspect), CAMERA_MIN_DISTANCE, CAMERA_MAX_DISTANCE);
+    state.camera.position.copy(center).add(direction.multiplyScalar(distance));
+  }
+
   state.focusReach = bounds.clone();
   state.controls.target.copy(center);
   state.camera.lookAt(center);

@@ -6,7 +6,7 @@ import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { releaseNotesUrl } from "@/lib/appUpdate";
 import { localizedText, t } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
-import type { WhatsNewView } from "@/lib/useWhatsNew";
+import { useWhatsNewEntries, type WhatsNewView } from "@/lib/useWhatsNew";
 import { whatsNewBefore, whatsNewBlocks, whatsNewGuideLinks, whatsNewTopics, type WhatsNewEntry } from "@/lib/whatsNew";
 
 /** The cards are a selection: smaller changes and fixes are only in the release notes on GitHub. */
@@ -82,8 +82,15 @@ export function WhatsNewList({ entries }: { entries: readonly WhatsNewEntry[] })
 export function WhatsNewCard({ view, current, onClose }: { view: WhatsNewView; current: string; onClose: () => void }) {
   useLanguage();
   const [showEarlier, setShowEarlier] = useState(false);
+  const { all } = useWhatsNewEntries();
+  // The versions of the view in the list of the current language: each language is fetched on its own, and the view
+  // was made in the one the page had then.
+  const shown = useMemo(() => {
+    const byVersion = new Map(all.map((entry) => [entry.version, entry]));
+    return view.entries.map((entry) => byVersion.get(entry.version) ?? entry);
+  }, [all, view.entries]);
   const oldestShown = view.entries[view.entries.length - 1]?.version;
-  const earlier = useMemo(() => (oldestShown ? whatsNewBefore(oldestShown) : []), [oldestShown]);
+  const earlier = useMemo(() => (oldestShown ? whatsNewBefore(oldestShown, all) : []), [oldestShown, all]);
   const title = view.from
     ? t("whatsNew.title", { from: view.from, to: current })
     : t("whatsNew.titleRecent");
@@ -102,7 +109,7 @@ export function WhatsNewCard({ view, current, onClose }: { view: WhatsNewView; c
       </header>
       <div className="whats-new-body">
         <WhatsNewNote />
-        <WhatsNewList entries={view.entries} />
+        <WhatsNewList entries={shown} />
         {showEarlier && earlier.length > 0 ? (
           <>
             <h3 className="whats-new-earlier-heading">{t(view.from ? "whatsNew.beforeLastVisit" : "whatsNew.earlierHeading")}</h3>

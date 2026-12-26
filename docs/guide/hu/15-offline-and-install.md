@@ -7,6 +7,8 @@ summary: Indítsd a layerlinget úgy, mint egy normál programot, akár hálóza
 
 A layerling úgy telepíthető, mint egy normál program. Ilyenkor saját ikont és saját ablakot kap, címsor nélkül. Az első látogatás után **internet nélkül** is elindul. A terveid a számítógépeden maradnak. Érdemes telepíteni: az alkalmazás gyorsabban indul, mert nem kell minden alkalommal újra letölteni, internet nélkül is működik, és tehermentesíti a szervert. Semmit nem veszítesz, mert a layerling továbbra is jelzi, ha új verzió jelent meg. Ez a terveidet is védi: a Safari Macen, iPhone-on és iPaden törli annak a weboldalnak a mentett adatait, amelyet hét napig nem látogattak, a telepített alkalmazásét viszont nem.
 
+Első alkalommal a layerling a háttérben elmenti az offline másolatát (kb. 100 MB). Amint kész, egy kártya jobbra lent jelzi: {{ui:offlineReady.title}}. Várd meg, mielőtt először bontod a kapcsolatot.
+
 A kezdőlapon megjelenik egy {{ui:installHint.install}} feliratú jelzés, ha a böngésződ képes rá. Különben:
 
 - **Chrome és Edge:** Kattints a címsor jobb oldalán lévő telepítés ikonra, vagy válaszd a böngésző menüjében az alkalmazásként való telepítést.
@@ -30,6 +32,8 @@ Ha a layerling több lapon is nyitva van, figyelnek egymásra: ha egy másik lap
 
 A nyelvet a jobb felső sarokban lévő nyelvlistában választod ki. A mellette lévő színséma a {{ui:theme.short.system}} (az operációs rendszert követi), a {{ui:theme.short.light}}, a {{ui:theme.short.dark}} és a {{ui:theme.short.graphite}}, egy semleges sötétszürke lehetőséget kínálja.
 
+Ha csak néhányra van szükséged, a lista végén a {{ui:common.languageChoose}} csak a bejelölteket tartja meg; a {{ui:common.languageShowAll}} mindet visszahozza.
+
 ## Saját üzemeltetés
 
 A layerling szabad szoftver (AGPL-3.0), és futtatható a saját számítógépeden vagy szervereden, például egy műhelyben, egy klubban vagy egy iskolában. Erre több mód van, ezeket a [GitHubon lévő README](https://github.com/henmedia/layerling/blob/main/README.md#getting-started) írja le:
@@ -39,6 +43,15 @@ A layerling szabad szoftver (AGPL-3.0), és futtatható a saját számítógépe
 - **Statikus export:** Az eredmény egyszerű fájlok, amelyeket bármely webszerver kiszolgálhat. Egy cím gyökerébe valók (`https://layerling.example.com/` vagy `http://192.168.0.5:8080/`), nem egy almappába, és nem lemezről megnyitva; a lépések a README-ben vannak. Egy írható `store` mappával az `index.html` mellett és PHP-val a szerveren a tervek közös tárolója is lesz belőle.
 
 Az MI-asszisztenseknek szóló MCP-híd csak a fejlesztői szerverben létezik, vagy egy saját magad által üzemeltetett példányban, amely bekapcsolja, lásd az [Építés MI-vel](chapter:ai-with-mcp) fejezetet.
+
+## A layerling használata iskolákban és tanórákon
+
+A layerlinghez nincs szükség fiókra és regisztrációra, így az osztály azonnal elkezdheti a munkát a böngészőben vagy a telepített offline alkalmazásban. Beépített osztálykódok, tanulói bejelentkezések vagy tananyag-teljesítési listák szándékosan nem részei a layerlingnek, a beállításai és a szerveropciói azonban lefedik a szokásos tantermi felállásokat:
+
+- **Ismerős kezelés és áttekinthető eszköztár:** A(z) {{ui:workspace.classicLook}} beállítja a Tinkercadből ismert fehér munkasíkot, milliméterrácsozást, élvonalakat és felső megvilágítást, a(z) {{ui:workspace.selectBeforeMoving}} pedig megakadályozza a véletlen elhúzást. Fiatalabb osztályoknál a(z) {{ui:workspace.simpleMode}} (`?mode=simple` végű hivatkozás, vagy szerveren a `LAYERLING_SIMPLE_MODE=always`) a menüszalagot és az alakzattárat az alapvető eszközökre szűkíti, megnöveli a gombokat, és eltávolítja a külső hivatkozásokat a kezdőlapról. Saját üzemeltetésű szerveren a `LAYERLING_EDITOR_PROFILE` osztályonként személyre szabhatja az egyes szalageszközöket és alapértelmezéseket.
+- **Kiinduló tervek és órai feladatleírások:** Egy `.lyl` fájl nemcsak a 3D testeket és az előzményeiket hordozza, hanem a munkasíkra vagy az alkatrészekre tűzött [jegyzeteket](chapter:measuring-and-notes) és a [{{ui:editor.attachments}}](chapter:files-and-saving) elemeit is (munkalapok `.md`, `.txt`, kép vagy PDF formátumban). Kioszthatsz egy félkész kiinduló `.lyl` fájlt megnyitásra, vagy beteheted egy közös szervermappába, ahol a diákok a(z) {{ui:dashboard.openCopy}} lehetőséget választják, így mindenki a saját másolatában dolgozik anélkül, hogy módosítaná a sablont.
+- **Központi tárolás iskolai hálózaton vagy szerveren:** Közös géptermi számítógépeken, ahol a böngésző tárhelye visszaáll vagy a diákok helyet cserélnek, futtasd a layerlinget a `LAYERLING_SHARED_PROJECTS_DIR` és a `LAYERLING_NEW_DESIGNS_ON_SERVER=always` beállítással (lásd: [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)), így a(z) {{ui:dashboard.newOnServer}} bekapcsolva és zárolva marad, és minden terv `.lyl` fájlként a szerverre mentődik.
+- **Külön mappák tanulónként és tanári betekintés:** Megbízható tantermi helyi hálózaton a közös szervermappán belüli osztályonkénti vagy tanulónkénti almappák lehetővé teszik, hogy a tanár közvetlenül a kezdőlapról megnyisson bármelyik tervet, ha valakinek segítségre van szüksége. Ahol a diákoknak be kell jelentkezniük, és csak a saját fájljaikat láthatják, helyezz hitelesítő fordított proxyt (HTTP Basic Auth vagy iskolai SSO, például Authelia, oauth2-proxy vagy Cloudflare Access) a layerling elé, és állítsd be a `LAYERLING_USER_HEADER` változót: minden diák külön `.users/<user>/` mappát kap, miközben a tanár a szerver könyvtárából bármelyik `.users/<user>/*.lyl` fájlt megtekintheti, másolhat bele fájlokat, vagy megnyithatja.
 
 ## Segítség és visszajelzés
 

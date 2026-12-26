@@ -65,8 +65,11 @@ export function subscribeToSimpleModeLists(listener: () => void) {
   };
 }
 
+/** The clipboard is always there: a lesson's list limits what builds, and need not name these. */
+const ALWAYS_KEPT_TOOLS: ReadonlySet<string> = new Set(["copy", "paste", "duplicate", "delete"]);
+
 export function simpleModeKeepsTool(id: string) {
-  if (toolOverride === "all") return true;
+  if (toolOverride === "all" || ALWAYS_KEPT_TOOLS.has(id)) return true;
   return (toolOverride ?? SIMPLE_MODE_TOOLS).has(id);
 }
 
@@ -85,18 +88,28 @@ export const SIMPLE_MODE_MENU_TOOLS: ReadonlySet<string> = new Set([
   "drop", "carry",
 ]);
 
+/** Menu entries and keyed commands that belong to a ribbon tool with another id: they go with that tool. */
+const TOOL_OF_COMMAND: Readonly<Record<string, string>> = {
+  copyTexture: "surfaceTexture", pasteTexture: "surfaceTexture", removeTexture: "surfaceTexture",
+  "surface-texture-copy": "surfaceTexture", "surface-texture-paste": "surfaceTexture", "surface-texture-remove": "surfaceTexture",
+};
+
 export function simpleModeKeepsMenuItem(key: string) {
+  // A CourseWare lesson has one design and no start page: a new design made from the selection could never be opened again.
+  if (key === "newDesignFromSelection") return !embedLocked;
+  const tool = TOOL_OF_COMMAND[key];
+  if (tool) return simpleModeKeepsTool(tool);
   return !SIMPLE_MODE_MENU_TOOLS.has(key) || simpleModeKeepsTool(key);
 }
 
 /** The built-in keys that run a ribbon tool, as lib/commandKeywords.ts COMMAND_SHORTCUTS writes them. */
-const KEYED_TOOLS = ["group", "bundle", "ungroup", "align", "mirror", "fillet", "chamfer", "drop"] as const;
+const KEYED_TOOLS = ["group", "bundle", "ungroup", "align", "mirror", "fillet", "chamfer", "drop", "surface-texture-copy", "surface-texture-paste", "surface-texture-remove"] as const;
 
 /** The ribbon tool a key press would run although the simple mode hides it, or null. `combo` is comboFromKeyPress's spelling. */
 export function simpleModeHiddenToolOfKey(combo: string | null, shortcuts: Readonly<Record<string, string>>): string | null {
   if (!combo) return null;
   for (const id of KEYED_TOOLS) {
-    if (shortcuts[id] === combo && !simpleModeKeepsTool(id)) return id;
+    if (shortcuts[id] === combo && !simpleModeKeepsTool(TOOL_OF_COMMAND[id] ?? id)) return id;
   }
   return null;
 }

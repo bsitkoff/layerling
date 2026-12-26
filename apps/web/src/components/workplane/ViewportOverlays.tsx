@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type Dispatch, type MutableRefObject
 import type { CameraTurn } from "@/lib/viewCubeTransition";
 import * as THREE from "three";
 import { disposeBoundsTree } from "three-mesh-bvh";
+import { noteCachedGeometryReleased } from "@/lib/cachedGeometryRelease";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -41,6 +42,9 @@ export const RENDER_LAYER_HELPERS = 2;
 const RENDER_LAYER_SHAPES = 1;
 
 const MAX_SHARED_SHAPE_GEOMETRIES = 192;
+
+/** Points the shared geometries no body draws may hold together (each about 35 MB at a million). */
+const MAX_UNUSED_SHARED_GEOMETRY_VERTICES = 2_500_000;
 
 const MAX_SHARED_SHAPE_MATERIALS = 128;
 
@@ -94,7 +98,14 @@ export type ThreeState = {
   shapeRecords: Map<string, ShapeRenderRecord>;
   /** The pivot the user set for rotating; the rotation wheels sit on its axes. */
   rotationPivot?: THREE.Vector3 | null;
+  /** The setting that keeps the rotation arrows with the plate. */
+  rotationArrowsOnPlate?: boolean;
   officialShapeLayerActive: boolean;
+  /**
+   * The bodies drawn while the edge tools show them anew (officialShapeLayerActive): shapeRecords is empty then, and
+   * the camera pivot took its reach from it, held to 120 mm above the plate (#2234).
+   */
+  officialShapes?: readonly WorkplaneShape[];
   raycaster: THREE.Raycaster;
   pointer: THREE.Vector2;
   dragPlane: THREE.Plane;
@@ -217,7 +228,7 @@ export type TapeModel = {
 
 export type TapeOverlayState = {
   /** `coordinates`: where the point is, as X, Y and Z read in the editor, for its hover tip. */
-  points: Array<TapePoint & { screenX: number; screenY: number; coordinates: string }>;
+  points: Array<TapePoint & { screenX: number; screenY: number; coordinates: string; behind?: boolean }>;
   /**
    * `editable`: a straight measurement with a body at one end at least that typing a length can move (#823).
    * `lengthHint`: what pointing at the label says about that: which body a typed length moves, or why none does (Discussion #610).
@@ -225,7 +236,7 @@ export type TapeOverlayState = {
    * `midX`/`midY`: where a reference point in its middle would go. `occluded`: mostly behind a body, so its label fades.
    */
   segments: Array<TapeSegment & {
-    x1: number; y1: number; x2: number; y2: number; screenPoints?: string; labelX: number; labelY: number; label: string; editable: boolean;
+    x1: number; y1: number; x2: number; y2: number; screenPath: string; labelX: number; labelY: number; label: string; editable: boolean;
     lengthHint: string; axes: string; deltas: string; midX: number; midY: number; occluded: boolean;
   }>;
   /**
@@ -235,7 +246,7 @@ export type TapeOverlayState = {
   hover: {
     screenX: number;
     screenY: number;
-    edgeScreenPoints?: string;
+    edgeScreenPath?: string;
     preview?: string;
     centre?: TapeCentreKind;
     centres?: Array<{ screenX: number; screenY: number }>;
@@ -344,6 +355,49 @@ export function projectSegmentToScreen(a: THREE.Vector3, b: THREE.Vector3, state
   const start = projectToScreen(from, state);
   const end = projectToScreen(to, state);
   return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+}
+
+/**
+ * The screen runs of a world polyline, each cut off where it passes behind a perspective camera (Discussion #2204): a
+ * measured hole circle partly behind the camera drew long mirrored lines across the view. Empty when all of it is behind.
+ */
+export function projectPolylineToScreenRuns(points: readonly THREE.Vector3[], state: ThreeState) {
+  const runs: Array<Array<{ x: number; y: number }>> = [];
+  let run: Array<{ x: number; y: number }> = [];
+  for (let index = 0; index + 1 < points.length; index += 1) {
+    const piece = projectSegmentToScreen(points[index], points[index + 1], state);
+    if (!piece) {
+      if (run.length > 1) runs.push(run);
+      run = [];
+      continue;
+    }
+    const last = run[run.length - 1];
+    if (!last || Math.abs(last.x - piece.x1) > 1e-6 || Math.abs(last.y - piece.y1) > 1e-6) {
+      if (run.length > 1) runs.push(run);
+      run = [{ x: piece.x1, y: piece.y1 }];
+    }
+    run.push({ x: piece.x2, y: piece.y2 });
+  }
+  if (run.length > 1) runs.push(run);
+  // A closed circle begun in front comes out as two runs that meet where it began: one again.
+  const first = runs[0];
+  const final = runs[runs.length - 1];
+  if (runs.length > 1 && Math.abs(final[final.length - 1].x - first[0].x) < 1e-6 && Math.abs(final[final.length - 1].y - first[0].y) < 1e-6) {
+    runs[0] = [...final, ...first.slice(1)];
+    runs.pop();
+  }
+  return runs;
+}
+
+/** SVG path data drawing each run on its own. */
+export function screenRunsPath(runs: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>) {
+  return runs.map((run) => `M${run.map((point) => `${point.x},${point.y}`).join(" L")}`).join(" ");
+}
+
+function screenRunLength(run: ReadonlyArray<{ x: number; y: number }>) {
+  let length = 0;
+  for (let index = 0; index + 1 < run.length; index += 1) length += Math.hypot(run[index + 1].x - run[index].x, run[index + 1].y - run[index].y);
+  return length;
 }
 
 export function syncMoveDimensionWorldLines(
@@ -626,13 +680,6 @@ function tapePolylineLength(points: THREE.Vector3[]) {
   return length;
 }
 
-function tapeScreenPointList(points: THREE.Vector3[], state: ThreeState) {
-  return points.map((point) => {
-    const screen = projectToScreen(point, state);
-    return `${screen.x},${screen.y}`;
-  }).join(" ");
-}
-
 /** The axes a measurement runs along and, when there are two or more, its reach along each; one axis needs no breakdown. */
 function tapeAxesText(points: THREE.Vector3[], accuracy: MeasurementAccuracy) {
   const spans = tapeAxisSpans(points);
@@ -699,7 +746,9 @@ export function syncTapeOverlay(
     const screen = projectToScreen(world, state);
     const projected = { screenX: screen.x, screenY: screen.y };
     projectedPoints.set(point.id, projected);
-    return { ...point, ...projected, coordinates: tapeCoordinates(world, accuracy) };
+    // Behind the camera a point would show at a mirrored place (Discussion #2204).
+    const behind = depthInFrontOfCamera(world, state) <= 0;
+    return { ...point, ...projected, coordinates: tapeCoordinates(world, accuracy), ...(behind ? { behind } : {}) };
   });
   const measured = (model.hidden ? [] : model.segments).flatMap((segment) => {
     const start = model.points.find((point) => point.id === segment.startId);
@@ -713,9 +762,13 @@ export function syncTapeOverlay(
     const endWorld = tapePointWorld(state, end);
     const attachedEdgePoints = segment.edge ? tapeEdgeWorldPoints(state, segment.edge) : [];
     const worldPoints = attachedEdgePoints.length >= 2 ? attachedEdgePoints : [startWorld, endWorld];
-    const screenLine = worldPoints.map((point) => projectToScreen(point, state));
+    // Cut off at the camera, so nothing behind it is drawn mirrored across the view (Discussion #2204).
+    const runs = projectPolylineToScreenRuns(worldPoints, state);
+    if (runs.length === 0) return [];
+    const screenLine = runs.reduce((longest, run) => (screenRunLength(run) > screenRunLength(longest) ? run : longest));
     const middle = measurementMiddle(worldPoints);
-    const midScreen = middle ? projectToScreen(new THREE.Vector3(middle.x, middle.y, middle.z), state) : screenPolylineMiddle(screenLine).point;
+    const middleWorld = middle ? new THREE.Vector3(middle.x, middle.y, middle.z) : null;
+    const midScreen = middleWorld && depthInFrontOfCamera(middleWorld, state) > 0 ? projectToScreen(middleWorld, state) : screenPolylineMiddle(screenLine).point;
     // A measurement across one body (its thickness, one of its edges) runs inside or along it and is not hidden by it.
     const ownShapeId = segment.edge?.shapeId ?? (start.attachment && start.attachment.shapeId === end.attachment?.shapeId ? start.attachment.shapeId : undefined);
     // A whole round edge says its diameter, an arc its radius; the length along it shows over the label.
@@ -723,17 +776,17 @@ export function syncTapeOverlay(
     if (round) {
       const label = round.full ? `Ø ${formatMeasure(round.diameter, accuracy)}` : `R ${formatMeasure(round.radius, accuracy)}`;
       const deltas = `${round.full ? `${t("edge.radius")} ${formatMeasure(round.radius, accuracy)}   ` : ""}${t("prop.length")} ${formatMeasure(round.length, accuracy)}`;
-      return [{ segment, startScreen, endScreen, worldPoints, screenLine, midScreen, ownShapeId, label, axes: "", deltas }];
+      return [{ segment, startScreen, endScreen, worldPoints, runs, screenLine, midScreen, ownShapeId, label, axes: "", deltas }];
     }
-    return [{ segment, startScreen, endScreen, worldPoints, screenLine, midScreen, ownShapeId, label: formatMeasure(tapePolylineLength(worldPoints), accuracy), ...tapeAxesText(worldPoints, accuracy) }];
+    return [{ segment, startScreen, endScreen, worldPoints, runs, screenLine, midScreen, ownShapeId, label: formatMeasure(tapePolylineLength(worldPoints), accuracy), ...tapeAxesText(worldPoints, accuracy) }];
   });
   // Labels go beside their line, clear of the other lines, the points, the middle marks and the labels placed before.
-  const lines = measured.map((entry) => entry.screenLine);
+  const lines = measured.flatMap((entry) => entry.runs);
   const taken = [
     ...points.map((point) => ({ x: point.screenX, y: point.screenY, w: 12, h: 12 })),
     ...measured.map((entry) => ({ x: entry.midScreen.x, y: entry.midScreen.y, w: 12, h: 12 })),
   ];
-  const segments = measured.map(({ segment, startScreen, endScreen, worldPoints, screenLine, axes, deltas, midScreen, ownShapeId, label }) => {
+  const segments = measured.map(({ segment, startScreen, endScreen, worldPoints, runs, screenLine, axes, deltas, midScreen, ownShapeId, label }) => {
     const { point, direction } = screenPolylineMiddle(screenLine);
     const size = tapeLabelSize(label, axes);
     const labelScreen = placeTapeLabel(point, direction, size, lines, taken);
@@ -745,7 +798,7 @@ export function syncTapeOverlay(
       y1: startScreen.screenY,
       x2: endScreen.screenX,
       y2: endScreen.screenY,
-      screenPoints: segment.edge && worldPoints.length >= 2 ? screenLine.map((screen) => `${screen.x},${screen.y}`).join(" ") : undefined,
+      screenPath: screenRunsPath(runs),
       labelX: labelScreen.x,
       labelY: labelScreen.y,
       label,
@@ -788,7 +841,7 @@ export function syncTapeOverlay(
     hover: hoverScreen ? {
       screenX: hoverScreen.x,
       screenY: hoverScreen.y,
-      edgeScreenPoints: hoverEdgePoints.length >= 2 ? tapeScreenPointList(hoverEdgePoints, state) : undefined,
+      edgeScreenPath: hoverEdgePoints.length >= 2 ? screenRunsPath(projectPolylineToScreenRuns(hoverEdgePoints, state)) || undefined : undefined,
       preview,
       ...(model.hover?.centre ? { centre: model.hover.centre } : {}),
       ...(centres.length ? { centres } : {}),
@@ -817,7 +870,7 @@ export function syncTapeOverlay(
         && segment.occluded === candidate.occluded
         && Math.abs(segment.midX - candidate.midX) < 0.2
         && Math.abs(segment.midY - candidate.midY) < 0.2
-        && segment.screenPoints === candidate.screenPoints
+        && segment.screenPath === candidate.screenPath
         && Math.abs(segment.x1 - candidate.x1) < 0.2
         && Math.abs(segment.y1 - candidate.y1) < 0.2
         && Math.abs(segment.x2 - candidate.x2) < 0.2
@@ -827,7 +880,7 @@ export function syncTapeOverlay(
     }) &&
     ((!previous.hover && !next.hover) ||
       (previous.hover && next.hover
-        && previous.hover.edgeScreenPoints === next.hover.edgeScreenPoints
+        && previous.hover.edgeScreenPath === next.hover.edgeScreenPath
         && previous.hover.preview === next.hover.preview
         && previous.hover.thickness?.text === next.hover.thickness?.text
         && Math.abs((previous.hover.thickness?.screenX ?? 0) - (next.hover.thickness?.screenX ?? 0)) < 0.2
@@ -1020,7 +1073,7 @@ function NoteText({
 }
 
 /** One coordinate of a reference point, typed in the workspace's unit; Enter or leaving the field applies it. */
-function PointCoordinateField({ label, value, workspace, onCommit }: {
+export function PointCoordinateField({ label, value, workspace, onCommit }: {
   label: string;
   value: number;
   workspace: WorkplaneWorkspaceSettings;
@@ -1028,7 +1081,15 @@ function PointCoordinateField({ label, value, workspace, onCommit }: {
 }) {
   const shown = formatMeasurementNumber(millimetersToDisplay(value, workspace), workspace.accuracy);
   const [draft, setDraft] = useState<string | null>(null);
+  // Escape leaves the field: its blur runs at once, with the text typed still in this render's draft, and must not hand
+  // it on (it set the value Escape was meant to cancel; Antigravity, round 21).
+  const cancelledRef = useRef(false);
   const commit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      setDraft(null);
+      return;
+    }
     const parsed = parseMeasurementInput(draft ?? shown);
     if (Number.isFinite(parsed)) onCommit(displayToMillimeters(parsed, workspace));
     setDraft(null);
@@ -1038,9 +1099,11 @@ function PointCoordinateField({ label, value, workspace, onCommit }: {
       <span>{label}</span>
       <input
         type="text"
-        inputMode="decimal"
+        // A coordinate may be below zero: the decimal keypad of a phone has no minus sign.
+        inputMode="text"
         value={draft ?? shown}
         onFocus={(event) => {
+          cancelledRef.current = false;
           setDraft(shown);
           event.currentTarget.select();
         }}
@@ -1054,6 +1117,7 @@ function PointCoordinateField({ label, value, workspace, onCommit }: {
           } else if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
+            cancelledRef.current = true;
             setDraft(null);
             event.currentTarget.blur();
           }
@@ -1225,6 +1289,8 @@ export function NoteOverlay({
                     <button type="button" className="note-action danger" onClick={() => onRemove(note.id)}>{t("common.delete")}</button>
                   </span>
                 </div>
+                {/* Last in the card: when the field loses focus and the line goes, nothing above it moves out from under a click. */}
+                {editingId === note.id ? <span className="note-hint">{t("note.enterHint")}</span> : null}
               </div>
             ) : null}
           </div>
@@ -1300,30 +1366,12 @@ export function TapeOverlay({
       <svg className="tape-guides" width="100%" height="100%" aria-hidden="true">
         {overlay.segments.map((segment) => (
           <g key={segment.id} className={`tape-segment-group ${hoverClass(segment)}`}>
-            {segment.screenPoints ? (
-              <>
-                <polyline className="tape-segment-casing" points={segment.screenPoints} fill="none" />
-                <polyline className="tape-segment" points={segment.screenPoints} fill="none" />
-                <polyline className="tape-segment-hit" points={segment.screenPoints} fill="none" onPointerDown={(event) => onSegmentPointerDown(event, segment.id)} {...hoverSegment(segment.id, false)} />
-              </>
-            ) : (
-              <>
-                <line className="tape-segment-casing" x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />
-                <line className="tape-segment" x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />
-                <line
-                  className="tape-segment-hit"
-                  x1={segment.x1}
-                  y1={segment.y1}
-                  x2={segment.x2}
-                  y2={segment.y2}
-                  onPointerDown={(event) => onSegmentPointerDown(event, segment.id)}
-                  {...hoverSegment(segment.id, false)}
-                />
-              </>
-            )}
+            <path className="tape-segment-casing" d={segment.screenPath} fill="none" />
+            <path className="tape-segment" d={segment.screenPath} fill="none" />
+            <path className="tape-segment-hit" d={segment.screenPath} fill="none" onPointerDown={(event) => onSegmentPointerDown(event, segment.id)} {...hoverSegment(segment.id, false)} />
           </g>
         ))}
-        {overlay.points.map((point) => (
+        {overlay.points.filter((point) => !point.behind).map((point) => (
           <circle
             key={point.id}
             className={`tape-point ${point.id === startPointId ? "pending" : ""}`}
@@ -1338,7 +1386,7 @@ export function TapeOverlay({
             onPointerLeave={() => setHoveredPointId((current) => (current === point.id ? null : current))}
           />
         ))}
-        {active && overlay.hover?.edgeScreenPoints ? <polyline className="tape-hover-edge" points={overlay.hover.edgeScreenPoints} fill="none" /> : null}
+        {active && overlay.hover?.edgeScreenPath ? <path className="tape-hover-edge" d={overlay.hover.edgeScreenPath} fill="none" /> : null}
         {/* A centre on offer is a cross in a circle, unlike a corner; the one the point sits on is drawn in full (Discussion #610). */}
         {/* Through the body from the point under the pointer to where the material ends: the thickness read there (Discussion #1820). */}
         {active && overlay.hover?.thickness ? (
@@ -1549,6 +1597,9 @@ export function syncRulerDimensionOverlay(
     return;
   }
   const next = { items };
+  // Drawn again in every frame the view renders: the same labels at the same places are not set again, or the whole
+  // view would be drawn anew by React with each frame.
+  if (previous && JSON.stringify(previous) === JSON.stringify(next)) return;
   overlayRef.current = next;
   setOverlay(next);
 }
@@ -1927,6 +1978,9 @@ export function syncCornerRulerToolOverlay(
     return;
   }
   const next = { items };
+  // Drawn again in every frame the view renders: the same labels at the same places are not set again, or the whole
+  // view would be drawn anew by React with each frame.
+  if (previous && JSON.stringify(previous) === JSON.stringify(next)) return;
   overlayRef.current = next;
   setOverlay(next);
 }
@@ -1964,7 +2018,13 @@ export function worldPointHidden(point: THREE.Vector3, state: ThreeState, ignore
   const along = point.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
   const savedFar = raycaster.far;
   raycaster.far = Math.max(0, along - 0.5);
-  const hit = raycaster.intersectObjects(state.shapeLayer.children, true).some((entry) => entry.object instanceof THREE.Mesh
+  // Only the bodies' surfaces can hide a point: their edge lines are left out of the ray, as testing a ray against
+  // every point of a dense mesh's lines took most of the time (Discussion #2464).
+  const surfaces: THREE.Object3D[] = [];
+  state.shapeLayer.traverseVisible((object) => {
+    if (object instanceof THREE.Mesh) surfaces.push(object);
+  });
+  const hit = raycaster.intersectObjects(surfaces, false).some((entry) => entry.object instanceof THREE.Mesh
     && entry.object.visible
     && !(entry.object.material as THREE.Material).transparent
     && (!state.sectionPlane || state.sectionPlane.distanceToPoint(entry.point) >= -0.001)
@@ -1996,26 +2056,34 @@ export function syncCornerRulerWorldLines(state: ThreeState, rulers: CornerRuler
     }
     const geometry = new LineSegmentsGeometry();
     geometry.setPositions(lifted);
-    const material = new LineMaterial({
-      color: style.color,
-      linewidth: style.width,
-      worldUnits: false,
-      transparent: true,
-      opacity: style.opacity,
-      depthTest: ruler.occlude,
-      depthWrite: false,
-      alphaToCoverage: false,
-    });
-    if (style.dashed) {
-      material.dashed = true;
-      material.dashSize = 2.5;
-      material.gapSize = 2;
+    // One material per look, kept (marked cached, so disposeChildren leaves it): a new one at every step of a
+    // drag let three.js drop the compiled shaders with the old one and compile them again (Antigravity round 31).
+    const key = `ruler:${style.color}:${style.width}:${style.opacity}:${style.dashed ? 1 : 0}:${ruler.occlude ? 1 : 0}`;
+    let material = sharedOverlayMaterials.get(key) as LineMaterial | undefined;
+    if (!material) {
+      material = new LineMaterial({
+        color: style.color,
+        linewidth: style.width,
+        worldUnits: false,
+        transparent: true,
+        opacity: style.opacity,
+        depthTest: ruler.occlude,
+        depthWrite: false,
+        alphaToCoverage: false,
+      });
+      if (style.dashed) {
+        material.dashed = true;
+        material.dashSize = 2.5;
+        material.gapSize = 2;
+      }
+      // Lines on a plane that a plate or a body also lies in: the lines win the tie.
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -2;
+      material.polygonOffsetUnits = -2;
+      material.toneMapped = false;
+      material.userData.cached = true;
+      sharedOverlayMaterials.set(key, material);
     }
-    // Lines on a plane that a plate or a body also lies in: the lines win the tie.
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = -2;
-    material.polygonOffsetUnits = -2;
-    material.toneMapped = false;
     material.resolution.set(Math.max(1, rect.width), Math.max(1, rect.height));
     const object = new LineSegments2(geometry, material);
     if (style.dashed) object.computeLineDistances();
@@ -2366,14 +2434,24 @@ const importedShapeProjectionBoundsCache = new WeakMap<object, Array<{ shape: Wo
 
 const MAX_PROJECTION_BOUNDS_PER_MESH = 16;
 
+/**
+ * Fields the measured bounds do not read: where the body stands, and its name, colour, marks and switches. With
+ * the id among the compared fields every copy of a mesh had an entry of its own, and twenty copies measured in
+ * one pass pushed each other out of the sixteen places, measuring all their points again every time
+ * (Antigravity round 31).
+ */
+const PROJECTION_BOUNDS_SKIP = new Set(["x", "z", "elevation", "id", "name", "color", "gridfinityLabelColor", "paint", "locked", "shapeLocked",
+  "hidden", "transparent", "multicolor", "finish", "listFolder", "formulas", "pinnedSizes", "pinnedSelections"]);
+
 function sameShapeApartFromPosition(a: WorkplaneShape, b: WorkplaneShape) {
   if (a === b) return true;
   const left = a as unknown as Record<string, unknown>;
   const right = b as unknown as Record<string, unknown>;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  for (const key of keys) {
-    if (key === "x" || key === "z" || key === "elevation") continue;
-    if (left[key] !== right[key]) return false;
+  for (const key in left) {
+    if (!PROJECTION_BOUNDS_SKIP.has(key) && left[key] !== right[key]) return false;
+  }
+  for (const key in right) {
+    if (!PROJECTION_BOUNDS_SKIP.has(key) && !(key in left) && right[key] !== undefined) return false;
   }
   return true;
 }
@@ -2591,14 +2669,49 @@ function disposeSharedShapeGeometry(geometry: THREE.BufferGeometry) {
   geometry.dispose();
 }
 
-export function trimSharedShapeGeometryCache() {
-  while (sharedShapeGeometryCache.size > MAX_SHARED_SHAPE_GEOMETRIES) {
-    const removable = [...sharedShapeGeometryCache.entries()].find(([, entry]) => entry.users === 0);
-    if (!removable) return;
-    const [key, entry] = removable;
+function sharedGeometryVertexCount(geometry: THREE.BufferGeometry) {
+  return geometry.getAttribute("position")?.count ?? 0;
+}
+
+/**
+ * At least the points of the unused shared geometries: raised whenever one becomes unused (put in, or let go
+ * by its last mesh), set to the true sum whenever it is counted. Only above the budget are they counted, so
+ * letting go of the bodies of a large scene does not walk the whole cache for each of them.
+ */
+let unusedSharedVerticesBound = 0;
+
+/**
+ * Keeps the shared geometries no body draws (users 0) within MAX_SHARED_SHAPE_GEOMETRIES entries and within
+ * MAX_UNUSED_SHARED_GEOMETRY_VERTICES points: a count alone let 192 states of a large mesh (each edit of a
+ * 300k-triangle body is a new one) hold their arrays and search trees (Antigravity round 31). The oldest go
+ * first (sharedShapeGeometry puts a geometry it hands out again at the end). `nowUnused`: the points of a
+ * geometry that has just become unused.
+ */
+function trimSharedGeometries(keep: string | undefined, nowUnused: number) {
+  unusedSharedVerticesBound += nowUnused;
+  if (sharedShapeGeometryCache.size <= MAX_SHARED_SHAPE_GEOMETRIES && unusedSharedVerticesBound <= MAX_UNUSED_SHARED_GEOMETRY_VERTICES) return;
+  let unusedVertices = 0;
+  let keptVertices = 0;
+  for (const [key, entry] of sharedShapeGeometryCache) {
+    if (entry.users !== 0) continue;
+    if (key === keep) keptVertices = sharedGeometryVertexCount(entry.geometry);
+    else unusedVertices += sharedGeometryVertexCount(entry.geometry);
+  }
+  const over = () => sharedShapeGeometryCache.size > MAX_SHARED_SHAPE_GEOMETRIES || unusedVertices + keptVertices > MAX_UNUSED_SHARED_GEOMETRY_VERTICES;
+  for (const [key, entry] of sharedShapeGeometryCache) {
+    if (!over()) break;
+    if (entry.users !== 0 || key === keep) continue;
     sharedShapeGeometryCache.delete(key);
+    unusedVertices -= sharedGeometryVertexCount(entry.geometry);
     disposeSharedShapeGeometry(entry.geometry);
   }
+  unusedSharedVerticesBound = unusedVertices + keptVertices;
+}
+
+/** `keep`: a geometry just put in and not yet taken by its mesh, which must not go first. */
+export function trimSharedShapeGeometryCache(keep?: string) {
+  const added = keep === undefined ? undefined : sharedShapeGeometryCache.get(keep);
+  trimSharedGeometries(keep, added && added.users === 0 ? sharedGeometryVertexCount(added.geometry) : 0);
 }
 
 export function releaseSharedShapeGeometry(mesh: THREE.Mesh | THREE.LineSegments) {
@@ -2609,17 +2722,41 @@ export function releaseSharedShapeGeometry(mesh: THREE.Mesh | THREE.LineSegments
   if (entry && entry.geometry === mesh.geometry) {
     entry.users = Math.max(0, entry.users - 1);
   }
-  trimSharedShapeGeometryCache();
+  trimSharedGeometries(undefined, entry && entry.users === 0 ? sharedGeometryVertexCount(entry.geometry) : 0);
 }
 
 export function trimSharedShapeMaterialCache() {
-  while (sharedShapeMaterialCache.size > MAX_SHARED_SHAPE_MATERIALS) {
-    const removable = [...sharedShapeMaterialCache.entries()].find(([, entry]) => entry.users === 0);
-    if (!removable) return;
-    const [key, entry] = removable;
+  if (sharedShapeMaterialCache.size <= MAX_SHARED_SHAPE_MATERIALS) return;
+  for (const [key, entry] of sharedShapeMaterialCache) {
+    if (sharedShapeMaterialCache.size <= MAX_SHARED_SHAPE_MATERIALS) return;
+    if (entry.users !== 0) continue;
     sharedShapeMaterialCache.delete(key);
     entry.material.dispose();
   }
+}
+
+/**
+ * Lets go of every shared geometry and material no body draws any more. The editor calls it once it has closed
+ * (after its view has taken its bodies out): what the closed design drew no longer waits in these caches for the
+ * next design or the start page (Antigravity round 31). Returns how many geometries and materials went.
+ */
+export function pruneUnusedSharedViewportResources() {
+  let geometries = 0;
+  let materials = 0;
+  for (const [key, entry] of sharedShapeGeometryCache) {
+    if (entry.users !== 0) continue;
+    sharedShapeGeometryCache.delete(key);
+    disposeSharedShapeGeometry(entry.geometry);
+    geometries += 1;
+  }
+  for (const [key, entry] of sharedShapeMaterialCache) {
+    if (entry.users !== 0) continue;
+    sharedShapeMaterialCache.delete(key);
+    entry.material.dispose();
+    materials += 1;
+  }
+  unusedSharedVerticesBound = 0;
+  return { geometries, materials };
 }
 
 export function releaseSharedShapeMaterials(mesh: THREE.Mesh | THREE.LineSegments) {
@@ -2635,7 +2772,8 @@ export function releaseSharedShapeMaterials(mesh: THREE.Mesh | THREE.LineSegment
 export function disposeMaterialResource(material: THREE.Material) {
   if (material.userData.cached) return;
   const map = "map" in material ? (material.map as THREE.Texture | null) : null;
-  if (map) map.dispose();
+  // A texture kept in a module cache (the point marks' dots) is drawn again by the next scene (Antigravity round 25).
+  if (map && !map.userData.cached) map.dispose();
   material.dispose();
 }
 
@@ -2659,6 +2797,9 @@ export function disposeObject(object: THREE.Object3D) {
           disposeBoundsTree.call(mesh.geometry);
         }
         mesh.geometry.dispose();
+      } else {
+        // Kept in a cache, perhaps drawn by another object: its buffers go once nothing draws it (cachedGeometryRelease.ts).
+        noteCachedGeometryReleased(mesh.geometry);
       }
     }
     if ("material" in mesh && mesh.material) {

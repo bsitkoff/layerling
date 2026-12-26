@@ -1,0 +1,468 @@
+---
+title: Časté otázky
+summary: Krátké odpovědi na nejčastější otázky o ukládání, velkých modelech, zaobleních, AI a tisku, vždy s cestou k podrobnému vysvětlení.
+contents: questions
+---
+
+Každá odpověď je krátká a na konci uvádí místo v této příručce, kde je vše vysvětleno podrobně. Vyhledávací pole nahoře najde otázku podle kteréhokoli slova v ní.
+
+## Ukládání a zálohy
+
+### Kde jsou moje návrhy uložené a existuje cloud?
+
+V prohlížeči na vašem vlastním počítači. Neexistuje účet ani cloud, nic se nikam nenahrává a každá změna se ukládá sama. Kdo provozuje layerling na vlastním serveru, může návrhy ukládat také tam do sdílené složky.
+
+Více: [Kde jsou projekty uložené](chapter:files-and-saving#kde-jsou-projekty-ulozene)
+
+### Moje návrhy zmizely. Co se stalo?
+
+Návrhy jsou uložené v jednom prohlížeči na jednom počítači. Zmizí, když se smažou data prohlížeče pro tuto stránku, a v jiném prohlížeči ani na jiném počítači se neobjeví. Safari na Macu, iPhonu a iPadu maže data stránky po sedmi dnech bez návštěvy, pokud layerling není nainstalovaný jako aplikace. Máte-li zálohu, {{ui:dashboard.restoreBackup}} na úvodní stránce vrátí návrhy zpět i se složkami a obrázky. Pokud karta návrhu zůstala, ale jeho obsah zmizel, layerling ho neotevře prázdný, aby se přes něj nic neuložilo; vraťte ho pomocí {{ui:dashboard.restoreBackup}} nebo {{ui:backups.title}}. Pokud návrhy přišly o obsah, {{ui:dashboard.backupAll}} je před zálohováním vyjmenuje a složka záloh zůstane, jak je, aby se starší záloha, která je ještě obsahuje, nepřepsala.
+
+Více: [Vaše návrhy, vaše záloha](chapter:files-and-saving#vase-navrhy-vase-zaloha)
+
+### Jak zálohuji všechno, i automaticky do složky?
+
+{{ui:dashboard.backupAll}} na úvodní stránce zabalí všechny návrhy do jednoho souboru ZIP. Kromě toho layerling sám uchovává dřívější verze každého návrhu a v Chrome a Edge dokáže každou z nich zapsat jako soubor .lyl do složky, kterou si zvolíte. Verze uložené v prohlížeči zmizí spolu s daty prohlížeče, takže nenahrazují ZIP ani složku.
+
+Více: [Dřívější verze](chapter:files-and-saving#drivejsi-verze)
+
+### Jak zálohovat do složky na iPhonu nebo iPadu?
+
+Na iPhonu a iPadu předá {{ui:dashboard.backupAll}} soubor ZIP nabídce sdílení. Zvolte v ní „Uložit do Souborů“ a složku, například na iPadu nebo na iCloud Drive. Pokud balení trvá déle, otevře nabídku až klepnutí na {{ui:status.backupShareNow}} ve zprávě, protože Safari k tomu vyžaduje čerstvé klepnutí. Zavřete-li nabídku bez uložení, zpráva nabídne {{ui:status.saveAsDownload}}. Při stahování se Safari ptá, zda soubor stáhnout „na layerling.com“; myslí se tím: z layerling.com.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Soubory z Dropboxu chybí v layerlingu na iPadu. Co dělat?
+
+layerling vidí jen to, co ukazuje aplikace Soubory, protože okno souborů na iPadu je okno systému. Chybí-li tam složky nebo soubory, ačkoli je aplikace Dropbox ukazuje, otevřete na iPadu Dropbox, přejděte do Account → Settings → Files a zvolte „Convert all to classic integration“. Potom otevřete Soubory a podívejte se na Dropbox znovu.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Které záložní soubory ZIP si musím nechat?
+
+Každý ZIP z {{ui:dashboard.backupAll}} obsahuje všechny návrhy tohoto prohlížeče v daném okamžiku, s jejich složkami a vašimi vlastními tvary, takže nejnovější sám vrátí všechno. Starší ZIPy potřebujete jen pro návrh, který jste mezitím smazali, nebo pro starší stav návrhu. Nechat si posledních pár a jeden za měsíc bohatě stačí.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Jak přenesu návrh na jiný počítač nebo do jiného prohlížeče?
+
+V exportním okně ho uložte jako soubor .lyl a tento soubor otevřete na druhém počítači z úvodní stránky. Pro všechny návrhy najednou použijte zde {{ui:dashboard.backupAll}} a tam {{ui:dashboard.restoreBackup}}; návrhy, které už tam jsou, se nepřidají podruhé. Má-li záloha novější verzi návrhu, který tu už je, budete dotázáni: {{ui:backupDiffers.replace}}, nebo {{ui:backupDiffers.copy}}. Tak zůstanou dva počítače sladěné: na jednom {{ui:dashboard.backupAll}}, na druhém {{ui:dashboard.restoreBackup}}.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#zalohovani-a-predavani)
+
+### Co se stane, když smažu data prohlížeče?
+
+Smažou se návrhy uložené v tomto prohlížeči a také dřívější verze, které tam layerling uchovával. Souboru ZIP z {{ui:dashboard.backupAll}}, vašich souborů .lyl ani složky se zálohami na disku se to nedotkne. Nejdřív zálohujte, potom mažte.
+
+Více: [Vaše návrhy, vaše záloha](chapter:files-and-saving#vase-navrhy-vase-zaloha)
+
+### Moje nastavení se nedrží u nových návrhů. Co dělat?
+
+Změny v okně nastavení platí pro otevřený návrh. Aby s nimi začínal každý nový návrh i každý otevřený soubor STL nebo 3MF, stiskněte dole v okně nastavení {{ui:workspace.makeDefault}}; tlačítko pak ukáže {{ui:workspace.defaultSaved}}. {{ui:inspector.saveDefaults}} ve vlastnostech tvaru si pamatuje jen velikost, nastavení a barvu tohoto druhu tvaru. Soubor .lyl si nese vlastní nastavení; {{ui:workspace.useMyDefault}} dá takovému návrhu to vaše. Na layerling.com je výchozí nastavení uložené v úložišti prohlížeče, takže smazání dat prohlížeče, i při jeho zavření, ho odstraní.
+
+Více: [Okno nastavení](chapter:view-and-workplane#okno-nastaveni)
+
+### Jak použiji díly znovu v jiných návrzích?
+
+Díl, který chcete dávat do mnoha návrhů, uložte mezi {{ui:myShapes.title}}: označte ho, otevřete knihovnu tvarů a klikněte na {{ui:myShapes.saveSelection}}. V každém návrhu ho pak vložíte kliknutím nebo přetažením. Pokud se mají vybrané díly raději stát samostatným návrhem, ze kterého začnete něco nového, použijte {{ui:newFromSelection.command}}; otevřený návrh zůstane beze změny.
+
+Více: [Vlastní tvary](chapter:shapes#vlastni-tvary), [Nový návrh z výběru](chapter:shapes#novy-navrh-z-vyberu)
+
+### Jak se vrátím k dřívějšímu stavu?
+
+Funkce Zpět se vrací krok za krokem. Prohlížení historie ukazuje pomocí posuvníku každý krok, aniž by návrh měnilo, a z kteréhokoli z nich umí vytvořit nový návrh. Pro stav z dnešního rána nebo z minulého týdne slouží seznam dřívějších verzí: otevře starou verzi jako nový návrh a ten současný nechá tak, jak je.
+
+Více: [Prohlížení historie](chapter:select-and-arrange#prohlizeni-historie) a [Dřívější verze](chapter:files-and-saving#drivejsi-verze)
+
+### Mohou STL a 3MF jít přímo do složky mého projektu? A jak dostanu zase obyčejné stažení?
+
+V Chrome a Edge se první export návrhu zeptá, kam uložit, a další exporty zapisují bez ptaní do stejného souboru. Firefox a Safari vždy stahují. Chcete-li pokaždé stažení, zapněte v nastavení {{ui:workspace.stlAsDownload}}.
+
+Více: [Export](chapter:files-and-saving#export)
+
+### Dialog pro uložení se zavřel a žádný soubor nevznikl. Proč?
+
+Dialog, který prohlížeč nemohl použít, hlásí stejně jako dialog, který jste zrušili. Zapsat nelze ani soubor, který zablokuje antivirus. Hlášení nahoře pak nabídne {{ui:status.saveAsDownload}}, čímž se soubor uloží mezi stažené soubory. Chcete-li dialog vynechat úplně, zapněte v nastavení {{ui:workspace.lylAsDownload}} a {{ui:workspace.stlAsDownload}}.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#zalohovani-a-predavani)
+
+## Instalace a aktualizace
+
+### Existuje aplikace ke stažení?
+
+layerling se instaluje z prohlížeče: potom má vlastní ikonu a vlastní okno a spustí se i bez sítě. Žádný instalační program ke stažení neexistuje a nebude ani pro Windows, macOS, iOS, iPadOS, Linux ani žádný jiný systém: verze v prohlížeči už běží téměř na každé platformě, verzi pro každý systém by bylo nutné při každé aktualizaci sestavovat znovu, stálo by to peníze a aplikace pro zařízení Apple lze sestavit jen na zařízeních Apple. Takové verze by nepřinesly žádnou výhodu ve výkonu, bezpečnosti ani v čemkoli jiném, spíše naopak: přinesly by zbytečnou zátěž navíc, protože každá by musela dodávat vlastní webový server. Originál najdete jen na layerling.com. **Nestahujte ani nespouštějte instalační program „layerling“ pro žádný systém z žádného jiného webu:** nepochází od layerlingu a může obsahovat škodlivý software. Abyste byli na bezpečné straně, získávejte layerling vždy jen z layerling.com. Pro provoz vlastní kopie je k dispozici rychlé spuštění pro Windows a obraz Docker.
+
+Více: [Instalace jako aplikace](chapter:offline-and-install#instalace-jako-aplikace) a [Vlastní provoz](chapter:offline-and-install#vlastni-provoz)
+
+### Funguje layerling bez internetu?
+
+Ano, po první návštěvě se spustí i bez sítě, nejlépe nainstalovaný jako aplikace. Jedna věc se načte, až když je poprvé potřeba: jádro CAD pro první export STEP, asi 22 MB.
+
+Více: [Instalace jako aplikace](chapter:offline-and-install#instalace-jako-aplikace)
+
+### Jak získám aktualizaci?
+
+Sama. Otevřená stránka si všimne nové verze a ukáže kartu s novinkami; {{ui:newVersion.reload}} nejprve uloží otevřený návrh a potom načte novou verzi. Novější verzi ukáže i úvodní stránka.
+
+Více: [Aktualizace](chapter:offline-and-install#aktualizace)
+
+### Které prohlížeče a tablety fungují?
+
+Chrome, Edge, Firefox a Safari, na počítači, tabletu nebo telefonu; 3D zobrazení potřebuje WebGL. Několik věcí umějí jen Chrome a Edge: zapisovat do vašich souborů a složek, složku pro zálohy a otevírání souborů .lyl dvojklikem. Na tabletu dělá prst to, co levé tlačítko myši. Brave umí také zapisovat do vašich souborů a do složky záloh, když otevřete `brave://flags`, nastavíte **File System Access API** na Enabled a Brave restartujete; ve výchozím stavu je to tam vypnuté.
+
+Více: [Prsty a stylus](chapter:tablet-and-touch#prsty-a-stylus)
+
+### Proč je moje lišta pohledu ve dvou sloupcích?
+
+Protože 3D pohled není na jeden sloupec dost vysoký; ve dvou sloupcích žádné tlačítko nezmizí pod spodním okrajem. Větší ovládací prvky ({{ui:workspace.toolbarSize}}) potřebují víc výšky: v jednom sloupci chce lišta okno prohlížeče vysoké asi 1030 px u středních prvků a asi 1430 px u velkých. Když je zapnuto {{ui:workspace.measureBar}}, je lišta o tři tlačítka kratší a zůstane v jednom sloupci už od asi 920 px (střední) nebo 1270 px (velké).
+
+Více: [Lišta pohledu](chapter:view-and-workplane#the-view-bar)
+
+### Moje 3D myš se nerozpozná nebo se otáčí obráceně. Co s tím?
+
+V Chrome nebo Edge otevřete nastavení, v {{ui:workspace.controls}} klikněte na {{ui:workspace.spaceMouseConnect}} a vyberte zařízení; stačí to udělat jednou. Některé 3D myši prohlížeč najde i jako herní ovladač: layerling si pak takovou myš převezme, jakmile pohnete hlavicí, i bez tohoto kliknutí. Obrácený směr zaškrtnete pod tlačítkem; oba způsoby si zaškrtnuté směry pamatují zvlášť. Přídavná tlačítka myši se nepoužívají.
+
+Více: [Pohyb ve scéně](chapter:view-and-workplane#moving-around)
+
+### Klik na Shora na kostce pohledu otočí celý můj návrh. Proč?
+
+Shora vždy otočí pohled tak, aby přední strana desky byla dole. Pokud ses předtím díval zezadu nebo z boku, návrh se kvůli tomu otočí. Chceš-li, aby pohled zůstal otočený, jak je, otevři nastavení a v části {{ui:workspace.appearance}} zapni {{ui:workspace.viewCubeKeepsTurn}}: Shora a Zdola i klávesy [[5]] a [[6]] se pak podívají přímo dolů nebo nahoru a ponechají otočení, zaokrouhlené na nejbližší čtvrtotáčku.
+
+Více: [Vzhled: pohled](chapter:view-and-workplane#appearance-the-view)
+
+## AI
+
+### Jak AI nastavím nejsnáze?
+
+Dejte AI, která umí pracovat na vašem počítači, adresu `https://github.com/henmedia/layerling` a požádejte ji, aby vám nastavila layerling s jeho MCP serverem. Potřebuje k tomu program, například záložku Code v aplikaci Claude, Claude Code, Codex, Antigravity nebo Grok Build. Pro Windows a Mac najdete v příručce také jednotlivé kroky.
+
+Více: [Krok za krokem pro začátečníky](chapter:ai-with-mcp#krok-za-krokem-pro-zacatecniky)
+
+### Proč se AI nedostane na layerling.com?
+
+Most mezi AI a editorem existuje jen v kopii layerlingu, která běží na vašem vlastním počítači. Na layerling.com je vždy vypnutý a chat v prohlížeči nic nainstalovat nemůže. AI tedy potřebuje lokálně spuštěný layerling a program, který umí MCP.
+
+Více: [Nastavení](chapter:ai-with-mcp#nastaveni)
+
+### Je nainstalovaná aplikace lokální kopie?
+
+Ne, pokud jste ji nainstalovali z layerling.com: pořád je to layerling.com ve vlastním okně, i když se spustí i bez internetu. U lokální kopie běží na vašem počítači malý server a přes něj AI komunikuje s editorem pomocí MCP; webová aplikace takový server nemá. Po rychlém startu běží vaše vlastní kopie na `http://127.0.0.1:3000/`.
+
+Více: [Nastavení](chapter:ai-with-mcp#nastaveni)
+
+### Která AI funguje a kolik to stojí?
+
+Jakýkoli program, který umí MCP; příručka popisuje Claude, Codex, Antigravity a Grok Build. Chat na webu nebo v mobilní aplikaci se k layerlingu nedostane, protože na vašem počítači nemůže nic spustit. Samotný layerling nic nestojí. Cenu AI určuje její poskytovatel: například záložka Code v aplikaci Claude je součástí placených tarifů Claude.
+
+Více: [Nastavení](chapter:ai-with-mcp#nastaveni)
+
+### Gemini CLI už nefunguje – co teď?
+
+Od června 2026 Google nedovoluje používat Gemini CLI s osobními účty. Použijte místo něj Google Antigravity, aplikaci nebo její nástroj příkazového řádku `agy`: skill layerlingu najde ve složce projektu sám a MCP server se zapisuje do jeho globální konfigurace.
+
+Více: [Antigravity](chapter:ai-with-mcp#antigravity)
+
+### Jak se aktualizuje moje vlastní kopie?
+
+Když ji spouštíte zástupcem „Start layerling“, při každém spuštění si stáhne nejnovější verzi, včetně MCP serveru. Pokud byla spuštěna jinak, například AI příkazem `npm run dev`, zůstane, jak je: spouštějte ji od té doby zástupcem, nebo požádejte AI, aby layerling aktualizovala (`git pull` a `npm install`) a znovu spustila. Potom restartujte i AI klienta, aby viděl nové nástroje. Dokud layerling běží, zástupce ho jen znovu otevře: nejdřív zavřete okno „layerling server“. Okno, které zástupce otevře, řekne, zda aktualizoval, nebo proč aktualizaci přeskočil, třeba protože se ve složce změnily soubory. Chcete-li verzi ponechat a neaktualizovat, vytvořte ve složce layerling prázdný soubor s názvem no-update.txt; smažte ho a aktualizace se vrátí. Soubor zip z poznámek k vydání nepotřebujete.
+
+Více: [Nastavení](chapter:ai-with-mcp#nastaveni)
+
+### Jaká data jdou k poskytovateli AI?
+
+To, co AI čte: objekty otevřeného návrhu a snímky zobrazení, které pořídí. Jdou k poskytovateli vašeho AI programu stejně jako cokoli jiného, co tam napíšete. Samotný most běží na vašem počítači a bez AI z něj nic neodchází.
+
+Více: [Co AI dokáže](chapter:ai-with-mcp#co-ai-dokaze)
+
+## Paměť, rychlost a historie
+
+### Proč se layerling s mým STL zpomaluje?
+
+STL je síť z trojúhelníků a velmi velká síť editor zpomaluje, zabírá hodně paměti a zpomaluje ukládání. layerling to po importu oznámí od 400 000 trojúhelníků v jedné síti nebo od milionu v celém návrhu. Nejprve síť zjednodušte, importujte jen díly, které potřebujete, nebo díl postavte z vlastních tvarů layerlingu.
+
+Více: [Velké sítě](chapter:files-and-saving#velke-site)
+
+### Proč v mé historii chybí kroky?
+
+Zkracují ji dvě věci. Nastavení {{ui:workspace.savedHistory}} uchovává 100 kroků na návrh, pokud ho nezměníte, a starší se zahazují. A když je návrh příliš velký na to, aby se uložil s celou historií, layerling ho uloží s polovinou kroků, potom znovu s polovinou, a řekne vám to. Samotný návrh se vždy uloží celý.
+
+Více: [Uložená historie](chapter:view-and-workplane#ulozena-historie)
+
+### Co dělat, když je úložiště prohlížeče plné?
+
+Nezavírejte kartu ani ji nenačítejte znovu: vaše nejnovější změny jsou jen v ní. Nejprve si uschovejte kopii exportem do .lyl. Potom uvolněte místo: smažte kroky v prohlížení historie, odstraňte návrhy, které už nepotřebujete, nebo je zálohujte a smažte.
+
+Více: [Vaše návrhy, vaše záloha](chapter:files-and-saving#vase-navrhy-vase-zaloha)
+
+### Návrh se neukládá, i když je úložiště skoro prázdné. Co teď?
+
+Pak je úložiště prohlížeče pro layerling.com poškozené: odmítá každý zápis, přestože je místo, a nepomůže ani mazání návrhů, ani aktualizace. Nejprve si uschovejte návrhy: tento exportem do .lyl, ostatní pomocí {{ui:dashboard.backupAll}} na úvodní stránce. Potom v nastavení prohlížeče smažte data webu layerling.com (v Chrome pod `chrome://settings/content/all`; platí to i pro nainstalovanou aplikaci), znovu otevřete layerling a vše vraťte pomocí {{ui:dashboard.restoreBackup}}. Pokud se hlášení vrátí, zkontrolujte, kolik místa zbývá na disku. Červené hlášení lze šipkou vpravo nahoře sbalit do malého pruhu a přesunout za jeho záhlaví.
+
+Více: [Vaše návrhy, vaše záloha](chapter:files-and-saving#vase-navrhy-vase-zaloha)
+
+### Jak velký může být návrh?
+
+Jedno číslo neexistuje; záleží na tom, kde návrh leží. V prohlížeči určuje hranici prohlížeč, ne layerling: Chrome a Edge dovolí stránce až 60 % disku, obvykle mnoho gigabajtů pro všechny návrhy dohromady. Jeden návrh, jako .lyl nebo uložený vcelku, může mít zabalený až 512 MB a rozbalený až 1 GB, jedna importovaná síť až zhruba 3,3 milionu trojúhelníků. Se serverovým úložištěm na vlastním serveru je to také 512 MB na návrh. Velký bývá návrh hlavně kvůli historii, protože každý krok si drží své sítě.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#zalohovani-a-predavani)
+
+### Můj návrh je příliš velký na uložení. Co teď?
+
+Jeho historie a sítě dohromady zabírají příliš mnoho místa. Než to layerling oznámí, už to zkusil s menším počtem kroků historie. Smažte historii v prohlížení historie, zjednodušte největší importované sítě nebo uložte .lyl jen s aktuálním stavem. Červené upozornění v editoru má tlačítko {{ui:historyView.delete}}, takže kvůli tomu nemusíte otevírat zobrazení historie. Pokud zpráva říká, že je příliš velký jeden objekt, je jediná síť nebo importovaný soubor víc, než soubor projektu pojme: pak nepřekáží historie a pomůže jen tuto síť zjednodušit nebo objekt odebrat.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#zalohovani-a-predavani) a [Zjednodušení importované sítě](chapter:files-and-saving#zjednoduseni-importovane-site)
+
+### Prohlížeči došla paměť. Co pomůže?
+
+To se stává u sítí s miliony trojúhelníků, kdy jeden krok potřebuje víc paměti, než karta prohlížeče dostane. Snižte počet trojúhelníků importovaných sítí pomocí {{ui:editor.tool.simplify}}, zavřete ostatní karty a zkuste to znovu. Stane-li se to při ukládání, pomůže také kratší historie. Červené upozornění v editoru k tomu nabízí {{ui:historyView.delete}}.
+
+Více: [Velké sítě](chapter:files-and-saving#velke-site)
+
+### Návrh se otevírá velmi pomalu nebo vůbec. Co mohu dělat?
+
+Většinou velmi narostla jeho historie kroků zpět. {{ui:dashboard.openWithoutHistory}} v nabídce návrhu na úvodní stránce načte jen aktuální stav; dřívější kroky přitom natrvalo smaže, takže pokud si je chcete ponechat, návrh nejdřív zálohujte. Dřívější verze ze záloh se otevře jako nový návrh.
+
+Více: [Zálohování a předávání](chapter:files-and-saving#zalohovani-a-predavani)
+
+### layerling se seká. Která nastavení pomohou?
+
+{{ui:workspace.fastMode}} v nastavení vypne stíny, linie hran na všech tělesech a setrvačnost kamery a kreslí zobrazení jen v rozlišení obrazovky. Zkontrolujte, zda prohlížeč používá grafickou kartu: na stránce `chrome://gpu` nebo `edge://gpu` má být u WebGL „Hardware accelerated“. Druhou častou příčinou jsou velké importované sítě.
+
+Více: [Když je Layerling pomalý](chapter:view-and-workplane#kdyz-je-layerling-pomaly)
+
+### Editor stojí nebo dlouho počítá. Čekat, nebo načíst znovu?
+
+Nejdřív počkejte. Řezy, sloučení a práce s hranami se počítají na pozadí a po tu dobu se zobrazuje {{ui:status.computing}}; dlouhé úlohy, například vydlabání, se samy ukončí s hlášením a nic nezmění. Pokud se muselo restartovat jádro CAD, hlášení to uvede a stránku není třeba načítat znovu. Opětovné načtení je bezpečné, protože každá změna se ukládá sama, s jednou výjimkou: dokud je zobrazené červené upozornění {{ui:notice.designNotSavedTitle}}, nejdřív exportujte .lyl.
+
+Více: [Když je Layerling pomalý](chapter:view-and-workplane#kdyz-je-layerling-pomaly)
+
+### 3D zobrazení zůstává prázdné, nebo hlášení říká, že se nepodařilo spustit. Co teď?
+
+Prohlížeč nedokázal spustit WebGL, které vykresluje 3D zobrazení. Příčina je v prohlížeči nebo ovladači grafické karty, ne ve vašem návrhu, a vaše uložené návrhy se nesmažou. Zavřete ostatní karty s 3D obsahem a restartujte prohlížeč, zapněte hardwarovou akceleraci, povolte WebGL, pokud ho blokuje nastavení soukromí nebo rozšíření, a aktualizujte prohlížeč i ovladač grafické karty. Rychlou zkouškou je jiný prohlížeč.
+
+Více: [Když je Layerling pomalý](chapter:view-and-workplane#kdyz-je-layerling-pomaly)
+
+## Importované modely
+
+### „Zjednodušit polygonovou síť“, nebo „Udělat přesným“: co zvolit?
+
+{{ui:editor.tool.simplify}} ponechá jen část trojúhelníků, takže se těžký model odlehčí; zůstane sítí. {{ui:editor.tool.makeExact}} znovu postaví model složený z rovin, válců, kuželů a koulí jako skutečné těleso CAD, takže zaoblení a zkosení sledují čisté hrany a export STEP obsahuje skutečné plochy. Přijme až 400 000 trojúhelníků; figurka nebo sken zůstane sítí. U velkého technického dílu: nejprve zjednodušte se zapnutým {{ui:simplify.keepEdges}}, potom ho udělejte přesným.
+
+Více: [Zjednodušení importované sítě](chapter:files-and-saving#zjednoduseni-importovane-site) a [Převod importované sítě na přesné těleso](chapter:files-and-saving#prevod-importovane-site-na-presne-teleso)
+
+### Proč se řez nezdaří, nebo proč moje síť „není uzavřená“?
+
+Těleso lze řezat jen tehdy, když je jeho povrch uzavřený. Má-li importovaná síť mezery, layerling uvede název dílu a počet otevřených hran a díl vynechá. Malé díry uzavře sám; větší je třeba opravit v programu, ze kterého model pochází, nebo v nástroji na opravu sítí. Kontrola tisku ukáže, které těleso je otevřené.
+
+Více: [Kontrola tisku](chapter:printing#kontrola-tisku)
+
+### Jak správně importuji SVG?
+
+SVG se vloží jako těleso z náčrtu o výšce 4 mm a jeho body lze upravovat v režimu náčrtu. Před importem zadejte v importním okně šířku v milimetrech; bez čísla si ponechá vlastní velikost. Obrysy, které kříží samy sebe, se nemohou stát tělesem, proto se vynechají a spočítají: v kreslicím programu spojte překrývající se části, uzavřete obrysy a importujte znovu. Když se obrysy nedají sestavit do přesného tělesa, načte se SVG jako síť a editor to oznámí: síť nemá nastavení výplně ani {{ui:nameTag.makeLayers}}.
+
+Více: [Import](chapter:files-and-saving#import)
+
+### Jak získám obrys nebo siluetu vícebarevného SVG?
+
+Vícebarevné SVG se načte jako jedno těleso pro každou barvu, takže jeho výplň nejde nastavit všem najednou. Vyberte všechny jeho části a klikněte na {{ui:camera.sketchFromOutline}} v liště zobrazení: jejich společný obrys při pohledu shora se stane novým náčrtem a {{ui:sketch.finishSketch}} z něj udělá těleso. V jeho vlastnostech {{ui:prop.sketchSilhouette}} vynechá otvory a {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} z něj udělá vnější čáru. Barevné části zůstanou, jak jsou.
+
+Více: [Import](chapter:files-and-saving#import)
+
+### Jak udělám dutý importovaný model plný?
+
+Model exportovaný se stěnou a prázdným vnitřkem se skládá ze dvou povrchů: vnější a vnitřní skořepiny. Vyber ho a klikni na {{ui:inspector.separateParts}} (je také v nabídce po kliknutí pravým tlačítkem): vnitřní skořepina se stane samostatným tělesem. Vyber ji a smaž, vnější skořepina zůstane jako plné těleso. Řez není potřeba.
+
+Více: [Oddělení částí](chapter:solids-and-holes#oddeleni-casti)
+
+## Zaoblení a zkosení
+
+### Jak zaoblím rohy kvádru nebo desky?
+
+Pro nový díl vezmi {{ui:shape.roundedBox}} z {{ui:library.section.basic}} místo {{ui:shape.box}}. {{ui:prop.cornerFillet}} ve vlastnostech, nebo bod na modelu, nastaví poloměr čtyř svislých rohů, a ty zůstanou kulaté, i když změníš velikost. {{ui:prop.topBottomFillet}} zaoblí i horní a dolní hrany; pro plochou desku ho nech na 0. U tělesa, které už existuje, ho vyber, klikni na {{ui:editor.tool.fillet}}, pak na {{ui:edge.verticalEdges}}, nastav velikost a klikni na {{ui:edge.apply}}.
+
+Více: [Zkosení a zaoblení hran](chapter:edges-and-hollowing#zkoseni-a-zaobleni-hran)
+
+### Proč nelze použít zaoblení?
+
+Většinou je pro dané místo příliš velké: zasáhlo by do sousedních ploch, nebo se hrana ohýbá těsněji, než je poloměr. Často stačí o jeden nebo dva milimetry méně a v ostrých úhlech potřebuje zaoblení víc místa, než by poloměr napovídal. Pokud hrany nelze zaoblit společně, vezměte jich najednou méně; hrana, která překáží, se vykreslí červeně. {{ui:edge.findLargest}} najde velikost za vás.
+
+Na vnější hrany existuje i oklika: vytvořte jednoduchý tvar se stejným obrysem a stejnými rozměry, například kvádr nebo kapsli, zkoste nebo zaoblete ho, položte ho přesně přes svůj díl, vyberte oba a klikněte na {{ui:editor.tool.intersect}}. Zůstane jen to, co mají oba společné, takže váš díl dostane stejné hrany. Tímto způsobem lze materiál jen ubírat.
+
+Více: [Zkosení a zaoblení hran](chapter:edges-and-hollowing#zkoseni-a-zaobleni-hran)
+
+### Proč po změně náčrtu zmizela moje zaoblení?
+
+Po {{ui:inspector.editSketch}} se těleso postaví znovu a má nové hrany. layerling znovu použije zaoblení a zkosení na hrany, které leží tam, kde ležely ty staré, pokud má těleso stejný počet hran jako předtím. Je-li v něm o roh víc nebo méně, vynechají se a hlášení uvede, kolik jich je. Funkce Zpět všechno vrátí.
+
+Více: [Vytvoření tělesa](chapter:sketches#vytvoreni-telesa)
+
+### Proč nemohu vybrat některé hrany importovaného modelu?
+
+STL, OBJ a 3MF přinášejí jen trojúhelníky a nástroje pro hrany pracují se sítěmi do 4 000 trojúhelníků. {{ui:editor.tool.makeExact}} udělá z technického dílu skutečné těleso CAD, na kterém má otvor jeden kulatý okraj, který může zaoblení sledovat. Soubor STEP přináší přesnou geometrii od začátku.
+
+Více: [Převod importované sítě na přesné těleso](chapter:files-and-saving#prevod-importovane-site-na-presne-teleso)
+
+### Proč jsou kopie kruhového vzoru tak daleko od sebe?
+
+Kruhový vzor otáčí kopie kolem středu a vzdálenost dílu od tohoto středu je poloměr. Pokud nenastavíte střed otáčení, je střed uprostřed desky. Díl ležící stranou od středu proto dostane velký kruh. Pro těsný prstenec nastavte {{ui:array.centerX}} a {{ui:array.centerY}} ve vzoru na vlastní polohu dílu, nebo před otevřením vzoru klikněte nástrojem {{ui:editor.tool.rotationPivot}} na plochu dílu.
+
+Více: [Opakování v řadě a po kružnici](chapter:select-and-arrange#opakovani-v-rade-a-po-kruznici)
+
+### Jak zkosím nebo zaoblím otvory na tělese s povrchovou texturou nebo hustou sítí?
+
+{{ui:inspector.surfaceTexture}} promění tvar v hustou trojúhelníkovou síť nad hranicí 4 000 trojúhelníků nástrojů {{ui:editor.tool.chamfer}} a {{ui:editor.tool.fillet}} a {{ui:editor.tool.simplify}} pod 4 000 trojúhelníků by zničilo jemné drážky či vzory. Naneste proto texturu až nakonec: zrušte sloučení, kliknutím na {{ui:inspector.surfaceRemove}} ([[Alt+X]]) vraťte hladký přesný tvar, slučte jej s otvory, upravte okraje pomocí {{ui:editor.tool.chamfer}} nebo {{ui:editor.tool.fillet}} a teprve na závěr znovu použijte {{ui:inspector.surfaceTexture}} (nechte {{ui:inspector.surfaceInside}} vypnuté nebo přes {{ui:inspector.surfaceFacesPick}} vyberte jen vnější stěny). U importované sítě STL vložte {{ui:shape.cylinder}} jako díru zarovnanou s ústím otvoru, nastavte výšku na velikost zkosení, pod {{ui:inspector.taper}} zapněte {{ui:inspector.keepProportions}}, zvětšete {{ui:prop.topWidth}} oproti {{ui:prop.bottomWidth}} o dvojnásobek zkosení a slučte – tím vyříznete čisté 45° zkosení přímo do sítě.
+
+Více: [Povrchová textura](chapter:shapes#povrchova-textura) a [Zkosení a zaoblení hran](chapter:edges-and-hollowing#zkoseni-a-zaobleni-hran)
+
+## Sloučení, otvory a rozměry
+
+### Proč se z otvorů stanou ovály, když natáhnu sloučení?
+
+Sloučení, jehož velikost měníte, natáhne všechno uvnitř, jako by bylo nakreslené na gumě. V nastavení sloučení zvolte u položky {{ui:inspector.groupResize}} možnost {{ui:inspector.groupResizeKeepParts}}: díly, které sahají přes celé sloučení, se natáhnou, a otvory a malé díly si ponechají velikost i vzdálenost od bližší strany.
+
+Více: [Změna velikosti sloučení: výřezy a malé díly zůstanou](chapter:solids-and-holes#zmena-velikosti-slouceni-vyrezy-a-male-dily-zustanou)
+
+### Proč zůstává můj válec kulatý, když táhnu za jednu stranu?
+
+Válec má jen jeden průměr, takže každé táhlo mění obě strany zároveň, ať je {{ui:inspector.keepProportions}} zapnuté, nebo ne. Pro ovál vyberte válec a ve vlastnostech klikněte na {{ui:inspector.makeEllipse}}: stane se z něj {{ui:shape.ellipse}}, stejné těleso, jehož délku a šířku pak nastavíte zvlášť. Válec se zkosením, zaoblením nebo stěnou, nebo otočený či seskupený, takto změnit nelze; pro ně rovnou použijte {{ui:shape.ellipse}}.
+
+Více: [Nastavení tvaru](chapter:shapes#nastaveni-tvaru)
+
+### Proč se sloučení nezdaří, nebo proč má výsledek mezery?
+
+Buď některý díl není uzavřený, a hlášení ho jmenuje, nebo se dva díly téměř setkávají, ale ve skutečnosti se nedotýkají. Sloučení zrušte, díly přesně zarovnejte nebo trochu změňte některý rozměr či polohu a slučte znovu. Velmi husté sítě nad limitem pro řezání importovaných sítí se nespojí vůbec.
+
+Více: [Sloučení](chapter:solids-and-holes#slouceni)
+
+### Proč při seskupení zmizel některý díl?
+
+Ve skupině otvory vyřezávají každé plné těleso v ní, kterého se dotýkají. Díl, který patří dovnitř otvoru, třeba pouzdro do díry, se vyřízne také, když seskupíte všechno najednou. Skupinu znovu rozeberte pomocí [[Ctrl]]+[[Shift]]+[[G]], nejprve seskupte těleso s jeho otvory, pak vyberte tuto skupinu spolu s dílem a seskupte znovu. Otvory první skupiny pak řežou jen to, co je v ní.
+
+Více: [Sloučení](chapter:solids-and-holes#slouceni)
+
+### Proč nemohu rozložit sloučení?
+
+Sloučení nebo svazek je zamčený, nebo je zamčený jeho tvar (zámek nebo štít nahoře v nastavení svítí a u úchytů je zámek). Odemkni ho pomocí [[Ctrl]]+[[L]] (nebo [[Ctrl]]+[[Shift]]+[[L]] pro zámek tvaru), případně klikni na zámek nebo štít v nastavení či v seznamu objektů; pak {{ui:editor.tool.ungroup}} ([[Ctrl]]+[[Shift]]+[[G]]) i {{ui:inspector.separateParts}} znovu fungují.
+
+Pokud je rozdělení, změna měřítka nebo úprava skupiny odmítnuta zprávou se jménem dílu uvnitř, má tento díl zamčený tvar (jeho štít je vidět po rozbalení skupiny v seznamu objektů). Vyber skupinu a stiskni [[Ctrl]]+[[Shift]]+[[L]] nebo klikni na její štít — odemkne se skupina i všechny tvarově zamčené díly v ní najednou.
+
+Více: [Sloučení](chapter:solids-and-holes#slouceni)
+
+### Jak změním jeden díl uvnitř sloučení?
+
+Vyberte sloučení a stiskněte [[E]], nebo na něj dvakrát klikněte. Díly pak leží samostatně a lze je upravovat; po dokončení se sloučení postaví znovu. Zaoblení a zkosení použitá na celé sloučení se při novém sestavení ztratí.
+
+Více: [Úprava sloučení](chapter:solids-and-holes#uprava-slouceni)
+
+### Jak získám zpět jeden díl z dřívějšího stavu?
+
+Otevřete prohlížení historie, posuňte posuvník na stav, který díl ještě obsahoval, klikněte na díl a zvolte {{ui:historyView.bringBack}}. Do aktuálního návrhu se vloží kopie taková, jaká byla, a tam, kde byla, s časem v názvu.
+
+Více: [Prohlížení historie](chapter:select-and-arrange#prohlizeni-historie)
+
+### Jak umístím díru do středu trojúhelníku?
+
+{{ui:editor.tool.align}} centruje podle rámečku kolem tvaru. U trojúhelníku není střed tohoto rámečku bodem stejně vzdáleným od všech tří rohů, a právě tam patří hřídel nebo šroub. Pro {{ui:shape.polygon}} se třemi stejnými stranami: vycentrujte díru pomocí {{ui:editor.tool.align}} zleva doprava a zepředu dozadu a potom ji posuňte o {{ui:prop.length}} děleno 6 směrem k rovné straně, která vede podél rozměru {{ui:prop.width}}. Udělejte to dřív, než trojúhelník otočíte. Všechny tři strany jsou stejné, když {{ui:prop.length}} je {{ui:prop.width}} krát 0,866: při šířce 30 mm je délka 25,98 mm a díra se posune o 4,33 mm.
+
+Více: [Vkládání a úpravy tvarů](chapter:shapes#pridani-tvaru)
+
+### Jak vysoké je těleso z náčrtu a jak to změním?
+
+Samostatný krok pro vytažení obrysu nahoru neexistuje. {{ui:sketch.extrude}} jen určuje, co z obrysu bude, a {{ui:sketch.finishSketch}} pak vytvoří těleso vysoké 10 mm. Vyberte ho a ve vlastnostech změňte {{ui:prop.height}}, jako u každého jiného tvaru.
+
+Více: [Vytvoření tělesa](chapter:sketches#vytvoreni-telesa)
+
+### Jak udělám okraj kolem jména, jako odsazení v LightBurnu?
+
+Vyberte text a nahoře v jeho nastavení klikněte na {{ui:nameTag.makeLayers}}: písmena zůstanou nahoře a pod nimi budou širší vrstvy ve vlastních barvách. Nastavte, jak daleko má každá vrstva přesahovat písmena, vrstvy odeberte tlačítkem **–**, pro podklad bez otvorů zaškrtněte {{ui:nameTag.noHoles}} a podle potřeby přidejte {{ui:nameTag.keyring}}. U jiných těles {{ui:editor.tool.offset}} se zaškrtnutou volbou {{ui:offset.sideways}} zvětší jen obrys a výška zůstane.
+
+Více: [Vrstvy a jmenovky](chapter:text#vrstvy-a-jmenovky)
+
+### Jak udělám mezi díly stejné mezery?
+
+Vyberte tři nebo více dílů, stiskněte [[L]] ({{ui:editor.tool.align}}) a vedle prostřední tečky na některé čáře klikněte na širší tečku s čárkou po obou stranách. Mezera mezi sousedními hranami je pak všude stejná, i když jsou díly různě velké; první a poslední zůstanou na místě. Je-li vybraný i plochý kvádr, na kterém stojí, a ten je v tomto směru delší než všechny, je stejná i mezera k jeho okrajům. K opakování jednoho dílu se zadanou roztečí slouží {{ui:editor.tool.array}}.
+
+Více: [Stejné mezery](chapter:select-and-arrange#stejne-mezery)
+
+### Jak udělám dno vyduté součásti silnější než její stěny?
+
+{{ui:editor.tool.hollow}} dá stěnám i dnu stejnou tloušťku. Těleso nejprve vydlabejte, pak ho vyberte a otevřete {{ui:faceTool.title}} ve skupině {{ui:editor.section.mirrorPattern}}, klikněte na vnitřní stranu dna, zvolte {{ui:faceTool.direction.out}}, {{ui:faceTool.inset}} nechte na 0 a {{ui:faceTool.depth}} nastavte na tloušťku navíc, například 2 mm pro 4 mm silné dno pod 2 mm silnými stěnami. Pak klikněte na {{ui:faceTool.apply}}. Vnější rozměry zůstanou, jaké jsou.
+
+Více: [Vysunutí plochy ven nebo dovnitř](chapter:select-and-arrange#vysunuti-plochy-ven-nebo-dovnitr)
+
+### Jak zvolím, která polovina po rozdělení dostane kolíky?
+
+U {{ui:split.connectors.plugs}}, {{ui:split.connectors.lip}} a {{ui:split.connectors.dovetail}} stojí kolíky, límec nebo pero vždy na polovině za šipkou roviny řezu (mínusové polovině) a otvory, vybrání nebo drážka v polovině, kam šipka ukazuje (plusové polovině). Klikněte na {{ui:split.swapSides}} v okně {{ui:split.title}} a rovina se na místě otočí o 180° — poloviny si role vymění, aniž by se řez posunul.
+
+Více: [Rozdělení](chapter:solids-and-holes#rozdeleni)
+
+## Tisk a export
+
+### STL, 3MF, OBJ, nebo STEP: co zvolit?
+
+Pro tiskárnu 3MF nebo STL. 3MF zachová každé těleso jako díl s názvem a barvou; STL je jedna síť v jedné barvě. Barvy přenáší také OBJ. STEP je pro jiné programy CAD: obsahuje přesnou geometrii se zaobleními a zkoseními.
+
+Více: [Export](chapter:files-and-saving#export)
+
+### Jak dostanu své barvy do sliceru?
+
+Exportujte 3MF. Každé těleso si ponechá barvu a těleso pomalované více barvami nese malbu na svých plochách. Bambu Studio a OrcaSlicer se při otevření zeptají, jak barvy přiřadit k vašim filamentům. Každé těleso přijde s filamentem své barvy, který ve sliceru můžete změnit; těleso s více barvami má navíc plochy pomalované jejich filamenty, takže tyto barvy převezmou i OrcaSlicer a slicery na něm postavené. Okno exportu ukazuje barvy pod {{ui:export.colors.title}}, očíslované v pořadí, v jakém z nich slicer udělá filamenty 1, 2, 3 …: pokud výtisk vyjde s prohozenými barvami, zkontrolujte, jaký filament dostalo které číslo. Dvě skoro stejné barvy jsou přesto dva filamenty; {{ui:export.colors.merge}} z nich udělá jednu.
+Jakékoli jiné dvě barvy spojíš pod {{ui:export.colors.combine}}: vyber barvu, která zmizí, a tu, kterou se stane. Tak zmizí i barva, kterou jsi skoro všude přemaloval a jejíž poslední drobky přesto tvořily vlastní filament.
+
+Pokud váš slicer, například Creality Print, nepřevezme barvy samostatných těles, vyberte všechny díly, klikněte na {{ui:editor.tool.group}}, zapněte {{ui:inspector.multicolor}} ([[Shift+M]]) a znovu exportujte 3MF.
+
+Více: [Malování více barvami](chapter:shapes#malovani-vice-barvami)
+
+### Moje díly do sebe nepasují. Jak velkou vůli potřebují?
+
+Obvykle 0,2 až 0,4 mm, podle tiskárny. Změří ji test vůle: vytiskněte malou destičku se sedmi otvory, najděte nejtěsnější otvor, ve kterém se kolík ještě otáčí, a tuto hodnotu zadejte jako vůli své tiskárny. Nová víčka, rybinové spoje a závity z ní pak vycházejí.
+
+Více: [Vůle vaší tiskárny: test vůle](chapter:printing#vule-vasi-tiskarny-test-vule)
+
+### Proč layerling hlásí, že se díl nevejde do tiskárny?
+
+Díl přesahuje okraj podložky nebo je vyšší, než dokáže zvolená tiskárna vytisknout. Je to jen upozornění a lze ho zavřít. Vyberte v nastavení svou tiskárnu, nebo příliš velký díl rozřízněte pomocí {{ui:editor.tool.split}}.
+
+Více: [Když se díl nevejde](chapter:printing#kdyz-se-dil-nevejde)
+
+### Proč se otvory v boku výtisku nahoře prověšují?
+
+Vodorovný otvor se nahoře musí přemostit a filament se tam prověsí. Otvor se špičkou nahoře tomu předejde, protože každá vrstva leží na té pod ní. Pro jeden otvor přidej tvar {{ui:shape.teardrop}}, udělej z něj otvor a seskup ho s dílem. Pro mnoho otvorů otevři {{ui:holePattern.title}} a v poli {{ui:holePattern.form}} zvol {{ui:holePattern.form.teardrop}}.
+
+Více: [Kapkovitý otvor](chapter:threads-and-mechanics#kapkovity-otvor)
+
+## O programu layerling
+
+### Jak se layerling vyvíjí a kolik stojí?
+
+layerling se vyvíjí na plný úvazek, každý den, společně s AI agenty. Jeden agent vytvoří změnu, další agenti ji nezávisle prohlédnou, snaží se najít chyby a otestují ji, a pak se vrací k prvnímu agentovi k opravě. To se opakuje v mnoha kolech a každé kolo trvá dlouho, protože každý krok se pořádně zkontroluje, než cokoli vyjde ven. Moduly, které do layerlingu přispěli jiní, procházejí úplně stejnými kontrolami, a stejně tak hlášení a pull requests od uživatelů: AI pracuje na všem.
+
+layerling je zdarma, nevyžaduje účet a zůstane zdarma. Vytvářet ho ale zdarma není: AI agenti, kteří za ním stojí, stojí každý měsíc hodně peněz a layerling je práce na plný úvazek, která se musí také uživit. [Malý příspěvek](support:) pomáhá zaplatit to všechno: práci AI, server i čas vývojáře.
+
+Více: [Vlastní provoz](chapter:offline-and-install#vlastni-provoz)
+
+### Je layerling zdarma a smím prodávat to, co v něm navrhnu?
+
+layerling je svobodný software pod licencí AGPL-3.0, bez účtu. Licence se týká programu: kdo layerling upraví a nabízí ho ostatním přes síť, musí nabídnout i zdrojový kód. Pro modely, které vytvoříte, nestanoví žádné podmínky. Písma a modely, které importujete, si ponechávají vlastní licence.
+
+Chcete-li projekt podpořit, [malý příspěvek](support:) pomůže s náklady na server a vývoj. Je dobrovolný a nic v layerlingu na něm nezávisí.
+
+Více: [Vlastní provoz](chapter:offline-and-install#vlastni-provoz)
+
+### Mohu layerling používat se školní třídou?
+
+Ano. Na layerling.com nebo v nainstalované offline aplikaci začne třída bez účtů a přihlašování; {{ui:workspace.simpleMode}} (`?mode=simple`) zúží lištu nástrojů pro mladší žáky, {{ui:workspace.classicLook}} odpovídá mřížce a osvětlení Tinkercadu a výchozí soubory `.lyl` mohou obsahovat postupové [poznámky](chapter:measuring-and-notes#notes) i [{{ui:editor.attachments}}](chapter:files-and-saving#attachments). Pokud provozujete layerling na vlastním serveru ve školní síti nebo v cloudu, `LAYERLING_SHARED_PROJECTS_DIR` spolu s `LAYERLING_NEW_DESIGNS_ON_SERVER=always` uchovává všechny návrhy na serveru, žáci mohou šablony otevírat přes {{ui:dashboard.openCopy}} a `LAYERLING_USER_HEADER` za Basic Auth nebo školním SSO oddělí každého žáka do složky `.users/<user>/` na serveru.
+
+Více: [Použití layerlingu ve školách a ve výuce](chapter:offline-and-install#using-layerling-in-schools-and-classes)
+
+### Jak nahlásím chybu nebo o něco požádám?
+
+{{ui:editor.bugReport}} v zápatí uloží ZIP s návrhem a krátkým textem o verzi a prohlížeči; nic osobního v něm není. Přiložte ho na fóru nebo v diskusích na GitHubu. Dotazy i přání jsou vítány na obou místech.
+
+Více: [Hlášení chyby](chapter:files-and-saving#hlaseni-chyby) a [Pomoc a zpětná vazba](chapter:offline-and-install#pomoc-a-zpetna-vazba)
+
+### Kde si můžu stáhnout logo layerling?
+
+Obrazovou značku, nápis pro světlé i tmavé pozadí a ikonu aplikace najdeš na [stránce s logy](/logos.html?lang=cs) jako SVG, průhledné PNG i v jednom archivu ZIP. Klidně je použij ve videích, návodech, článcích nebo příspěvcích na fórech o layerling.
+
+Více: [Pomoc a zpětná vazba](chapter:offline-and-install#pomoc-a-zpetna-vazba)

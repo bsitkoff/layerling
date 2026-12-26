@@ -11,11 +11,14 @@ import { revolveProfileFitsAxis } from "@/lib/cadSketchRevolve";
 import { buildSketchRevolveMesh, normalizeSketchRevolveSettings } from "@/lib/sketchRevolve";
 import { placementWorkplaneCoordinates, type PlacementWorkplane } from "@/lib/placementWorkplane";
 import { silhouetteSketchProfile } from "@/lib/sketchCadProfile";
-import { sweepPlan } from "@/lib/cadSketchSweep";
+import { cubicPoint } from "@/lib/sketchPaths";
+import { solidSketchProfile } from "@/lib/sketchConstruction";
+import { sweepPlan, type SweepProblem } from "@/lib/cadSketchSweep";
+import type { MessageKey } from "@/lib/messages.en";
 import { SKETCH_LOFT_FAILED, SKETCH_LOFT_HOLES, SKETCH_LOFT_OUTLINES, SKETCH_LOFT_STROKE_UNSUPPORTED, type SketchLoftSection } from "@/lib/cadSketchLoft";
 import { filledGrowPockets, steppedEdgeWall, strokeEdgeChamfer, strokedSketchProfile } from "@/lib/sketchStroke";
 import { keyringSketchProfile } from "@/lib/sketchKeyring";
-import { bakedSketchPose, sketchBodyAnchor } from "@/lib/sketchPlacement";
+import { bakedSketchPose, placeKeepingBase, sketchBodyAnchor } from "@/lib/sketchPlacement";
 import type { ManifoldToplevel } from "manifold-3d";
 import type { CadModifierDeflection } from "@/lib/cadModifierTypes";
 import { SKETCH_EDGE_FAILED, SKETCH_INSET_UNSUPPORTED, SKETCH_STROKE_UNSUPPORTED, type SketchCadBuildResponse } from "@/lib/sketchCadTypes";
@@ -132,6 +135,63 @@ export function sketchMeshReference(source: WorkplaneShape, existing?: Workplane
   return { ...source, x: anchor.x, z: anchor.z, elevation: existing.cadBrepFrame?.elevation ?? 0, rotation: 0, rotationX: 0, rotationZ: 0 };
 }
 
+/** The box round a sketch's points and its curves (16 steps a curve), for telling whether an edit changed its extent. */
+function sketchOutlineExtent(profile: SketchProfile) {
+  const byId = new Map(profile.points.map((point) => [point.id, point]));
+  const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  const take = (point: { x: number; z: number }) => {
+    if (point.x < box.minX) box.minX = point.x;
+    if (point.x > box.maxX) box.maxX = point.x;
+    if (point.z < box.minZ) box.minZ = point.z;
+    if (point.z > box.maxZ) box.maxZ = point.z;
+  };
+  profile.points.forEach(take);
+  profile.segments.forEach((segment) => {
+    const start = byId.get(segment.startId);
+    const end = byId.get(segment.endId);
+    if (!start || !end || (segment.kind ?? "line") === "line" || !start.handleOut || !end.handleIn) return;
+    for (let index = 1; index < 16; index += 1) take(cubicPoint(start, start.handleOut, end.handleIn, end, index / 16));
+  });
+  return box;
+}
+
+/** A value written with its keys in order, so two settings alike compare alike whatever order their keys were set in. */
+function orderedJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(orderedJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${orderedJson((value as Record<string, unknown>)[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Along which axes a sketch body built from `profile` is still `existing` (see CadMeshSnap), so shapeFromCadMesh may
+ * keep its size and place against the facets falling short (#1954, Jürgen Keller 25.10.2026) without swallowing an edit
+ * (Antigravity round 31). A new body keeps only its foot and height. An edited one keeps an axis only where its outline reaches
+ * exactly as far as before and nothing else that shapes it (line, key ring, set-in edge...) changed; the height only
+ * when it is built as high as it stood. `whole`: a sweep, whose axes all hang on the whole sketch, keeps all or none.
+ * A body that has no sketch of its own to compare keeps snapping as before.
+ */
+export function sketchRebuildSnap(profile: SketchProfile, existing: WorkplaneShape | null | undefined, height?: number, whole = false): CadMeshSnap {
+  // A new extrusion stands on its foot as high as it is built (both true), but its width, depth and middle in the
+  // stand-in frame (1 x 1 at 0) are nobody's: a 1.06 mm wide body was squeezed to 1, one drawn 0.06 off the middle
+  // sat off its frame. A new sweep's stand-in height is a placeholder too.
+  if (!existing) return whole ? SNAP_NONE : { x: false, y: true, z: false };
+  const before = existing.sketchProfile;
+  if (!before) return SNAP_ALL;
+  const settings = (entry: SketchProfile) => orderedJson({ ...entry, points: undefined, segments: undefined, images: undefined });
+  if (settings(before) !== settings(profile)) return SNAP_NONE;
+  const was = sketchOutlineExtent(before);
+  const now = sketchOutlineExtent(profile);
+  const same = (a: number, b: number) => a === b || Math.abs(a - b) <= 1e-9;
+  const x = same(was.minX, now.minX) && same(was.maxX, now.maxX);
+  const z = same(was.minZ, now.minZ) && same(was.maxZ, now.maxZ);
+  if (whole) return x && z && orderedJson(before.points) === orderedJson(profile.points) && orderedJson(before.segments) === orderedJson(profile.segments) ? SNAP_ALL : SNAP_NONE;
+  const y = height === undefined || same(existing.height, height);
+  return { x, y, z };
+}
+
 export async function cadShapeFromSketchProfile(profile: SketchProfile, height: number, existing?: WorkplaneShape | null) {
   const safeHeight = Math.max(MIN_SHAPE_DIMENSION, height);
   // A silhouette leaves its holes out first, so its outer line runs round the outside only (#197).
@@ -217,12 +277,12 @@ export async function cadShapeFromSketchProfile(profile: SketchProfile, height: 
     cadDisplayEdgesVersion: undefined,
   });
   if (stepped) {
-    const mesh = shapeFromCadMesh(sketchMeshReference(source, existing), stepped.positions, new Float32Array(0), stepped.indices, "");
+    const mesh = shapeFromCadMesh(sketchMeshReference(source, existing), stepped.positions, new Float32Array(0), stepped.indices, "", undefined, sketchRebuildSnap(profile, existing, safeHeight));
     if (!mesh) throw new Error(t("sketch.edgeFailed"));
     return withExtrudeDeformsKept({ ...mesh, cadBrep: undefined, cadBrepFrame: undefined, cadMeshDeflection: undefined, sketchProfile: cloneSketchProfile(profile), sketchOperation: "extrude" as const, sketchPose: undefined }, existing);
   }
   if (!response || response.type === "error") throw new Error(response?.message ?? t("sketch.strokeEmpty"));
-  const shape = shapeFromCadMesh(sketchMeshReference(source, existing), response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION);
+  const shape = shapeFromCadMesh(sketchMeshReference(source, existing), response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION, sketchRebuildSnap(profile, existing, safeHeight));
   if (!shape) throw new Error("OpenCascade returned an empty sketch solid");
   // Built in the sketch's own coordinates, not baked where a body stands: no pose to keep.
   return withExtrudeDeformsKept({ ...shape, sketchProfile: cloneSketchProfile(profile), sketchOperation: "extrude" as const, sketchPose: undefined }, existing);
@@ -254,6 +314,14 @@ export function withExtrudeDeformsKept(rebuilt: WorkplaneShape, existing?: Workp
   return Object.keys(present).length ? canonicalizeShape({ ...rebuilt, ...present }) : rebuilt;
 }
 
+const SWEEP_PROBLEM_MESSAGES: Record<SweepProblem, MessageKey> = {
+  "no-profile": "sketch.sweepNoProfile",
+  "no-path": "sketch.sweepNoPath",
+  "many-paths": "sketch.sweepManyPaths",
+  "end-size-closed": "sketch.sweepEndSizeClosed",
+  "end-size-corner": "sketch.sweepEndSizeCorner",
+};
+
 /**
  * A sketch swept along its path (#400): the closed outlines are the cross-section, the construction
  * line the path. An exact CAD body like an extruded one, so Fillet, Chamfer and the STEP export work.
@@ -262,7 +330,7 @@ export function withExtrudeDeformsKept(rebuilt: WorkplaneShape, existing?: Workp
 export async function cadShapeFromSketchSweep(profile: SketchProfile, existing?: WorkplaneShape | null) {
   const planned = sweepPlan(profile);
   if ("problem" in planned) {
-    throw new Error(t(planned.problem === "no-profile" ? "sketch.sweepNoProfile" : planned.problem === "no-path" ? "sketch.sweepNoPath" : "sketch.sweepManyPaths"));
+    throw new Error(t(SWEEP_PROBLEM_MESSAGES[planned.problem]));
   }
   const response = await requestSketchCad({ type: "build", profile: cloneSketchProfile(profile), height: MIN_SHAPE_DIMENSION, sweep: true }, SKETCH_SWEEP_TIMEOUT_MS);
   if (response.type === "error") throw new Error(t("sketch.sweepFailed"));
@@ -287,7 +355,7 @@ export async function cadShapeFromSketchSweep(profile: SketchProfile, existing?:
     cadDisplayEdges: undefined,
     cadDisplayEdgesVersion: undefined,
   });
-  const shape = shapeFromCadMesh(sketchMeshReference(source, existing), response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION);
+  const shape = shapeFromCadMesh(sketchMeshReference(source, existing), response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION, sketchRebuildSnap(profile, existing, undefined, true));
   if (!shape) throw new Error(t("sketch.sweepFailed"));
   return { ...shape, sketchProfile: cloneSketchProfile(profile), sketchOperation: "sweep" as const };
 }
@@ -326,7 +394,8 @@ export async function cadShapeFromSketchLoft(bottom: SketchLoftSection & { fille
     height: 1,
     rotation: 0,
   });
-  const shape = shapeFromCadMesh(source, response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION);
+  // A new body: nothing of the stand-in frame is its own to keep (round 31).
+  const shape = shapeFromCadMesh(source, response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION, SNAP_NONE);
   if (!shape) throw new Error(t("status.loftFailed"));
   return shape;
 }
@@ -385,7 +454,8 @@ async function cadShapeFromSketchRevolve(
       locked: existing?.locked ?? false,
       hidden: existing?.hidden ?? false,
     } satisfies WorkplaneShape);
-    const shape = shapeFromCadMesh(source, response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION);
+    // Nothing of the stand-in frame is the revolve's own to keep (round 31).
+    const shape = shapeFromCadMesh(source, response.positions, response.normals, response.indices, response.brep, response.deflection ?? SKETCH_CAD_DEFLECTION, SNAP_NONE);
     if (!shape) return null;
     // Like the mesh revolve: the body stands at the origin (or where the edited one stood); the
     // exact body keeps its own frame, so it follows the move.
@@ -449,6 +519,14 @@ export async function shapeFromRevolvedSketchProfile(
   } satisfies WorkplaneShape);
 }
 
+/**
+ * Along which of the body's own axes shapeFromCadMesh may take the size and place `source` had (see there): x for its
+ * width and middle along x, z for its depth and middle along z, y for its height and bottom.
+ */
+export type CadMeshSnap = { x: boolean; y: boolean; z: boolean };
+const SNAP_ALL: CadMeshSnap = { x: true, y: true, z: true };
+const SNAP_NONE: CadMeshSnap = { x: false, y: false, z: false };
+
 export function shapeFromCadMesh(
   source: WorkplaneShape,
   positions: Float32Array,
@@ -456,6 +534,7 @@ export function shapeFromCadMesh(
   indices: Uint32Array,
   brep: string,
   deflection?: CadModifierDeflection,
+  snap: CadMeshSnap = SNAP_ALL,
 ): WorkplaneShape | null {
   if (positions.length < 9 || indices.length < 3) return null;
   let minX = Number.POSITIVE_INFINITY;
@@ -484,12 +563,14 @@ export function shapeFromCadMesh(
   // body had before is the body's own, so it keeps it; the mesh is stretched by that hair to meet the true surface.
   const near = Math.min(0.1, Math.max(0.02, 2 * (deflection?.linear ?? source.cadMeshDeflection?.linear ?? 0)));
   const unturned = !source.rotation && !source.rotationX && !source.rotationZ;
-  const exact = (measured: number, before: number | undefined) => (
-    unturned && typeof before === "number" && Number.isFinite(before) && Math.abs(measured - before) <= near ? before : measured
+  // Only along an axis where the body is the one it was (round 31): a new sketch body has no size of its own yet, and
+  // an outline edited by a few hundredths is meant to be that much larger.
+  const exact = (measured: number, before: number | undefined, along: boolean) => (
+    along && unturned && typeof before === "number" && Number.isFinite(before) && Math.abs(measured - before) <= near ? before : measured
   );
-  const centerX = exact(meshCenterX, source.x);
-  const centerZ = exact(meshCenterZ, source.z);
-  const bottom = exact(minY, source.elevation ?? 0);
+  const centerX = exact(meshCenterX, source.x, snap.x);
+  const centerZ = exact(meshCenterZ, source.z, snap.z);
+  const bottom = exact(minY, source.elevation ?? 0, snap.y);
   const flattenedPositions: number[] = [];
   const flattenedNormals: number[] = [];
   for (let index = 0; index < indices.length; index += 1) {
@@ -497,9 +578,9 @@ export function shapeFromCadMesh(
     flattenedPositions.push(positions[vertex] - centerX, positions[vertex + 1] - bottom, positions[vertex + 2] - centerZ);
     if (normals.length >= vertex + 3) flattenedNormals.push(normals[vertex], normals[vertex + 1], normals[vertex + 2]);
   }
-  const width = cleanModelDimension(exact(rawWidth, shapeWidth(source)));
-  const height = cleanModelDimension(exact(rawHeight, source.height));
-  const depth = cleanModelDimension(exact(rawDepth, shapeDepth(source)));
+  const width = cleanModelDimension(exact(rawWidth, shapeWidth(source), snap.x));
+  const height = cleanModelDimension(exact(rawHeight, source.height, snap.y));
+  const depth = cleanModelDimension(exact(rawDepth, shapeDepth(source), snap.z));
   return canonicalizeShape({
     ...source,
     kind: "mesh",
@@ -710,8 +791,11 @@ export function sketchBodyOperation(shape: WorkplaneShape): SketchOperation {
  */
 export function sketchProfileLeftOfAxis(profile: SketchProfile): SketchProfile {
   if (!profile.points.length) return profile;
-  const shift = Math.max(...profile.points.map((point) => point.x));
-  if (shift <= 1e-6) return profile;
+  // How far the outline reaches right: without construction lines, which stand anywhere (#229), and with its curves, which
+  // may bulge past their ends (Antigravity, round 34). A construction line 10 mm to the right moved a solid profile 10 mm off
+  // the axis and made a ring of it. sketchOutlineExtent loops, no Math.max(...list) (round 31).
+  const shift = sketchOutlineExtent(solidSketchProfile(profile)).maxX;
+  if (!(shift > 1e-6)) return profile;
   const move = (point: { x: number; z: number }) => ({ x: point.x - shift, z: point.z });
   return {
     ...profile,
@@ -727,10 +811,29 @@ export function sketchProfileLeftOfAxis(profile: SketchProfile): SketchProfile {
 }
 
 /**
+ * Where a sketch body made again as another operation stands (sketchBodyAsOperation). An extrusion, a sweep and a
+ * revolve all stand on the same frame: the body's own up axis is the extrusion's direction or the revolve's axis, its
+ * own X the sketch's X, and the sketch's workplane is the body's foot (Edit sketch opens a revolve there too; a revolve
+ * drawn on a tilted workplane is turned by that workplane as an extrusion is). Its front view is only how the sketch is
+ * shown while it is drawn. So the body keeps its whole turn - a sketch on a side wall stays on that wall - and the middle
+ * of its foot stays where it was at the new height (Antigravity round 27). An upright body stands as before: x, z and
+ * the foot's height kept, turned about the vertical as it was.
+ */
+export function switchedSketchBodyPlace(existing: WorkplaneShape, _operation: SketchOperation, height: number) {
+  return {
+    ...placeKeepingBase(existing, height),
+    rotation: existing.rotation,
+    rotationX: existing.rotationX ?? 0,
+    rotationZ: existing.rotationZ ?? 0,
+  };
+}
+
+/**
  * A sketch body made again from its outline as another kind of body (#655): an imported SVG comes in
  * extruded, revolved it gives a vase. The new body takes the old one's place, name and colour and stands
- * where it stood, its foot at the same height. A revolve takes the outline left of its axis; an extrusion
- * made from another kind is 10 mm high, as a new sketch is. Edge treatments go, as when a sketch is edited.
+ * where it stood, turned as it was, the middle of its foot where it was (switchedSketchBodyPlace). A revolve
+ * takes the outline left of its axis; an extrusion made from another kind is 10 mm high, as a new sketch
+ * is. Edge treatments go, as when a sketch is edited.
  */
 export async function sketchBodyAsOperation(
   existing: WorkplaneShape,
@@ -750,11 +853,10 @@ export async function sketchBodyAsOperation(
     name: existing.name,
     color: existing.color,
     hole: existing.hole,
-    x: existing.x,
-    z: existing.z,
-    elevation: existing.elevation ?? 0,
-    rotation: existing.rotation,
+    ...switchedSketchBodyPlace(existing, operation, built.height),
     locked: existing.locked,
     hidden: existing.hidden,
+    pinnedSizes: existing.pinnedSizes,
+    pinnedSelections: existing.pinnedSelections,
   });
 }

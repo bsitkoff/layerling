@@ -13,7 +13,7 @@ layerling är ett designprogram för 3D-utskrift som körs direkt i webbläsaren
 
 Om du redan har en fil att fortsätta arbeta med väljer du {{ui:dashboard.importGeometry}}. Det fungerar för layerling-designer (`.lyl`) liksom för STL-, OBJ-, 3MF-, STEP- och SVG-filer.
 
-Alla dina designer visas senare på startsidan med en förhandsgranskningsbild. De lagras i webbläsarens lokala utrymme och sparas automatiskt efter varje ändring, så det finns ingen spara-knapp. **layerling tar inget ansvar för designer som lagras i webbläsaren.** En webbläsare kan krascha eller få problem efter en uppdatering, så säkerhetskopiera dina designer då och då med {{ui:dashboard.backupAll}} på startsidan eller spara dem som filer. En säkerhetskopia läses tillbaka med {{ui:dashboard.restoreBackup}}. Hur du packar designer i en fil och delar dem vidare beskrivs i [Filer och lagring](chapter:files-and-saving). Om du vill ha en påminnelse slår du på {{ui:workspace.confirmTabClose}} i inställningarna (kugghjulet i verktygsfältet): då frågar webbläsaren innan en flik med en öppen design stängs eller laddas om.
+Alla dina designer visas senare på startsidan med en förhandsgranskningsbild. De lagras i webbläsarens lokala utrymme och sparas automatiskt efter varje ändring, så det finns ingen spara-knapp. **layerling tar inget ansvar för designer som lagras i webbläsaren.** En webbläsare kan krascha eller få problem efter en uppdatering, så säkerhetskopiera dina designer då och då med {{ui:dashboard.backupAll}} på startsidan eller spara dem som filer. En säkerhetskopia läses tillbaka med {{ui:dashboard.restoreBackup}}. Hur du packar designer i en fil och delar dem vidare beskrivs i [Filer och lagring](chapter:files-and-saving). Om du vill ha en påminnelse slår du på {{ui:workspace.confirmTabClose}} i inställningarna (kugghjulet i verktygsfältet): då frågar webbläsaren innan en flik med en öppen design stängs eller laddas om. Inställningen gäller för alla designer i den här webbläsaren.
 
 ## Redigeraren i korthet
 
@@ -34,7 +34,7 @@ Håll muspekaren över en knapp för att se dess namn. Om du är osäker på vad
 
 ### Klistra in
 
-{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) lägger till det du kopierade med {{ui:editor.tool.copy}} i designen. {{ui:common.duplicate}} kopierar och klistrar in i ett enda steg. När du klistrar in hamnar varje del en aning vid sidan av originalet. Delar från ett annat program kan hamna långt utanför plattan, och för dem finns {{ui:workspace.pasteCentered}} i inställningarna under {{ui:workspace.controls}}: då läggs delarna samlat mitt på arbetsytan.
+{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) lägger till det du kopierade med {{ui:editor.tool.copy}} i designen. {{ui:common.duplicate}} kopierar och klistrar in i ett enda steg. När du klistrar in hamnar varje del en aning vid sidan av originalet. Delar från ett annat program kan hamna långt utanför plattan, och för dem finns {{ui:workspace.pasteCentered}} i inställningarna under {{ui:workspace.controls}}: då läggs delarna samlat mitt på arbetsytan. Vill du klistra in på ett visst ställe högerklickar du där och väljer {{ui:contextMenu.pasteHere}}, eller pekar på stället och trycker [[Ctrl]]+[[Shift]]+[[V]]. Delarna hamnar då tillsammans med sin mitt på stället och står på arbetsplanet.
 
 ### Ta bort
 
@@ -86,7 +86,7 @@ Omkopplaren **mm | in** bredvid {{ui:inspector.snapGrid}} byter enhet, plattans 
 
 ### Sidfoten
 
-Längst ned i fönstret: {{ui:dashboard.sponsor}} leder till sidan där du kan stödja projektet; {{ui:dashboard.userGuide}} öppnar den här handboken; {{ui:dashboard.forum}} leder till platsen för frågor, idéer och felrapporter (diskussionerna på GitHub, på tyska forumet hos drucktipps3d); {{ui:editor.bugReport}} skapar en ZIP-fil för en felrapport; {{ui:dashboard.projectOnGitHub}} leder till projektet på GitHub, och versionsnumret öppnar versionsfakta. Länkarna till kolofon och integritetspolicy tillhör den som driver den kopia av layerling du använder.
+Längst ned i fönstret: {{ui:dashboard.sponsor}} leder till sidan där du kan stödja projektet; {{ui:dashboard.userGuide}} öppnar den här handboken; {{ui:dashboard.forum}} leder till platsen för frågor, idéer och felrapporter (diskussionerna på GitHub, på tyska forumet hos drucktipps3d); {{ui:editor.bugReport}} skapar en ZIP-fil för en felrapport; {{ui:dashboard.projectOnGitHub}} leder till projektet på GitHub, och versionsnumret öppnar versionsfakta. Länkarna till kolofon och integritetspolicy tillhör den som driver den kopia av layerling du använder. På startsidan öppnar {{ui:dashboard.shortcutsLink}} listan med kortkommandon, och kontaktuppgifter och integritetspolicy står i den lilla raden under, bredvid varumärkesanmärkningen.
 
 ### Fokusläge
 

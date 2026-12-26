@@ -1,4 +1,3 @@
-import { MESSAGES_DE } from "@/lib/messages.de";
 import { MESSAGES_EN, type MessageKey } from "@/lib/messages.en";
 import {
   DEFAULT_LANGUAGE,
@@ -28,10 +27,11 @@ export type CatalogueLoader = () => Promise<Catalogue>;
 
 /**
  * The sentences of every language that has been loaded, and the way to fetch the others. English
- * is always there, it is what every other language falls back to; German is built in too, as
- * the server's page for search engines reads it. A language added after them is a file of its
- * own that the browser fetches only when someone chooses it, so a new language adds nothing to
- * the page everybody loads.
+ * is always there, it is what every other language falls back to. Every other language, German
+ * too, is a file of its own that the browser fetches only when someone chooses it, so a language
+ * adds nothing to the page everybody loads (German was built in until Antigravity round 31 and
+ * weighed some 640 KB of every visitor's first JavaScript; the German text for search engines is
+ * written by the server's layout, which reads the German sentences itself).
  */
 export function createCatalogueStore(
   initial: Partial<Record<string, Catalogue>>,
@@ -40,8 +40,13 @@ export function createCatalogueStore(
   const loaded: Partial<Record<string, Catalogue>> = { ...initial };
   const loading = new Map<string, Promise<void>>();
   const sentenceSets = new Map<string, Set<string>>();
+  const templateLists = new Map<string, RegExp[]>();
   return {
-    /** Whether a text is one of a language's own sentences, as it stands. */
+    /**
+     * Whether a text is one of a language's own sentences, as it stands or with its {placeholders} filled in: a Dutch
+     * message with a count in it, plain ASCII with "is" and "of", was taken for English and wrapped as an unknown error
+     * (Issue #1562).
+     */
     hasSentence(language: string, text: string): boolean {
       const catalogue = loaded[language];
       if (!catalogue) return false;
@@ -50,7 +55,15 @@ export function createCatalogueStore(
         sentences = new Set(Object.values(catalogue));
         sentenceSets.set(language, sentences);
       }
-      return sentences.has(text);
+      if (sentences.has(text)) return true;
+      let templates = templateLists.get(language);
+      if (!templates) {
+        templates = Object.values(catalogue)
+          .filter((sentence) => /\{\w+\}/.test(sentence) && sentence.replace(/\{\w+\}/g, "").trim().length >= 12)
+          .map((sentence) => new RegExp(`^${sentence.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+?")}$`, "s"));
+        templateLists.set(language, templates);
+      }
+      return templates.some((template) => template.test(text));
     },
     isLoaded: (language: string) => Boolean(loaded[language]),
     /** Fetches a language's sentences once; resolves when they are there. */
@@ -80,30 +93,50 @@ export function createCatalogueStore(
 
 /** Fetching a further language: one line per language that is not built in, `() => import("@/lib/messages.xx").then((module) => module.MESSAGES_XX)`. */
 const LOADERS: Partial<Record<Language, CatalogueLoader>> = {
+  de: () => import("@/lib/messages.de").then((module) => module.MESSAGES_DE),
   cs: () => import("@/lib/messages.cs").then((module) => module.MESSAGES_CS),
   nl: () => import("@/lib/messages.nl").then((module) => module.MESSAGES_NL),
+  nb: () => import("@/lib/messages.nb").then((module) => module.MESSAGES_NB),
   da: () => import("@/lib/messages.da").then((module) => module.MESSAGES_DA),
   es: () => import("@/lib/messages.es").then((module) => module.MESSAGES_ES),
   fr: () => import("@/lib/messages.fr").then((module) => module.MESSAGES_FR),
+  ms: () => import("@/lib/messages.ms").then((module) => module.MESSAGES_MS),
   // Polish is a separate chunk: only browsers that pick Polish download it.
   pl: () => import("@/lib/messages.pl").then((module) => module.MESSAGES_PL),
   "pt-br": () => import("@/lib/messages.pt-br").then((module) => module.MESSAGES_PT_BR),
   "pt-pt": () => import("@/lib/messages.pt-pt").then((module) => module.MESSAGES_PT_PT),
   // Russian is a separate chunk as well: the fork adds it, the author has no Russian.
   ru: () => import("@/lib/messages.ru").then((module) => module.MESSAGES_RU),
+  ro: () => import("@/lib/messages.ro").then((module) => module.MESSAGES_RO),
   sl: () => import("@/lib/messages.sl").then((module) => module.MESSAGES_SL),
   sv: () => import("@/lib/messages.sv").then((module) => module.MESSAGES_SV),
+  fi: () => import("@/lib/messages.fi").then((module) => module.MESSAGES_FI),
   tr: () => import("@/lib/messages.tr").then((module) => module.MESSAGES_TR),
   hu: () => import("@/lib/messages.hu").then((module) => module.MESSAGES_HU),
   it: () => import("@/lib/messages.it").then((module) => module.MESSAGES_IT),
   he: () => import("@/lib/messages.he").then((module) => module.MESSAGES_HE),
   ar: () => import("@/lib/messages.ar").then((module) => module.MESSAGES_AR),
   ja: () => import("@/lib/messages.ja").then((module) => module.MESSAGES_JA),
+  th: () => import("@/lib/messages.th").then((module) => module.MESSAGES_TH),
+  ko: () => import("@/lib/messages.ko").then((module) => module.MESSAGES_KO),
   "zh-cn": () => import("@/lib/messages.zh-cn").then((module) => module.MESSAGES_ZH_CN),
   "zh-tw": () => import("@/lib/messages.zh-tw").then((module) => module.MESSAGES_ZH_TW),
 };
 
-const catalogues = createCatalogueStore({ en: MESSAGES_EN, de: MESSAGES_DE }, LOADERS);
+const catalogues = createCatalogueStore({ en: MESSAGES_EN }, LOADERS);
+
+/**
+ * Fetches a language's sentences without switching to it; resolves when they are there, or at once for English and
+ * a language already loaded. A failed fetch rejects.
+ */
+export function ensureLanguageLoaded(language: Language): Promise<void> {
+  return catalogues.load(language);
+}
+
+/** Whether a language's sentences are there, so switching to it is immediate. */
+export function isLanguageLoaded(language: Language): boolean {
+  return catalogues.isLoaded(language);
+}
 
 /**
  * The current language lives in a module-level store rather than in React
@@ -131,9 +164,18 @@ export function getLanguage(): Language {
   return current;
 }
 
+/** The language the person chose themselves in this visit, or null (Antigravity round 33). */
+let chosen: Language | null = null;
+
+/** The language chosen by hand in this visit, even where the browser keeps no storage; null when none was. */
+export function chosenLanguage(): Language | null {
+  return chosen;
+}
+
 function applyLanguage(language: Language, persist: boolean) {
-  if (language === current) return;
-  current = language;
+  // A choice is kept even when it is the language already shown: English picked while the browser's own language was
+  // still loading was never stored, and the next visit went back to the browser's (Antigravity round 33).
+  if (persist) chosen = language;
   if (persist && typeof window !== "undefined") {
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
@@ -141,6 +183,8 @@ function applyLanguage(language: Language, persist: boolean) {
       // A browser that refuses storage still gets the language for this visit.
     }
   }
+  if (language === current) return;
+  current = language;
   // Screen readers and hyphenation read this, not just the eye - and the
   // server always renders "en", so a stored German choice has to correct it
   // here, once, on the one path every language change already takes.
@@ -185,6 +229,13 @@ export function detectLanguage(): Language {
     if (language) return language;
   }
   return DEFAULT_LANGUAGE;
+}
+
+// In the browser the language the visitor will get starts loading as this module is read, before the start page
+// mounts: by the time it asks for it (setLanguage(detectLanguage())), the sentences are mostly there already.
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const detected = detectLanguage();
+  if (!catalogues.isLoaded(detected)) void catalogues.load(detected).catch(() => undefined);
 }
 
 /**

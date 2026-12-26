@@ -508,8 +508,15 @@ function contoursFromRings(rings: TracePoint[][], sourceAt: (depth: number) => T
  * by the share of the pixel they reach.
  */
 function coverPolygon(polygon: readonly TracePoint[], width: number, height: number, cover: Float32Array) {
-  const minY = Math.max(0, Math.floor(Math.min(...polygon.map((point) => point.y))));
-  const maxY = Math.min(height - 1, Math.ceil(Math.max(...polygon.map((point) => point.y))));
+  // A loop, not Math.min(...list): a traced outline can have more points than a call takes (round 31).
+  let lowest = Infinity;
+  let highest = -Infinity;
+  polygon.forEach((point) => {
+    if (point.y < lowest) lowest = point.y;
+    if (point.y > highest) highest = point.y;
+  });
+  const minY = Math.max(0, Math.floor(lowest));
+  const maxY = Math.min(height - 1, Math.ceil(highest));
   const row = new Float32Array(width);
   for (let y = minY; y <= maxY; y += 1) {
     row.fill(0);
@@ -604,9 +611,24 @@ function contoursFor(picture: PreparedPicture, part: TracePart, threshold: numbe
     outlines = all.filter((contour) => contour.depth === 0 || contour.source === "cut");
     holes = all.filter((contour) => contour.depth > 0 && contour.source !== "cut");
   }
-  picture.contours.set(key, outlines);
-  picture.contours.set(`${key}:holes`, holes);
+  rememberTraced(picture.contours, key, outlines);
+  rememberTraced(picture.contours, `${key}:holes`, holes);
   return { outlines, holes };
+}
+
+/**
+ * How many traces of one picture are kept for going back to them: every step of the threshold slider is a trace of its
+ * own, and they all stayed while the picture was open (Antigravity round 31). The oldest goes first.
+ */
+const TRACES_KEPT = 64;
+
+function rememberTraced<T>(cache: Map<string, T>, key: string, value: T) {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > TRACES_KEPT) {
+    const oldest = cache.keys().next().value as string;
+    cache.delete(oldest);
+  }
 }
 
 /** A padded field with what the regions taken in cover, taken in: scaled so a pixel half covered lies at the level, which puts the line on the region's edge. */
@@ -646,11 +668,18 @@ function areaContour(picture: PreparedPicture, area: TraceArea, tolerance: numbe
   const seedY = Math.floor(area.y / picture.scaleY);
   let contour: Contour | null = null;
   if (seedX >= 0 && seedY >= 0 && seedX < width && seedY < height) {
+    // The area's colour, smoothed over the pixels round the click against noise. Only those of the clicked pixel's own
+    // colour count: a click near the area's edge would otherwise mix in the transparent or black ground beside it, and
+    // with that colour the fill would run out over the ground to the picture's edge and the area would be refused.
+    const seedOffset = (seedY * width + seedX) * 4;
+    const own = [data[seedOffset], data[seedOffset + 1], data[seedOffset + 2]];
     const colour = [0, 0, 0];
     let counted = 0;
     for (let y = Math.max(0, seedY - 1); y <= Math.min(height - 1, seedY + 1); y += 1) {
       for (let x = Math.max(0, seedX - 1); x <= Math.min(width - 1, seedX + 1); x += 1) {
         const offset = (y * width + x) * 4;
+        const seed = x === seedX && y === seedY;
+        if (!seed && (data[offset + 3] < 128 || colourDistance(data, y * width + x, own) > tolerance)) continue;
         colour[0] += data[offset];
         colour[1] += data[offset + 1];
         colour[2] += data[offset + 2];
@@ -666,7 +695,11 @@ function areaContour(picture: PreparedPicture, area: TraceArea, tolerance: numbe
       const index = stack.pop()!;
       const x = index % width;
       const y = (index - x) / width;
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) atEdge = true;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        // The background: nothing of the patch is used then, so there is no need to fill the rest of it.
+        atEdge = true;
+        break;
+      }
       for (const next of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, y > 0 ? index - width : -1, y < height - 1 ? index + width : -1]) {
         if (next >= 0 && !inArea[next] && data[next * 4 + 3] >= 128 && colourDistance(data, next, colour) <= tolerance) {
           inArea[next] = 1;
@@ -685,7 +718,7 @@ function areaContour(picture: PreparedPicture, area: TraceArea, tolerance: numbe
       if (outer) contour = { ...outer, depth: 1, key: `a:${area.id}`, source: "area" };
     }
   }
-  picture.areas.set(cacheKey, contour);
+  rememberTraced(picture.areas, cacheKey, contour);
   return contour;
 }
 
@@ -766,13 +799,36 @@ function cornerIndexes(samples: readonly TracePoint[], angle: number): number[] 
   return candidates;
 }
 
+/** How many steps of an outline the corner's point looks along each side: CORNER_REACH pixels. */
+function cornerReach(samples: readonly TracePoint[]) {
+  return Math.max(2, Math.round(CORNER_REACH / Math.max(1e-6, perimeter(samples) / samples.length)));
+}
+
+/** The corner points found per outline, by step, and how far they look: neither changes with the tolerance. */
+const cornerPointCache = new WeakMap<readonly TracePoint[], { reach: number; points: Map<number, TracePoint> }>();
+
+/**
+ * The points of an outline's corners, kept per outline (`samples`): the fit is tried at a dozen tolerances for
+ * one number of points, and walking the whole outline for its length at every corner of every try took most of
+ * a trace's time on a picture with many corners (a gear).
+ */
+function cornerPoints(samples: readonly TracePoint[], corners: readonly number[]): TracePoint[] {
+  let known = cornerPointCache.get(samples);
+  if (!known) cornerPointCache.set(samples, (known = { reach: cornerReach(samples), points: new Map() }));
+  const { reach, points } = known;
+  return corners.map((index) => {
+    let point = points.get(index);
+    if (!point) points.set(index, (point = cornerPoint(samples, index, reach)));
+    return point;
+  });
+}
+
 /**
  * Where a corner's point goes: where the two straight sides meet, as long as that is near the step -
  * the outline rounds every corner off by a pixel, the picture's corner is sharp.
  */
-export function cornerPoint(samples: readonly TracePoint[], index: number): TracePoint {
+export function cornerPoint(samples: readonly TracePoint[], index: number, reach = cornerReach(samples)): TracePoint {
   const count = samples.length;
-  const reach = Math.max(2, Math.round(CORNER_REACH / Math.max(1e-6, perimeter(samples) / count)));
   const at = (offset: number) => samples[(((index + offset) % count) + count) % count];
   const a1 = at(-2 * reach);
   const a2 = at(-reach);
@@ -975,7 +1031,7 @@ function ringPieces(samples: readonly TracePoint[], corners: readonly number[], 
     const across = unit(sub(loop[2 % count], loop[(count - 2) % count]));
     pieces.push(...runPieces(loop, straights, across, scale(across, -1), false, tolerance));
   } else {
-    const points = corners.map((index) => cornerPoint(samples, index));
+    const points = cornerPoints(samples, corners);
     corners.forEach((start, order) => {
       const end = corners[(order + 1) % corners.length];
       const steps = (end - start + count) % count || count;

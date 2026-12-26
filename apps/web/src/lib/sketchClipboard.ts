@@ -69,7 +69,9 @@ export function pasteSketchClipboard(
 ) {
   const shift = (value: { x: number; z: number }) => ({ x: value.x + offset.x, z: value.z + offset.z });
   const pointIdMap = new Map(clipboard.points.map((point) => [point.id, createId("sketch-point")]));
-  const points = clipboard.points.map((point) => ({
+  // A copy is free to move, as a pasted picture is: the lock of a locked outline stays with the original
+  // (Antigravity round 26).
+  const points = clipboard.points.map(({ locked: _locked, ...point }) => ({
     ...point,
     ...shift(point),
     id: pointIdMap.get(point.id)!,
@@ -122,7 +124,7 @@ function outlineEdges(points: SketchPoint[], segments: SketchSegment[]) {
     if (!start || !end) return;
     connected.add(start.id);
     connected.add(end.id);
-    if (segment.kind === "line" || !start.handleOut || !end.handleIn) {
+    if ((segment.kind ?? "line") === "line" || !start.handleOut || !end.handleIn) {
       edges.push(edge(start, end));
       return;
     }
@@ -169,12 +171,15 @@ function edgesTouch(a: Edge, b: Edge, clearance: number) {
 
 function edgeBounds(edges: Edge[]): Bounds | null {
   if (!edges.length) return null;
-  return {
-    minX: Math.min(...edges.map((entry) => entry.minX)),
-    maxX: Math.max(...edges.map((entry) => entry.maxX)),
-    minZ: Math.min(...edges.map((entry) => entry.minZ)),
-    maxZ: Math.max(...edges.map((entry) => entry.maxZ)),
-  };
+  // A loop, not Math.min(...list): a pasted logo or trace has more edges than a call takes (round 31).
+  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  edges.forEach((entry) => {
+    if (entry.minX < bounds.minX) bounds.minX = entry.minX;
+    if (entry.maxX > bounds.maxX) bounds.maxX = entry.maxX;
+    if (entry.minZ < bounds.minZ) bounds.minZ = entry.minZ;
+    if (entry.maxZ > bounds.maxZ) bounds.maxZ = entry.maxZ;
+  });
+  return bounds;
 }
 
 /**

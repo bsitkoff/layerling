@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
-import { readSpaceMouseInvert, readSpaceMouseSpeed, saveSpaceMouseInvert, saveSpaceMouseSpeed, SPACE_MOUSE_SPEED_DEFAULT, SPACE_MOUSE_SPEED_MAX, SPACE_MOUSE_SPEED_MIN, type SpaceMouseInvert, type SpaceMouseWay } from "@/lib/spaceMouse";
+import { flipSpaceMouseInvert, readSpaceMouseInvert, readSpaceMouseSpeed, saveSpaceMouseInvert, saveSpaceMouseSpeed, SPACE_MOUSE_SPEED_DEFAULT, SPACE_MOUSE_SPEED_MAX, SPACE_MOUSE_SPEED_MIN, type SpaceMouseInvert, type SpaceMouseWay } from "@/lib/spaceMouse";
 import { connectSpaceMouse, knownSpaceMice, SPACE_MOUSE_WAY_EVENT, spaceMouseWay, webHid } from "@/components/workplane/useSpaceMouse";
 
 const INVERTS = [
@@ -14,8 +14,8 @@ const INVERTS = [
 /**
  * The 3D mouse in the settings (#1013): a button that lets the browser ask which device the site may use, and the name of
  * the one it uses. Where the browser has no WebHID (Firefox, Safari), a line says where it works instead. The reversed
- * directions shown and ticked are those of the way the mouse is read right now, WebHID or game controller (#1871). Its
- * own speed slider sits below them (#2010): Zoom speed and Pan speed are for the regular mouse only.
+ * directions shown and ticked are those of the way the mouse is read right now, WebHID or game controller (#1871, #2257).
+ * Its own speed slider sits below them (#2010): Zoom speed and Pan speed are for the regular mouse only.
  */
 export function SpaceMouseSetting() {
   const [supported, setSupported] = useState(false);
@@ -30,6 +30,7 @@ export function SpaceMouseSetting() {
   };
   useEffect(() => {
     setSupported(webHid() !== null);
+    setInvert(readSpaceMouseInvert("hid"));
     setSpeed(readSpaceMouseSpeed());
     let gone = false;
     const look = () => {
@@ -38,8 +39,9 @@ export function SpaceMouseSetting() {
       });
       void spaceMouseWay().then((found) => {
         if (gone) return;
-        setWay(found ?? "hid");
-        setInvert(readSpaceMouseInvert(found ?? "hid"));
+        const active = found ?? "hid";
+        setWay(active);
+        setInvert(readSpaceMouseInvert(active));
       });
     };
     look();
@@ -104,6 +106,17 @@ export function SpaceMouseSetting() {
               {t(label)}
             </label>
           ))}
+          <button
+            type="button"
+            className="workspace-custom-snap-add"
+            onClick={() => {
+              const next = flipSpaceMouseInvert(invert);
+              setInvert(next);
+              saveSpaceMouseInvert(next, way);
+            }}
+          >
+            {t("workspace.spaceMouseFlipAll")}
+          </button>
           {way === "pad" ? <small className="workspace-space-mouse-invert-way">{t("workspace.spaceMouseInvertPad")}</small> : null}
         </fieldset>
       ) : null}

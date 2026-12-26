@@ -1,4 +1,4 @@
-import { bentTubeSettings } from "@/lib/bentTubeGeometry";
+import { bentTubeSettings, normalizeBentTubeInnerProfile } from "@/lib/bentTubeGeometry";
 import { canonicalizeShape, hollowStretchSincePicture } from "@/lib/workplaneShapes";
 import type { EdgeTreatmentHistoryEntry, WorkplaneShape } from "@/types/layerling";
 
@@ -19,8 +19,74 @@ export function edgeTreatmentAppliedFrame(shape: WorkplaneShape): NonNullable<Ed
   };
 }
 
-function cloneJsonShape(shape: WorkplaneShape): WorkplaneShape {
-  return JSON.parse(JSON.stringify(canonicalizeShape(shape))) as WorkplaneShape;
+type HeavyParts = {
+  importedMesh?: WorkplaneShape["importedMesh"];
+  cadDisplayEdges?: WorkplaneShape["cadDisplayEdges"];
+  cadBrep?: string;
+  imageDataUrl?: string;
+  groupedShapes?: HeavyParts[];
+  before?: HeavyParts[];
+};
+
+/**
+ * A shape with a stand-in where its mesh and its display edges are, all the way down, and those apart, in the
+ * same layout. The stand-in keeps the place of the key, so the copy lists its fields in the order the shape does.
+ */
+function withoutHeavyParts(shape: WorkplaneShape): { light: WorkplaneShape; heavy: HeavyParts } {
+  const light = { ...shape } as WorkplaneShape & Record<string, unknown>;
+  const heavy: HeavyParts = {};
+  if (shape.importedMesh) {
+    heavy.importedMesh = shape.importedMesh;
+    light.importedMesh = 0 as unknown as WorkplaneShape["importedMesh"];
+  }
+  if (shape.cadDisplayEdges) {
+    heavy.cadDisplayEdges = shape.cadDisplayEdges;
+    light.cadDisplayEdges = 0 as unknown as WorkplaneShape["cadDisplayEdges"];
+  }
+  // Text never changes either: an exact body's BREP (up to tens of MB) and a picture plate's data URL were escaped and
+  // read back again for every remembered "before" at every further fillet.
+  if (typeof shape.cadBrep === "string") {
+    heavy.cadBrep = shape.cadBrep;
+    light.cadBrep = 0 as unknown as string;
+  }
+  if (shape.imagePlate && typeof shape.imagePlate.dataUrl === "string") {
+    heavy.imageDataUrl = shape.imagePlate.dataUrl;
+    light.imagePlate = { ...shape.imagePlate, dataUrl: 0 as unknown as string };
+  }
+  if (shape.groupedShapes) {
+    const parts = shape.groupedShapes.map(withoutHeavyParts);
+    light.groupedShapes = parts.map((part) => part.light);
+    heavy.groupedShapes = parts.map((part) => part.heavy);
+  }
+  if (shape.edgeTreatmentHistory) {
+    const befores = shape.edgeTreatmentHistory.map((entry) => withoutHeavyParts(entry.before));
+    light.edgeTreatmentHistory = shape.edgeTreatmentHistory.map((entry, index) => ({ ...entry, before: befores[index].light }));
+    heavy.before = befores.map((before) => before.heavy);
+  }
+  return { light, heavy };
+}
+
+function putHeavyPartsBack(shape: WorkplaneShape, heavy: HeavyParts) {
+  if (heavy.importedMesh) shape.importedMesh = heavy.importedMesh;
+  if (heavy.cadDisplayEdges) shape.cadDisplayEdges = heavy.cadDisplayEdges;
+  if (heavy.cadBrep !== undefined) shape.cadBrep = heavy.cadBrep;
+  if (heavy.imageDataUrl !== undefined && shape.imagePlate) shape.imagePlate.dataUrl = heavy.imageDataUrl;
+  heavy.groupedShapes?.forEach((part, index) => putHeavyPartsBack(shape.groupedShapes![index], part));
+  heavy.before?.forEach((before, index) => putHeavyPartsBack(shape.edgeTreatmentHistory![index].before, before));
+}
+
+/**
+ * A copy of a shape that shares nothing that changes with it. It used to go through JSON text whole, the mesh
+ * and the display edges with it: a body of 300,000 triangles was written out as millions of numbers and read
+ * back at every call, and every remembered "before" kept a mesh of its own, which the save then hashed and
+ * stored again. A mesh and a list of display edges are never changed once made - every history state shares
+ * them - so the copy takes those two as they are and only the rest goes through JSON.
+ */
+export function cloneJsonShape(shape: WorkplaneShape): WorkplaneShape {
+  const { light, heavy } = withoutHeavyParts(canonicalizeShape(shape));
+  const copy = JSON.parse(JSON.stringify(light)) as WorkplaneShape;
+  putHeavyPartsBack(copy, heavy);
+  return copy;
 }
 
 function compactSnapshotHistory(shape: WorkplaneShape, stripOwnHistory: boolean): WorkplaneShape {
@@ -74,7 +140,7 @@ export function tubeBeforeEdgeTreatments(shape: WorkplaneShape): WorkplaneShape 
   const first = shape.edgeTreatmentHistory?.[0];
   if (!shape.importedMesh || shape.groupedShapes?.length || !first) return null;
   const before = first.before;
-  const hollow = before.kind === "tube" || before.kind === "ring" || (before.kind === "bentTube" && bentTubeSettings(before).innerProfile !== "none");
+  const hollow = ((before.kind === "tube" || before.kind === "ring") && normalizeBentTubeInnerProfile(before.bentTubeInnerProfile) !== "none") || (before.kind === "bentTube" && bentTubeSettings(before).innerProfile !== "none");
   return hollow ? restoreShapeBeforeEdgeTreatment(shape, first) : null;
 }
 
@@ -122,10 +188,31 @@ function appliedFrameCarriedThroughLaterFeatures(history: readonly EdgeTreatment
   return { ...applied, width, depth, height, x, z, elevation: center - height / 2 };
 }
 
-export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: EdgeTreatmentHistoryEntry) {
-  const before = cloneWorkplaneShapeSnapshot(entry.before);
+/** Whether this entry was laid on a body that was turned at the time: the kernel baked the turn into the mesh (#2190). */
+function laidTurned(entry: EdgeTreatmentHistoryEntry) {
+  const frame = entry.appliedFrame;
+  if (!frame) return false;
+  return Math.abs(frame.rotation - (entry.before.rotation ?? 0)) > 1e-6
+    || Math.abs(frame.rotationX - (entry.before.rotationX ?? 0)) > 1e-6
+    || Math.abs(frame.rotationZ - (entry.before.rotationZ ?? 0)) > 1e-6;
+}
+
+export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: EdgeTreatmentHistoryEntry): WorkplaneShape {
   const history = shape.edgeTreatmentHistory ?? [];
   const entryIndex = history.findIndex((candidate) => candidate.id === entry.id);
+  // A later entry laid on the turned body baked that turn into the mesh, so the frames of the older ones no longer
+  // match the body: going straight back to this entry lost the turn, and the swapped measures read as a stretch -
+  // a group turned and then filleted came apart unturned and squashed when it was ungrouped (#2190). Each such
+  // later entry is taken back first, newest first, each against its own frame, so the turn comes back with it.
+  const later = entryIndex >= 0 ? history.slice(entryIndex + 1) : [];
+  if (later.length && later.every((next) => next.appliedFrame) && later.some(laidTurned)) {
+    let current = shape;
+    for (let index = history.length - 1; index > entryIndex; index -= 1) {
+      current = restoreShapeBeforeEdgeTreatment(current, history[index]);
+    }
+    return restoreShapeBeforeEdgeTreatment(current, entry);
+  }
+  const before = cloneWorkplaneShapeSnapshot(entry.before);
   const earlierHistory = entryIndex > 0
     ? compactEdgeTreatmentHistory(shape.edgeTreatmentHistory?.slice(0, entryIndex))
     : undefined;
@@ -145,6 +232,12 @@ export function restoreShapeBeforeEdgeTreatment(shape: WorkplaneShape, entry: Ed
     hole: shape.hole || undefined,
     locked: shape.locked,
     hidden: shape.hidden,
+    // How it is drawn and filed now, not when the step was laid (Antigravity round 31, 38).
+    transparent: shape.transparent,
+    finish: shape.finish,
+    listFolder: shape.listFolder,
+    pinnedSizes: shape.pinnedSizes,
+    pinnedSelections: shape.pinnedSelections,
     x: applied ? before.x + shape.x - applied.x : before.x,
     z: applied ? before.z + shape.z - applied.z : before.z,
     // Kept by its middle, as x and z are: a body turned before it was baked has its bottom elsewhere, and kept by

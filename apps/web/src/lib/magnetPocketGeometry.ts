@@ -5,7 +5,7 @@ import { magnetPocketMeasures, magnetSizeName, type MagnetPocketSpec } from "@/l
 import { placementPatchForNewShape } from "@/lib/placementWorkplane";
 import { makeShapeFromAsset, toolbarShapeAssets } from "@/lib/shapeCatalog";
 import type { ThreadInsertSpec } from "@/lib/threadInsert";
-import type { ThreadInsertFace } from "@/lib/threadInsertGeometry";
+import { roundWallRimSag, type ThreadInsertFace } from "@/lib/threadInsertGeometry";
 import { canonicalizeShape, withHoleMode } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
@@ -47,13 +47,16 @@ export function makeMagnetPocketHole(face: ThreadInsertFace, spec: MagnetPocketS
   if (!asset) throw new Error("The counterbore shape is missing");
   const { workplane } = face;
   const normal = vec3(workplane.normal).normalize();
-  const base = vec3(workplane.origin).addScaledVector(normal, -measures.totalDepth);
-  const height = measures.totalDepth + HOLE_OVERSHOOT;
   const width = measures.pocketDiameter;
+  // On a round wall the pocket's depth counts from the wall at its rim, below the picked spot on the crown, so the
+  // magnet sinks in all round and does not stand out at the sides.
+  const sag = roundWallRimSag(face, width / 2);
+  const base = vec3(workplane.origin).addScaledVector(normal, -(measures.totalDepth + sag));
+  const height = measures.totalDepth + sag + HOLE_OVERSHOOT;
   const made = makeShapeFromAsset(
     { ...asset, name: t("magnetPocket.holeName", { size: magnetSizeName(spec) }) },
     { x: 0, z: 0, elevation: 0 },
-    { width, depth: width, height, ...(well ? { screwHoleShaft: measures.wellDiameter, screwHoleHeadDepth: measures.pocketDepth + HOLE_OVERSHOOT } : {}) },
+    { width, depth: width, height, ...(well ? { screwHoleShaft: measures.wellDiameter, screwHoleHeadDepth: measures.pocketDepth + sag + HOLE_OVERSHOOT } : {}) },
   );
   const sized = {
     ...made,
@@ -61,7 +64,7 @@ export function makeMagnetPocketHole(face: ThreadInsertFace, spec: MagnetPocketS
     depth: width,
     size: width,
     height,
-    ...(well ? { screwHoleShaft: measures.wellDiameter, screwHoleHeadDepth: measures.pocketDepth + HOLE_OVERSHOOT } : {}),
+    ...(well ? { screwHoleShaft: measures.wellDiameter, screwHoleHeadDepth: measures.pocketDepth + sag + HOLE_OVERSHOOT } : {}),
   };
   return canonicalizeShape(withHoleMode({ ...sized, ...placementPatchForNewShape(sized, workplane, base) }, true));
 }
@@ -110,4 +113,19 @@ export function boxNearPoint(box: { minX: number; maxX: number; minY: number; ma
   return point.x >= box.minX - reach && point.x <= box.maxX + reach
     && point.y >= box.minY - reach && point.y <= box.maxY + reach
     && point.z >= box.minZ - reach && point.z <= box.maxZ + reach;
+}
+
+/**
+ * The partner grouped with its pocket. A hidden partner is the usual case - it covers the face the spot is picked on -
+ * and a hidden part is left out of a group's cut (#1323): grouped as it stood, the group showed the hole alone, with
+ * the part tucked inside it and gone from the hidden objects (#2218). It is cut as if shown, and the group made of it
+ * stays hidden, as the part was.
+ */
+export async function groupMagnetPartner<R extends { group: WorkplaneShape | null }>(
+  partner: WorkplaneShape,
+  hole: WorkplaneShape,
+  build: (parts: WorkplaneShape[]) => Promise<R>,
+): Promise<R> {
+  const built = await build([partner.hidden ? { ...partner, hidden: false } : partner, hole]);
+  return partner.hidden && built.group ? { ...built, group: { ...built.group, hidden: true } } : built;
 }

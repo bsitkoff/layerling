@@ -16,6 +16,7 @@ import {
   type SpaceMouseWay,
 } from "@/lib/spaceMouse";
 import type { ThreeState } from "@/components/workplane/ViewportOverlays";
+import { spaceMouseHeld } from "@/lib/editorKeyTargets";
 
 /** The parts of WebHID used here; TypeScript's own library does not describe it yet. */
 type HidCollection = { usagePage: number; usage: number };
@@ -72,13 +73,13 @@ export async function connectSpaceMouse(): Promise<string | null> {
   return device.productName || "3D mouse";
 }
 
-/** Sent when the editor took up or lost a 3D mouse over WebHID, so the settings show which way it is read. */
+/** Sent when the editor took up or lost a 3D mouse over WebHID or game controller, so the settings show which way it is read. */
 export const SPACE_MOUSE_WAY_EVENT = "layerling:spacemouse-way";
 
 /**
- * The way the 3D mouse is read right now (#1871): over WebHID when the site holds one open, else as a game controller when
- * the browser shows one, else over WebHID when the site may use one; null with no mouse at all. The editor reads it the
- * same way: WebHID first, the game controller only without it.
+ * The way the 3D mouse is read right now (#1871, #2257): over WebHID when the site holds one open, else as a game
+ * controller when the browser shows one, else over WebHID when the site may use one; null with no mouse at all. The
+ * editor reads it the same way: WebHID first, the game controller only without it.
  */
 export async function spaceMouseWay(): Promise<SpaceMouseWay | null> {
   let allowed: HidDevice[] = [];
@@ -123,8 +124,13 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
     let axes: SpaceMouseAxes = SPACE_MOUSE_REST;
     // What the view is moved by: the cap's axes smoothed over a few hundredths of a second (#1013).
     let smoothed: SpaceMouseAxes = SPACE_MOUSE_REST;
-    // Where the axes came from last: each way of reading the mouse has its own reversed directions (#1871).
+    // Where the axes came from last: each way of reading the mouse has its own reversed directions (#1871, #2257).
     let way: SpaceMouseWay = "hid";
+    const setActiveWay = (next: SpaceMouseWay) => {
+      if (way === next) return;
+      way = next;
+      window.dispatchEvent(new Event(SPACE_MOUSE_WAY_EVENT));
+    };
     let invert = { hid: readSpaceMouseInvert("hid"), pad: readSpaceMouseInvert("pad") };
     let speed = spaceMouseSpeedFactor(readSpaceMouseSpeed());
     const onInvert = () => {
@@ -140,7 +146,12 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
       const seconds = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       const state = threeRef.current;
-      if (!state || document.visibilityState !== "visible") {
+      // Only the window that is in front moves its view: WebHID also hands over what the mouse does while another program
+      // is in front (Issue #2474), and a visible tab beside it is not the one the person is working in. Nor while a drag
+      // of the mouse holds the view (a gizmo, a pick, the brush), a blocking dialog holds the keys or the start page is in
+      // front (Antigravity, round 28); the editor's workspace settings stay open so directions and speed can be tested live (#2257).
+      if (!state || document.visibilityState !== "visible" || !document.hasFocus() || state.controls.enabled === false || spaceMouseHeld()) {
+        axes = SPACE_MOUSE_REST;
         smoothed = SPACE_MOUSE_REST;
         return;
       }
@@ -154,9 +165,10 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
       if (smoothed !== SPACE_MOUSE_REST) frame = requestAnimationFrame(step);
     };
     const onReport = (event: Event) => {
+      if (!document.hasFocus()) return;
       const report = event as HidInputReportEvent;
       axes = readSpaceMouseReport(axes, report.reportId, report.data);
-      way = "hid";
+      setActiveWay("hid");
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(step);
@@ -164,14 +176,23 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
     };
     const attach = async (device: HidDevice) => {
       if (disposed || devices.has(device) || !isSpaceMouse(device)) return;
+      const openingHere = !device.opened;
       try {
-        if (!device.opened) await device.open();
+        if (openingHere) await device.open();
       } catch {
         // Held by another program, or unplugged meanwhile: the next scan tries again.
         return;
       }
-      if (disposed) return;
+      // Gone while it opened: closed again, as the clean-up would have done, unless it was open before.
+      if (disposed) {
+        if (openingHere) void device.close().catch(() => {});
+        return;
+      }
       devices.add(device);
+      // WebHID has the mouse now: the game controller's frame loop has nothing left to read.
+      cancelAnimationFrame(padFrame);
+      padFrame = 0;
+      way = "hid";
       device.addEventListener("inputreport", onReport);
       window.dispatchEvent(new Event(SPACE_MOUSE_WAY_EVENT));
     };
@@ -189,10 +210,17 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
         if (!devices.size) axes = SPACE_MOUSE_REST;
         return;
       }
-      padFrame = requestAnimationFrame(padPoll);
+      // With the mouse on WebHID the loop stops; it starts again when that mouse goes (onDisconnect).
       if (devices.size) return;
+      // Not read while another program is in front (Issue #2474), nor asked for 60 times a second: the loop stops and
+      // the window's focus starts it again (Antigravity, round 28).
+      if (!document.hasFocus()) {
+        axes = SPACE_MOUSE_REST;
+        return;
+      }
+      padFrame = requestAnimationFrame(padPoll);
       axes = readSpaceMouseGamepad(pad.axes);
-      way = "pad";
+      setActiveWay("pad");
       if (!frame && spaceMouseMoving(axes)) {
         last = performance.now();
         frame = requestAnimationFrame(step);
@@ -214,10 +242,20 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
       devices.delete(device);
       axes = SPACE_MOUSE_REST;
       window.dispatchEvent(new Event(SPACE_MOUSE_WAY_EVENT));
+      if (!devices.size) startPads();
     };
     scan();
     hid?.addEventListener("connect", onConnect);
     hid?.addEventListener("disconnect", onDisconnect);
+    // A window that loses the focus lets go of the cap at once, or the view would keep the last position it was held at.
+    const onBlur = () => {
+      axes = SPACE_MOUSE_REST;
+      smoothed = SPACE_MOUSE_REST;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", startPads);
     window.addEventListener(SPACE_MOUSE_EVENT, scan);
     window.addEventListener(SPACE_MOUSE_INVERT_EVENT, onInvert);
     return () => {
@@ -227,6 +265,8 @@ export function useSpaceMouse(threeRef: RefObject<ThreeState | null>) {
       window.removeEventListener("gamepadconnected", startPads);
       hid?.removeEventListener("connect", onConnect);
       hid?.removeEventListener("disconnect", onDisconnect);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", startPads);
       window.removeEventListener(SPACE_MOUSE_EVENT, scan);
       window.removeEventListener(SPACE_MOUSE_INVERT_EVENT, onInvert);
       devices.forEach((device) => {

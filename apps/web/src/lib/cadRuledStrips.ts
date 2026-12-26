@@ -1,6 +1,7 @@
 import type { Mesh, OcctKernel, ShapeHandle, Vec3 } from "occt-wasm";
 import { cadTriangleFaces } from "@/lib/cadFacePick";
 import { cadMeshHasOpenEdges } from "@/lib/cadMeshAccuracy";
+import { isKernelMemoryFault } from "@/lib/kernelFault";
 
 /**
  * Straight strips on the side of an extruded body (#1696).
@@ -373,8 +374,9 @@ export function isoGridTriangles(
   const size = Math.hypot(before[0], before[1], before[2]);
   const gap = Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2]);
   if (!(size > 0) || gap > size * 0.05) return null;
-  points.positions.push(...newPositions);
-  points.normals.push(...newNormals);
+  // Loops, not spreads: a large face overflows the call stack.
+  for (const value of newPositions) points.positions.push(value);
+  for (const value of newNormals) points.normals.push(value);
   return result;
 }
 
@@ -480,7 +482,9 @@ export function tessellateWithRuledStrips(cad: OcctKernel, shape: ShapeHandle, o
         triangulated = "sides" in candidate
           ? ruledStripTriangles(mesh.positions, triangles, candidate.sides)
           : isoGridTriangles(cad, faces[face], mesh.positions, triangles, candidate.corners, added);
-      } catch {
+      } catch (error) {
+        // A kernel whose memory broke reaches the worker, which starts a fresh one (Antigravity).
+        if (isKernelMemoryFault(error)) throw error;
         triangulated = null;
       }
       if (triangulated) replaced.set(face, triangulated);
@@ -491,7 +495,7 @@ export function tessellateWithRuledStrips(cad: OcctKernel, shape: ShapeHandle, o
       if (replaced.has(triangleFaces[triangle])) continue;
       indices.push(mesh.indices[triangle * 3], mesh.indices[triangle * 3 + 1], mesh.indices[triangle * 3 + 2]);
     }
-    for (const triangles of replaced.values()) indices.push(...triangles);
+    for (const triangles of replaced.values()) for (const vertex of triangles) indices.push(vertex);
     // Drop the points inside the changed faces; the grids' new points come after the kernel's.
     const remap = new Int32Array(vertexCount + added.positions.length / 3).fill(-1);
     let kept = 0;

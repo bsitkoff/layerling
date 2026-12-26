@@ -18,7 +18,14 @@ export const SHAPE_LOCK_PATCH_KEYS = new Set([
   "locked",
   "shapeLocked",
   "hidden",
+  // The folder of the object list only orders the list (Discussion #2311).
+  "listFolder",
   "transparent",
+  // A material look is display only, like see-through (Discussion #1529).
+  "finish",
+  // Pinned sizes are display only as well (Discussion #2458).
+  "pinnedSizes",
+  "pinnedSelections",
   "x",
   "z",
   "elevation",
@@ -37,6 +44,42 @@ export function holdsShapeLock(shape: Pick<WorkplaneShape, "shapeLocked" | "grou
   if (!shape) return false;
   if (shape.shapeLocked) return true;
   return Boolean(shape.groupedShapes?.some((part) => holdsShapeLock(part)));
+}
+
+/** The first part inside a group that has its shape locked, depth-first (never `shape` itself). */
+export function firstInnerShapeLocked(shape: WorkplaneShape | null | undefined): WorkplaneShape | null {
+  if (!shape?.groupedShapes?.length) return null;
+  for (const part of shape.groupedShapes) {
+    if (part.shapeLocked) return part;
+    const deeper = firstInnerShapeLocked(part);
+    if (deeper) return deeper;
+  }
+  return null;
+}
+
+/** Removes the shape lock from `shape` and every part nested inside it. */
+export function clearShapeLock(shape: WorkplaneShape): WorkplaneShape {
+  if (!holdsShapeLock(shape)) return shape;
+  return {
+    ...shape,
+    shapeLocked: undefined,
+    ...(shape.groupedShapes ? { groupedShapes: shape.groupedShapes.map(clearShapeLock) } : {}),
+  };
+}
+
+/**
+ * Whether toggling the shape lock on `shapes` (Ctrl+Shift+L or the context menu)
+ * should lock them (`true`) or unlock them across all nested levels (`false`).
+ *
+ * An unlocked group holding a shape-locked part inside unlocks instead of adding
+ * a second outer lock; otherwise the original rule applies: lock when anything
+ * lacks its own `shapeLocked`, unlock when every selected shape already has it.
+ */
+export function shouldLockSelectionShape(
+  shapes: readonly Pick<WorkplaneShape, "shapeLocked" | "groupedShapes">[],
+): boolean {
+  if (shapes.some((shape) => !shape.shapeLocked && holdsShapeLock(shape))) return false;
+  return shapes.some((shape) => !shape.shapeLocked);
 }
 
 /** Nothing may change the body or the size: the part is locked, or holds a part of locked shape. */

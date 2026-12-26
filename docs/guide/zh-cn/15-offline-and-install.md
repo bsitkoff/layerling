@@ -7,6 +7,8 @@ summary: 像普通程序一样启动 layerling，即使没有网络也可以，�
 
 layerling 可以像普通程序一样安装。安装后它会有自己的图标和窗口，没有地址栏。首次访问之后，即使**没有网络**也能启动。你的设计保存在自己的电脑上。值得安装：应用启动更快，因为不必每次都重新加载；它无需联网即可使用，还能减轻服务器负担。你不会有任何损失，layerling 仍会在有新版本时通知你。 这也能保护你的设计：Mac、iPhone 和 iPad 上的 Safari 会清除七天未访问的网站所存储的数据，但不会清除已安装应用的数据。
 
+第一次使用时，layerling 会在后台保存离线副本（约 100 MB）。保存完成后，右下角的卡片会显示 {{ui:offlineReady.title}}。第一次断开网络前请等它出现。
+
 如果你的浏览器支持，起始页上会出现带 {{ui:installHint.install}} 的提示。否则：
 
 - **Chrome 和 Edge：** 点击地址栏右侧的安装图标，或在浏览器菜单中选择“安装为应用”。
@@ -30,6 +32,8 @@ layerling 在多个标签页中打开时，它们会互相照应：如果另一�
 
 在右上角从语言列表中选择语言。旁边的配色方案提供 {{ui:theme.short.system}}（跟随操作系统）、{{ui:theme.short.light}}、{{ui:theme.short.dark}} 和 {{ui:theme.short.graphite}}，一种中性的深灰色。
 
+如果只需要几种语言，列表末尾的{{ui:common.languageChoose}}只保留你勾选的语言；{{ui:common.languageShowAll}}可恢复全部。
+
 ## 自行运行
 
 layerling 是自由软件（AGPL-3.0），可以运行在你自己的电脑或服务器上，例如工坊、俱乐部或学校。有几种方式，见 [GitHub 上的 README](https://github.com/henmedia/layerling/blob/main/README.zh-cn.md#快速上手)：
@@ -39,6 +43,15 @@ layerling 是自由软件（AGPL-3.0），可以运行在你自己的电脑或�
 - **静态导出：** 结果是普通文件，任何 Web 服务器都能提供。它们应位于地址根目录（`https://layerling.example.com/` 或 `http://192.168.0.5:8080/`），不能放在子文件夹中，也不能从磁盘直接打开；具体步骤见 README。如果 `index.html` 旁边有可写文件夹 `store`，并且服务器装有 PHP，它还会成为设计的共享存储。
 
 用于 AI 助手的 MCP 桥接只存在于开发服务器中，或存在于你自己托管并开启了它的副本中，见[用 AI 构建](chapter:ai-with-mcp)。
+
+## 在学校和课堂中使用 layerling
+
+layerling 无需账户，也无需注册，班级可以直接在浏览器或已安装的离线应用中立刻开始上课。内置班级代码、学生登录或教程完成清单并非 layerling 的设计目标，但它的设置和服务器选项足以覆盖常见的课堂环境：
+
+- **熟悉的操作与精简的工具栏：** {{ui:workspace.classicLook}} 会设置与 Tinkercad 相同的白色工作平面、毫米网格、边线和顶部光照，{{ui:workspace.selectBeforeMoving}} 则能防止误拖动。对于低年级班级，{{ui:workspace.simpleMode}}（以 `?mode=simple` 结尾的链接，或在服务器上设置 `LAYERLING_SIMPLE_MODE=always`）会把功能区和形状库精简为核心工具、放大按钮，并移除起始页上的外部链接。在自托管服务器上，`LAYERLING_EDITOR_PROFILE` 还能按班级定制功能区中的具体工具和默认值。
+- **起步设计与课堂说明：** `.lyl` 文件不仅包含 3D 实体及其历史记录，还能携带固定在工作平面或零件上的[备注](chapter:measuring-and-notes)，以及[{{ui:editor.attachments}}](chapter:files-and-saving)（`.md`、`.txt`、图片或 PDF 格式的练习单）。你可以把做到一半的起步 `.lyl` 文件发给学生打开，或者放进共享服务器文件夹，让学生选择 {{ui:dashboard.openCopy}}，这样每个人都在自己的副本中操作而不会改动模板。
+- **校园网或服务器上的集中存储：** 在浏览器存储会重置或学生经常换座位的机房公用电脑上，使用 `LAYERLING_SHARED_PROJECTS_DIR` 和 `LAYERLING_NEW_DESIGNS_ON_SERVER=always` 运行 layerling（见 [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)），让 {{ui:dashboard.newOnServer}} 保持锁定开启，使每个设计都作为 `.lyl` 文件保存在服务器上。
+- **按学生分设文件夹与教师审阅：** 在受信任的教室局域网中，共享服务器文件夹下按班级或学生建立子文件夹后，有人需要帮助时，教师可以直接从起始页打开任意设计。如果希望学生登录并只看到自己的文件，可在 layerling 前面部署带身份验证的反向代理（HTTP Basic Auth 或学校单点登录，如 Authelia、oauth2-proxy 或 Cloudflare Access）并设置 `LAYERLING_USER_HEADER`：每位学生都会拥有隔离的 `.users/<user>/` 文件夹，而教师可以在服务器目录中查看、拷入或打开任意 `.users/<user>/*.lyl` 文件。
 
 ## 帮助与反馈
 

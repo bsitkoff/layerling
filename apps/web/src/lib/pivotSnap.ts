@@ -1,4 +1,6 @@
-import { planarFaceCentroid, planarFaceTriangles, type PivotPoint } from "@/lib/rotationPivot";
+import { cornerTriangles } from "@/lib/cornerTriangles";
+import { facetOfCurvedSurface } from "@/lib/protractor";
+import { planarFaceCentroidOf, planarFaceTriangles, type PivotPoint } from "@/lib/rotationPivot";
 import { roundFaceTriangles } from "@/lib/roundFaceAxis";
 
 /** Facets of one smooth surface turn less than this against their neighbour. */
@@ -18,8 +20,13 @@ export function pivotSnapCentre(positions: ArrayLike<number>, hitTriangle: numbe
   const round = roundFaceTriangles(positions, hitTriangle);
   if (round) return { ...round.axis.point };
   const flat = planarFaceTriangles(positions, hitTriangle);
-  if (flat && flat.triangles.length >= 2) return planarFaceCentroid(positions, hitTriangle);
-  return surfaceTip(positions, hitTriangle);
+  // The face found is used as it is: planarFaceCentroid searched the whole mesh for it a second time (Antigravity round 33).
+  if (flat && flat.triangles.length >= 2) return planarFaceCentroidOf(positions, flat);
+  // A face of one triangle may be the side of a pointed surface whose facets meet in a tip; else it has its middle, as
+  // long as no neighbour bends gently away from it (#2173).
+  const tip = surfaceTip(positions, hitTriangle);
+  if (tip || !flat || facetOfCurvedSurface(positions, flat.triangles)) return tip;
+  return planarFaceCentroidOf(positions, flat);
 }
 
 /**
@@ -63,20 +70,7 @@ function surfaceTip(positions: ArrayLike<number>, hitTriangle: number): PivotPoi
   extent = Math.max(extent, high[0] - low[0], high[1] - low[1], high[2] - low[2]);
   // Corners closer than this count as one; the mesh stores float32 positions.
   const weld = extent * 1e-6;
-  const cornerKey = (triangle: number, corner: number) => {
-    const o = triangle * 9 + corner * 3;
-    return `${Math.round(positions[o] / weld)},${Math.round(positions[o + 1] / weld)},${Math.round(positions[o + 2] / weld)}`;
-  };
-  const trianglesAtCorner = new Map<string, number[]>();
-  for (let triangle = 0; triangle < triangleCount; triangle += 1) {
-    if (!usable[triangle]) continue;
-    for (let corner = 0; corner < 3; corner += 1) {
-      const key = cornerKey(triangle, corner);
-      const list = trianglesAtCorner.get(key);
-      if (list) list.push(triangle);
-      else trianglesAtCorner.set(key, [triangle]);
-    }
-  }
+  const { cornerId, start, around } = cornerTriangles(positions, triangleCount, weld, (triangle) => usable[triangle] === 1);
   const dot = (a: number, b: number) =>
     normals[a * 3] * normals[b * 3] + normals[a * 3 + 1] * normals[b * 3 + 1] + normals[a * 3 + 2] * normals[b * 3 + 2];
 
@@ -85,18 +79,20 @@ function surfaceTip(positions: ArrayLike<number>, hitTriangle: number): PivotPoi
   while (queue.length) {
     const triangle = queue.pop() as number;
     for (let corner = 0; corner < 3; corner += 1) {
-      trianglesAtCorner.get(cornerKey(triangle, corner))?.forEach((other) => {
-        if (surface.has(other) || dot(other, triangle) < SMOOTH_TURN) return;
+      const id = cornerId[triangle * 3 + corner];
+      for (let at = start[id]; at < start[id + 1]; at += 1) {
+        const other = around[at];
+        if (surface.has(other) || dot(other, triangle) < SMOOTH_TURN) continue;
         surface.add(other);
         queue.push(other);
-      });
+      }
     }
   }
 
-  const shared = new Map<string, { count: number; triangle: number; corner: number }>();
+  const shared = new Map<number, { count: number; triangle: number; corner: number }>();
   surface.forEach((triangle) => {
     for (let corner = 0; corner < 3; corner += 1) {
-      const key = cornerKey(triangle, corner);
+      const key = cornerId[triangle * 3 + corner];
       const entry = shared.get(key);
       if (entry) entry.count += 1;
       else shared.set(key, { count: 1, triangle, corner });

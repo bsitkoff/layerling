@@ -7,6 +7,8 @@ summary: Abrir layerling como un programa normal, incluso sin red, y cómo hacer
 
 layerling se puede instalar como un programa normal. Así tiene su propio icono y su propia ventana, sin barra de direcciones. Después de la primera visita, se abre incluso **sin internet**. Tus diseños se quedan en tu ordenador. Merece la pena instalarlo: la aplicación arranca más rápido, porque no tiene que volver a cargarse cada vez, funciona sin internet y le ahorra trabajo al servidor. No pierdes nada, porque layerling te sigue avisando cuando sale una versión nueva. Eso también protege tus diseños: Safari en el Mac, el iPhone y el iPad borra los datos guardados de un sitio web que no se ha visitado en siete días, pero no los de una aplicación instalada.
 
+La primera vez, layerling guarda su copia para trabajar sin conexión (unos 100 MB) en segundo plano. En cuanto está completa, una tarjeta abajo a la derecha dice {{ui:offlineReady.title}}. Espérala antes de desconectarte por primera vez.
+
 Si tu navegador lo permite, en la página de inicio aparece un aviso con {{ui:installHint.install}}. Si no:
 
 - **Chrome y Edge:** Haz clic en el icono de instalar que hay a la derecha de la barra de direcciones, o elige «Instalar como aplicación» en el menú del navegador.
@@ -30,6 +32,8 @@ Cuando layerling está abierto en varias pestañas, se vigilan unas a otras: si 
 
 El idioma se elige arriba a la derecha, en la lista de idiomas. El tema, a su lado, ofrece {{ui:theme.short.system}} (sigue al sistema operativo), {{ui:theme.short.light}}, {{ui:theme.short.dark}} y {{ui:theme.short.graphite}}, un gris oscuro neutro.
 
+Si solo necesitas unos pocos, {{ui:common.languageChoose}} al final de la lista deja solo los que marques; {{ui:common.languageShowAll}} los devuelve todos.
+
 ## Alojarlo tú mismo
 
 layerling es software libre (AGPL-3.0) y puedes hacerlo funcionar en tu propio ordenador o servidor, por ejemplo en un taller, una asociación o un colegio. Hay varias formas, que se describen en el [README de GitHub](https://github.com/henmedia/layerling/blob/main/README.es.md#primeros-pasos):
@@ -39,6 +43,15 @@ layerling es software libre (AGPL-3.0) y puedes hacerlo funcionar en tu propio o
 - **Exportación estática:** El resultado son archivos normales que cualquier servidor web puede servir. Tienen que ir en la raíz de una dirección (`https://layerling.example.com/` o `http://192.168.0.5:8080/`), no en una subcarpeta ni abiertos desde el disco; el README explica los pasos. Con una carpeta `store` con permiso de escritura junto a `index.html` y PHP en el servidor, se convierte además en el almacenamiento compartido de los diseños.
 
 El puente MCP para asistentes de IA solo existe en el servidor de desarrollo o en una copia que alojes tú mismo y que lo active: consulta [Construir con una IA](chapter:ai-with-mcp).
+
+## Usar layerling en colegios y clases
+
+layerling no necesita cuenta ni registro, así que una clase puede empezar de inmediato en el navegador o en la aplicación instalada sin conexión. Los códigos de clase integrados, los inicios de sesión de alumnos o las listas de seguimiento de tutoriales no forman parte de layerling a propósito, pero sus ajustes y opciones de servidor cubren las configuraciones habituales de un aula:
+
+- **Controles familiares y una barra de herramientas despejada:** {{ui:workspace.classicLook}} configura el plano de trabajo blanco, la cuadrícula milimétrica, las líneas de arista y la luz superior conocidos de Tinkercad, y {{ui:workspace.selectBeforeMoving}} evita arrastres accidentales. Para cursos más jóvenes, {{ui:workspace.simpleMode}} (un enlace terminado en `?mode=simple`, o `LAYERLING_SIMPLE_MODE=always` en un servidor) reduce la cinta y la biblioteca de formas a las herramientas esenciales, agranda los botones y quita los enlaces externos de la página de inicio. En un servidor propio, `LAYERLING_EDITOR_PROFILE` permite adaptar herramientas concretas de la cinta y valores predeterminados para cada clase.
+- **Diseños de partida e instrucciones de la práctica:** Un archivo `.lyl` no solo lleva los cuerpos 3D y su historial, sino también [notas](chapter:measuring-and-notes) fijadas en el plano de trabajo o en las piezas y [{{ui:editor.attachments}}](chapter:files-and-saving) (fichas de trabajo en `.md`, `.txt`, imágenes o PDF). Entrega un archivo `.lyl` inicial a medio hacer para que el alumnado lo abra, o déjalo en una carpeta compartida del servidor donde elijan {{ui:dashboard.openCopy}} para que cada estudiante trabaje en su propia copia sin alterar la plantilla.
+- **Almacenamiento central en la red o el servidor del centro:** En ordenadores compartidos del aula donde se borran los datos del navegador o el alumnado cambia de puesto, ejecuta layerling con `LAYERLING_SHARED_PROJECTS_DIR` y `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (consulta [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)) para que {{ui:dashboard.newOnServer}} quede fijo activado y cada diseño se guarde como archivo `.lyl` en el servidor.
+- **Carpetas separadas por estudiante y revisión docente:** En una red local de aula de confianza, las subcarpetas por grupo o estudiante dentro de la carpeta compartida del servidor permiten al docente abrir cualquier diseño directamente desde la página de inicio cuando alguien necesita ayuda. Donde cada estudiante deba iniciar sesión y ver únicamente sus propios archivos, coloca delante de layerling un proxy inverso con autenticación (HTTP Basic Auth o el inicio de sesión único del centro, como Authelia, oauth2-proxy o Cloudflare Access) y define `LAYERLING_USER_HEADER`: cada estudiante obtiene una carpeta aislada `.users/<user>/`, mientras que el profesorado puede revisar, copiar archivos en ella o abrir cualquier `.users/<user>/*.lyl` desde el directorio del servidor.
 
 ## Ayuda y comentarios
 

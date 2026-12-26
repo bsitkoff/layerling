@@ -1,0 +1,468 @@
+---
+title: 常见问题
+summary: 对大家问得最多的问题给出简短回答，涉及保存、大型模型、圆角、AI 和打印，每个回答都指向详细说明。
+contents: questions
+---
+
+每个回答都很简短，末尾指出本指南中详细说明它的位置。顶部的搜索框可以用问题中的任意词找到它。
+
+## 保存与备份
+
+### 我的设计保存在哪里？有云端吗？
+
+保存在你自己电脑的浏览器里。没有账户，也没有云端，不会上传任何内容；每次更改都会自动保存。在自己的服务器上运行 layerling 的人，还可以把设计保存在服务器上的共享文件夹里。
+
+更多：[设计保存在哪里](chapter:files-and-saving#where-your-designs-live)
+
+### 我的设计不见了。怎么回事？
+
+设计只存在于一台电脑上的一个浏览器里。如果浏览器中该页面的数据被清除，设计就没有了；在另一个浏览器或另一台电脑上也看不到它们。Mac、iPhone 和 iPad 上的 Safari 会在七天未访问页面后删除其数据，除非 layerling 已安装为应用。如果你有备份，起始页上的 {{ui:dashboard.restoreBackup}} 可以把设计连同文件夹和图片一起找回来。 如果设计的卡片还在，但内容已经不见了，layerling 不会把它作为空白设计打开，这样就不会有空白内容覆盖保存；请用 {{ui:dashboard.restoreBackup}} 或 {{ui:backups.title}} 找回。如果有设计丢失了内容，{{ui:dashboard.backupAll}} 会在备份前列出它们，备份文件夹保持不变，这样仍包含它们的较早备份不会被覆盖。
+
+更多：[你的设计，你的备份](chapter:files-and-saving#your-designs-your-backup)
+
+### 怎样备份所有内容，还能自动备份到文件夹？
+
+起始页上的 {{ui:dashboard.backupAll}} 会把所有设计打包成一个 ZIP 文件。此外，layerling 会自动保留每个设计的早期版本；在 Chrome 和 Edge 中，它还能把每个版本作为 .lyl 文件写入你选择的文件夹。保留在浏览器里的版本会随浏览器数据一起消失，所以它们不能代替 ZIP 或文件夹。
+
+更多：[早期版本](chapter:files-and-saving#earlier-versions)
+
+### 在 iPhone 或 iPad 上如何把备份存到文件夹？
+
+在 iPhone 和 iPad 上，{{ui:dashboard.backupAll}} 会把 ZIP 文件交给共享菜单。在那里选择“存储到‘文件’”和一个文件夹，例如 iPad 上或 iCloud 云盘中。如果打包时间较长，需要轻点消息中的 {{ui:status.backupShareNow}} 才会打开菜单，因为 Safari 要求一次新的轻点。如果没有存储就关闭了菜单，消息会提供 {{ui:status.saveAsDownload}}。作为下载时，Safari 会问是否“在 layerling.com 上”下载该文件，意思是从 layerling.com 下载。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### 在 iPad 上，layerling 里看不到 Dropbox 的文件，怎么办？
+
+layerling 只能看到“文件”App 显示的内容，因为 iPad 上的文件窗口是系统的窗口。如果 Dropbox App 里有，而“文件”里缺少文件夹或文件，请在 iPad 上打开 Dropbox，进入 Account → Settings → Files，选择“Convert all to classic integration”。然后打开“文件”，再看一次 Dropbox。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### 备份 ZIP 需要保留哪些？
+
+{{ui:dashboard.backupAll}} 生成的每个 ZIP 都包含此浏览器当时的全部设计，连同文件夹和你的自定义形状，所以只用最新的一个就能恢复一切。较旧的 ZIP 只在需要找回之后删除的设计或某个设计的较早状态时才用得上。保留最近几个，再每月留一个，就足够了。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### 怎样把设计带到另一台电脑或另一个浏览器？
+
+在导出窗口中把它保存为 .lyl 文件，然后在另一台电脑的起始页打开该文件。要一次带走所有设计，在这边使用 {{ui:dashboard.backupAll}}，在那边使用 {{ui:dashboard.restoreBackup}}；已经存在的设计不会重复添加。如果备份中有某个已有设计的更新版本，会询问你：{{ui:backupDiffers.replace}}或{{ui:backupDiffers.copy}}。这样两台电脑可以保持一致：在一台上{{ui:dashboard.backupAll}}，在另一台上{{ui:dashboard.restoreBackup}}。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### 清除浏览器数据会怎样？
+
+保存在该浏览器里的设计会被删除，layerling 保存在那里的早期版本也一样。用 {{ui:dashboard.backupAll}} 生成的 ZIP、你的 .lyl 文件以及硬盘上的备份文件夹不受影响。请先备份，再清除。
+
+更多：[你的设计，你的备份](chapter:files-and-saving#your-designs-your-backup)
+
+### 我的设置在新设计中没有保留，怎么办？
+
+设置窗口中的更改只作用于当前打开的设计。要让每个新设计以及你打开的每个 STL 或 3MF 文件都以这些设置开始，请点击设置窗口底部的{{ui:workspace.makeDefault}}，按钮随后会显示{{ui:workspace.defaultSaved}}。形状属性中的{{ui:inspector.saveDefaults}}只保存该类形状的尺寸、设置和颜色。.lyl 文件带有自己的设置；{{ui:workspace.useMyDefault}}可把你的设置应用到这样的设计上。在 layerling.com 上，默认设置保存在浏览器存储中，因此清除浏览器数据（包括关闭时自动清除）会将其删除。
+
+更多：[设置窗口](chapter:view-and-workplane#the-settings-window)
+
+### 怎样在其他设计中重复使用零件？
+
+需要放进很多设计里的零件，请保存到{{ui:myShapes.title}}：选中它，打开形状库，点击{{ui:myShapes.saveSelection}}。之后在任何设计中点击或拖动即可放入。如果想让所选零件成为一个独立的设计，以它为起点做新的东西，请使用{{ui:newFromSelection.command}}；当前打开的设计保持不变。
+
+更多：[自定义形状](chapter:shapes#custom-shapes), [从所选内容新建设计](chapter:shapes#new-design-from-selection)
+
+### 怎样回到之前的状态？
+
+撤销会一步一步地后退。历史记录视图用滑块显示每一步，不会改动设计，还能从任意一步生成一个新设计。如果想要今天早些时候或上周的状态，可以在早期版本列表中把旧版本作为新设计打开，当前设计保持原样。
+
+更多：[回看：历史记录视图](chapter:select-and-arrange#looking-back-the-history-view)和[早期版本](chapter:files-and-saving#earlier-versions)
+
+### STL 和 3MF 能直接存进我的项目文件夹吗？又怎样改回下载？
+
+在 Chrome 和 Edge 中，一个设计第一次导出时会询问保存位置，之后的导出会直接写入同一个文件，不再询问。Firefox 和 Safari 总是下载。如果你希望每次都下载，请在设置中打开 {{ui:workspace.stlAsDownload}}。
+
+更多：[导出](chapter:files-and-saving#exporting)
+
+### 保存对话框关掉了，却没有文件。为什么？
+
+对于无法使用的对话框，浏览器报告的结果和你取消对话框时一样；被杀毒软件拦截的文件同样无法写入。这时顶部的提示会提供 {{ui:status.saveAsDownload}}，它把文件放进你的下载内容。要彻底跳过对话框，请在设置中打开 {{ui:workspace.lylAsDownload}} 和 {{ui:workspace.stlAsDownload}}。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+## 安装与更新
+
+### 有可以下载的应用吗？
+
+layerling 从浏览器中安装：安装后它有自己的图标和窗口，没有网络也能启动。没有需要下载的安装程序，也不会有适用于 Windows、macOS、iOS、iPadOS、Linux 或其他任何系统的安装程序：浏览器版本已经几乎能在所有平台上运行，为每个系统制作的版本每次更新都要重新构建，还要花钱，而且 Apple 设备的应用只能在 Apple 设备上构建。这样的版本在性能、安全或其他方面都不会带来任何好处，反而恰恰相反：它们只会带来额外的负担，因为每个版本都得自带一个网页服务器。正版只在 layerling.com。**不要从任何其他网站下载或运行任何系统的“layerling”安装程序：** 它并非来自 layerling，可能含有恶意软件。为了安全，请始终只从 layerling.com 获取 layerling。如果要运行自己的副本，有 Windows 快速开始方式和 Docker 映像。
+
+更多：[安装为应用](chapter:offline-and-install#installing-as-an-app)和[自行运行](chapter:offline-and-install#running-it-yourself)
+
+### layerling 没有网络能用吗？
+
+能。首次访问之后，没有网络也能启动，最好安装为应用。只有一样东西要到第一次需要时才加载：首次导出 STEP 时用到的 CAD 内核，约 22 MB。
+
+更多：[安装为应用](chapter:offline-and-install#installing-as-an-app)
+
+### 怎样获得更新？
+
+更新会自动到来。打开着的页面会发现新版本，并显示一张列出新内容的卡片；{{ui:newVersion.reload}} 会先保存当前打开的设计，然后加载新版本。起始页也会显示有更新的版本。
+
+更多：[更新](chapter:offline-and-install#updates)
+
+### 支持哪些浏览器和平板电脑？
+
+电脑、平板电脑或手机上的 Chrome、Edge、Firefox 和 Safari；3D 视图需要 WebGL。有几件事只有 Chrome 和 Edge 能做：写入你自己的文件和文件夹、备份文件夹，以及双击打开 .lyl 文件。在平板电脑上，手指的作用相当于鼠标左键。 Brave 也可以写入你自己的文件和备份文件夹：打开 `brave://flags`，把 **File System Access API** 设为 Enabled，然后重启 Brave；它在 Brave 中默认是关闭的。
+
+更多：[手指与触控笔](chapter:tablet-and-touch#fingers-and-a-stylus)
+
+### 为什么我的视图栏排成两列？
+
+因为 3D 视图的高度放不下一列；排成两列后，没有按钮会落到下边缘之外。控件越大（{{ui:workspace.toolbarSize}}）需要的高度越多：排成一列时，中号控件需要约 1030 px 高的浏览器窗口，大号控件约 1430 px。打开 {{ui:workspace.measureBar}} 后，视图栏少三个按钮，中号控件从约 920 px、大号控件从约 1270 px 起就保持一列。
+
+更多：[视图栏](chapter:view-and-workplane#the-view-bar)
+
+### 我的 3D 鼠标无法识别，或者旋转方向反了，怎么办？
+
+在 Chrome 或 Edge 中打开设置，在 {{ui:workspace.controls}} 下点击 {{ui:workspace.spaceMouseConnect}} 并选择设备；只需做一次。有些 3D 鼠标浏览器也会当作游戏手柄找到：这时只要一动球帽，layerling 就会使用它，无需点击该按钮。方向反了，就在按钮下方勾选；两种方式的勾选分开保存。鼠标上的附加按键不会被使用。
+
+更多：[移动视图](chapter:view-and-workplane#moving-around)
+
+### 点击视图立方体的顶面，整个设计都转了一圈，为什么？
+
+顶面总是把视图转到打印板正面朝下的方向。如果你之前是从后面或侧面看的，设计就会为此转过来。要让视图保持当前的旋转，请打开设置，在{{ui:workspace.appearance}}下开启{{ui:workspace.viewCubeKeepsTurn}}：之后顶面和底面以及 [[5]] 和 [[6]] 键会正对下方或上方，并保留旋转，取整到最近的四分之一圈。
+
+更多： [外观：视图](chapter:view-and-workplane#appearance-the-view)
+
+## AI
+
+### 设置 AI 最简单的方法是什么？
+
+把地址 `https://github.com/henmedia/layerling` 交给一个能在你电脑上工作的 AI，请它帮你设置 layerling 及其 MCP 服务器。它需要这样的程序：Claude 应用的 Code 标签页、Claude Code、Codex、Antigravity 或 Grok Build。针对 Windows 和 Mac，指南里还有逐步说明。
+
+更多：[新手分步指南](chapter:ai-with-mcp#step-by-step-for-beginners)
+
+### 为什么 AI 连不上 layerling.com？
+
+AI 与编辑器之间的桥接只存在于运行在你自己电脑上的 layerling 副本中。在 layerling.com 上它始终是关闭的，而浏览器里的聊天无法安装任何东西。所以 AI 需要一个在本地启动的 layerling，以及一个支持 MCP 的程序。
+
+更多：[设置](chapter:ai-with-mcp#setting-up)
+
+### 安装好的应用算是本地副本吗？
+
+如果是从 layerling.com 安装的，就不算：它仍然是在独立窗口里运行的 layerling.com，即使没有网络也能启动。本地副本会在你的电脑上运行一个小型服务器，AI 通过它用 MCP 与编辑器通信；网页应用没有这样的服务器。快速安装完成后，你自己的副本运行在 `http://127.0.0.1:3000/`。
+
+更多：[设置](chapter:ai-with-mcp#setting-up)
+
+### 哪种 AI 可以用？要花多少钱？
+
+任何支持 MCP 的程序都可以；指南介绍了 Claude、Codex、Antigravity 和 Grok Build。网页或手机应用里的聊天无法连接 layerling，因为它无法在你的电脑上启动任何程序。layerling 本身不收费。AI 收多少钱由它的提供商决定：例如，Claude 应用的 Code 标签页属于 Claude 的付费套餐。
+
+更多：[设置](chapter:ai-with-mcp#setting-up)
+
+### Gemini CLI 不能用了，怎么办？
+
+自 2026 年 6 月起，Google 不再允许个人账号使用 Gemini CLI。请改用 Google Antigravity，即它的应用程序或命令行工具 `agy`：它会在项目文件夹里自动找到 layerling 技能，MCP 服务器则写入它的全局配置。
+
+更多：[Antigravity](chapter:ai-with-mcp#antigravity)
+
+### 我自己的副本怎么更新？
+
+如果你用快捷方式“Start layerling”启动它，它每次启动时都会先获取最新版本，MCP 服务器也一并更新。如果它是以别的方式启动的，例如由 AI 用 `npm run dev` 启动，它就保持原样：以后改用快捷方式启动，或者请 AI 更新 layerling（`git pull` 和 `npm install`）并重新启动。之后也请重启 AI 客户端，让它看到新工具。 如果 layerling 仍在运行，快捷方式只会再次打开它：请先关闭“layerling server”窗口。快捷方式打开的窗口会说明是否已更新，或为何跳过了更新，例如因为文件夹中的文件被改动过。如果想保持当前版本、不再更新，请在 layerling 文件夹中新建一个名为 no-update.txt 的空文件；删除它即可恢复更新。 你不需要发布说明里的 zip 文件。
+
+更多：[设置](chapter:ai-with-mcp#setting-up)
+
+### 哪些数据会发给 AI 提供商？
+
+AI 读取的内容：当前打开的设计中的物体，以及它拍摄的视图图片。这些会像你在 AI 程序里输入的其他内容一样发给该程序的提供商。桥接本身运行在你的电脑上，不使用 AI 时，没有任何内容离开你的电脑。
+
+更多：[AI 能做什么](chapter:ai-with-mcp#what-the-ai-can-do)
+
+## 内存、速度与历史记录
+
+### 为什么 layerling 处理我的 STL 时变慢？
+
+STL 是由三角形组成的网格，非常大的网格会让编辑器变慢、占用大量内存，保存也会变慢。导入后，如果单个网格达到 400,000 个三角形，或整个设计达到 100 万个，layerling 会提示你。请先简化网格，只导入需要的部件，或者用 layerling 自带的形状来搭建部件。
+
+更多：[大型网格](chapter:files-and-saving#large-meshes)
+
+### 为什么我的历史记录里少了一些步骤？
+
+有两件事会缩短它。设置 {{ui:workspace.savedHistory}} 在你不更改时为每个设计保留 100 步，更早的步骤会被丢弃。另外，当设计太大、无法连同全部历史记录一起保存时，layerling 会只带一半步骤保存，再不行就再减一半，并告诉你。设计本身总是完整保存。
+
+更多：[保存的历史记录](chapter:view-and-workplane#saved-history)
+
+### 浏览器的存储空间满了怎么办？
+
+不要关闭或重新加载标签页：最新的更改只存在于那里。先通过导出为 .lyl 保留一份副本。然后腾出空间：在历史记录视图中删除步骤，移除不再需要的设计，或者先备份再删除它们。
+
+更多：[你的设计，你的备份](chapter:files-and-saving#your-designs-your-backup)
+
+### 存储空间几乎是空的，设计却保存不了，怎么办？
+
+这说明浏览器为 layerling.com 保留的存储已经损坏：即使还有空间，它也会拒绝每一次写入，删除设计或更新都无济于事。先保住你的设计：当前这个通过导出为 .lyl，其他的用开始页上的 {{ui:dashboard.backupAll}}。然后在浏览器设置中删除 layerling.com 的网站数据（Chrome 中在 `chrome://settings/content/all`；已安装的应用也包括在内），重新打开 layerling，再用 {{ui:dashboard.restoreBackup}} 把一切找回来。如果提示再次出现，请检查磁盘上还剩多少可用空间。 红色提示可以用右上角的箭头收起为一条小窄带，并可拖动标题栏移动。
+
+更多：[你的设计，你的备份](chapter:files-and-saving#your-designs-your-backup)
+
+### 一个设计最大能有多大？
+
+没有统一的数字，取决于设计存放在哪里。在浏览器中，上限由浏览器决定，而不是 layerling：Chrome 和 Edge 允许一个网站使用最多 60 % 的磁盘空间，通常所有设计加起来有好几个 GB。单个设计（.lyl 或整体保存）压缩后最大 512 MB，解压后最大 1 GB，单个导入网格最多约 330 万个三角形。在自己的服务器上使用服务器存储时，每个设计同样为 512 MB。设计变大的主要原因通常是历史记录，因为每一步都保留自己的网格。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### 我的设计太大，无法保存。怎么办？
+
+它的历史记录和网格加起来占用的空间太大。在这样提示之前，layerling 已经尝试过用更少的历史步骤保存。请在历史记录视图中删除历史记录，简化占用最大的导入网格，或者保存一个只含当前状态的 .lyl。编辑器里的红色提示带有 {{ui:historyView.delete}} 按钮，因此不必为此打开历史记录视图。如果消息说某一个对象太大，那就是单个网格或一个导入的文件超出了项目文件所能容纳的大小：这时碍事的不是历史记录，只有简化该网格或移除该对象才有用。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)和[简化导入的网格](chapter:files-and-saving#simplifying-an-imported-mesh)
+
+### 浏览器内存不足。有什么办法？
+
+这种情况出现在含数百万个三角形的网格上，其中某一步需要的内存超过了一个浏览器标签页所能分到的量。用 {{ui:editor.tool.simplify}} 减少导入网格的三角形，关闭其他标签页，然后再试一次。如果问题发生在保存时，缩短历史记录也有帮助。编辑器里的红色提示为此提供了 {{ui:historyView.delete}}。
+
+更多：[大型网格](chapter:files-and-saving#large-meshes)
+
+### 某个设计打开得很慢或根本打不开。我能做什么？
+
+多半是它的撤销步骤历史记录变得非常大了。起始页上该设计菜单中的 {{ui:dashboard.openWithoutHistory}} 只读取当前状态；它会永久删除较早的步骤，所以如果你想保留它们，请先备份该设计。备份中的早期版本会作为新设计打开。
+
+更多：[备份与转交](chapter:files-and-saving#backing-up-and-passing-on)
+
+### layerling 卡顿。哪些设置有帮助？
+
+设置中的 {{ui:workspace.fastMode}} 会关闭阴影、所有实体上的边线和相机惯性，并且只按屏幕分辨率绘制视图。检查浏览器是否使用了显卡：`chrome://gpu` 或 `edge://gpu` 页面上，WebGL 旁边应显示“Hardware accelerated”。大型导入网格是另一个常见原因。
+
+更多：[layerling 卡顿的时候](chapter:view-and-workplane#when-layerling-feels-slow)
+
+### 编辑器停住不动或计算很久。是等待还是重新加载？
+
+先等一等。切割、分组和边缘处理在后台计算，运行期间会显示 {{ui:status.computing}}；抽壳之类的耗时任务会自行停止并给出提示，不做任何更改。如果 CAD 内核不得不重新启动，提示会说明这一点，无需重新加载。重新加载是安全的，因为每次更改都会自动保存，只有一个例外：当红色提示 {{ui:notice.designNotSavedTitle}} 显示时，请先导出一个 .lyl。
+
+更多：[layerling 卡顿的时候](chapter:view-and-workplane#when-layerling-feels-slow)
+
+### 3D 视图一直空白，或提示它无法启动。怎么办？
+
+浏览器无法启动负责绘制 3D 视图的 WebGL。原因在浏览器或显卡驱动，而不在你的设计，你保存的设计也不会被删除。关闭其他含有 3D 内容的标签页并重启浏览器，开启硬件加速；如果某项隐私设置或扩展阻止了 WebGL，请允许它；并更新浏览器和显卡驱动。换一个浏览器试试是一种快速的检验方法。
+
+更多：[layerling 卡顿的时候](chapter:view-and-workplane#when-layerling-feels-slow)
+
+## 导入的模型
+
+### “简化网格”还是“转为精确实体”：该选哪个？
+
+{{ui:editor.tool.simplify}} 保留一部分三角形，让沉重的模型变轻；它仍然是网格。{{ui:editor.tool.makeExact}} 把由平面、圆柱、圆锥和球面组成的模型重建为真正的 CAD 实体，这样圆角和倒角能沿着干净的边走，导出的 STEP 也带有真正的面。它最多处理 400,000 个三角形；人偶或扫描件仍然是网格。对于大型技术零件：先打开 {{ui:simplify.keepEdges}} 进行简化，再转为精确实体。
+
+更多：[简化导入的网格](chapter:files-and-saving#simplifying-an-imported-mesh)和[将导入的网格转为精确实体](chapter:files-and-saving#making-an-imported-mesh-exact)
+
+### 为什么切割会失败？为什么提示我的网格“不是封闭的”？
+
+只有表面封闭的实体才能被切割。如果导入的网格有缝隙，layerling 会指出是哪个部件以及开放边的数量，并将它排除在外。小孔它会自行补上；较大的孔必须在制作该模型的程序或网格修复工具中修复。打印检查会显示哪个实体是开放的。
+
+更多：[检查打印](chapter:printing#checking-the-print)
+
+### 怎样正确导入 SVG？
+
+SVG 导入后是一个高 4 mm 的草图实体，它的点可以在草图模式中修改。导入前请在导入窗口中输入以毫米为单位的宽度；不填数字则保持它自身的尺寸。自相交的轮廓无法成为实体，会被略过并计数：请在绘图程序中合并重叠的部分并闭合轮廓，然后重新导入。如果轮廓无法构建成精确实体，SVG 会以网格形式导入，编辑器会提示：网格没有填充设置，也没有 {{ui:nameTag.makeLayers}}。
+
+更多：[导入](chapter:files-and-saving#importing)
+
+### 如何获得多色 SVG 的轮廓或剪影？
+
+多色 SVG 导入后每种颜色是一个实体，所以无法一次为所有实体设置填充。选中它的所有部分，点击视图栏中的 {{ui:camera.sketchFromOutline}}：从上方看到的整体轮廓会成为一个新草图，{{ui:sketch.finishSketch}} 将它变成实体。在它的属性中，{{ui:prop.sketchSilhouette}} 去掉孔，{{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} 把它变成外轮廓线。彩色部分保持不变。
+
+更多：[导入](chapter:files-and-saving#importing)
+
+### 怎样把导入的空心模型变成实心？
+
+带壁厚、内部为空导出的模型由两层表面组成：外壳和内壳。选中模型，点击 {{ui:inspector.separateParts}}（右键菜单里也有）：内壳就会变成一个独立的实体。选中它并删除，外壳就作为实心实体保留下来。不需要做切割。
+
+更多：[分离部件](chapter:solids-and-holes#separating-parts)
+
+## 圆角与倒角
+
+### 如何把盒子或平板的角做成圆角？
+
+做新零件时，从{{ui:library.section.basic}}中选{{ui:shape.roundedBox}}，而不是{{ui:shape.box}}。在它的属性里用{{ui:prop.cornerFillet}}，或拖动模型上的圆点，设定四个竖直角的半径；改变尺寸时它们仍保持圆形。{{ui:prop.topBottomFillet}}还会把顶部和底部的边做成圆角；做平板时保持为 0。对于已有的实体，选中它，点击{{ui:editor.tool.fillet}}，再点{{ui:edge.verticalEdges}}，设定大小后点击{{ui:edge.apply}}。
+
+更多：[为边做倒角与圆角](chapter:edges-and-hollowing#chamfering-and-filleting-edges)
+
+### 为什么圆角加不上去？
+
+多半是对那个位置来说圆角太大了：它会延伸到相邻的面上，或者边的弯曲比圆角半径还急。通常少一两毫米就够了；在尖角处，圆角需要的空间比半径看上去的要多。如果这些边无法一起倒圆角，请一次少选几条；碍事的那条边会画成红色。{{ui:edge.findLargest}} 会替你找出合适的尺寸。
+
+外侧的边还有一个变通办法：做一个轮廓和尺寸相同的简单形状，例如长方体或胶囊体，对它倒角或圆角，把它正好叠在零件上，选中两者并点击{{ui:editor.tool.intersect}}。只留下两者共有的部分，零件就得到了同样的边。这种方法只能去除材料。
+
+更多：[为边做倒角与圆角](chapter:edges-and-hollowing#chamfering-and-filleting-edges)
+
+### 为什么修改草图后我的圆角不见了？
+
+执行 {{ui:inspector.editSketch}} 之后，实体会重新生成，边也是新的。只要实体的边数和之前一样，layerling 就会把圆角和倒角重新加到位置与原来的边相同的边上。如果多了或少了一个角，它们就会被略去，提示信息会说明略去了多少。撤销可以恢复一切。
+
+更多：[用它生成实体](chapter:sketches#making-a-body-from-it)
+
+### 为什么导入模型的某些边无法选中？
+
+STL、OBJ 和 3MF 只带来三角形，而边缘工具只能处理最多 4,000 个三角形的网格。{{ui:editor.tool.makeExact}} 会把技术零件变成真正的 CAD 实体，其上的钻孔有一条圆圆的完整边缘，圆角可以沿着它走。STEP 文件从一开始就带有精确几何。
+
+更多：[将导入的网格转为精确实体](chapter:files-and-saving#making-an-imported-mesh-exact)
+
+### 为什么圆形阵列的副本离得这么远？
+
+圆形阵列让副本围绕一个中心旋转，零件到这个中心的距离就是半径。如果没有设置旋转中心，中心就是工作板的中央，所以离中央较远的零件会得到一个很大的圆。要得到紧凑的圆环，请把阵列里的 {{ui:array.centerX}} 和 {{ui:array.centerY}} 设为零件自身的位置，或者在打开阵列之前用 {{ui:editor.tool.rotationPivot}} 点击零件的一个面。
+
+更多： [阵列：直线与圆周](chapter:select-and-arrange#patterns-row-and-circle)
+
+### 如何为带有表面纹理或高密度网格的实体上的开口做倒角或圆角？
+
+{{ui:inspector.surfaceTexture}} 会将形状变成超过 {{ui:editor.tool.chamfer}} 与 {{ui:editor.tool.fillet}} 4,000 个三角形上限的密集网格，而用 {{ui:editor.tool.simplify}} 减到 4,000 个三角形又会破坏精细凹槽或纹样。请改为最后再加纹理：先取消组合，点击 {{ui:inspector.surfaceRemove}}（[[Alt+X]]）恢复光滑的精确实体，将其与孔组合后对开口边缘执行 {{ui:editor.tool.chamfer}} 或 {{ui:editor.tool.fillet}}，最后再重新应用 {{ui:inspector.surfaceTexture}}（关闭 {{ui:inspector.surfaceInside}}，或用 {{ui:inspector.surfaceFacesPick}} 仅选择外壁）。对于导入的 STL 网格，可将设为孔的 {{ui:shape.cylinder}} 与开口顶面齐平放置并将高度设为倒角尺寸，在 {{ui:inspector.taper}} 下开启 {{ui:inspector.keepProportions}}，让 {{ui:prop.topWidth}} 比 {{ui:prop.bottomWidth}} 大两倍倒角值后再组合，即可直接在网格上切出 45° 倒角。
+
+更多：[表面纹理](chapter:shapes#a-surface-texture)和[为边做倒角与圆角](chapter:edges-and-hollowing#chamfering-and-filleting-edges)
+
+## 分组、孔与尺寸
+
+### 为什么拉伸分组时孔会变成椭圆？
+
+调整分组大小时，里面的所有内容都会被拉伸，就像画在橡皮上一样。在分组设置的 {{ui:inspector.groupResize}} 下选择 {{ui:inspector.groupResizeKeepParts}}：横跨整个分组的部件会被拉伸，孔和小零件则保持原来的大小，以及它们到较近一侧的距离。
+
+更多：[调整分组大小：保持孔和小零件](chapter:solids-and-holes#resizing-a-group-keeping-holes-and-small-parts)
+
+### 为什么拉一侧时圆柱仍然是圆的？
+
+圆柱只有一个直径，所以每个手柄都会同时改变两侧，无论 {{ui:inspector.keepProportions}} 是否开启。要得到椭圆，选中圆柱，在它的属性中点击 {{ui:inspector.makeEllipse}}：它会变成 {{ui:shape.ellipse}}，仍是同一个实体，之后可以分别设置长度和宽度。带倒角、圆角或壁厚的圆柱，以及旋转过或已分组的圆柱，不能这样转换；这些情况请一开始就使用 {{ui:shape.ellipse}}。
+
+更多：[形状的设置](chapter:shapes#the-shape-s-settings)
+
+### 为什么分组失败？为什么结果有缝隙？
+
+要么某个部件不是封闭的，提示信息会指出它；要么两个部件几乎相接，却没有真正接触。请取消分组，把部件精确对齐，或稍微改动一下尺寸或位置，然后重新分组。超过导入网格切割上限的非常密集的网格根本不会被合并。
+
+更多：[分组](chapter:solids-and-holes#grouping)
+
+### 为什么编组后有个零件不见了？
+
+在一个组里，孔会切掉组内它接触到的每一个实体。本该放在孔里的零件（比如镗孔里的衬套），如果一步把所有东西编在一起，也会被切掉。用 [[Ctrl]]+[[Shift]]+[[G]] 重新解组，先把主体和它的孔编成组，再把这个组和那个零件一起选中，再编一次组。这样第一个组里的孔只切它组内的东西。
+
+更多：[分组](chapter:solids-and-holes#grouping)
+
+### 为什么我无法取消分组？
+
+该分组或组合包已锁定，或其形状已锁定（设置顶部的锁或盾牌图标亮起，控制柄旁也会显示一把锁）。按 [[Ctrl]]+[[L]]（形状锁定则按 [[Ctrl]]+[[Shift]]+[[L]]）解锁，或在设置或对象列表中点击锁或盾牌图标；之后 {{ui:editor.tool.ungroup}}（[[Ctrl]]+[[Shift]]+[[G]]）和 {{ui:inspector.separateParts}} 就会恢复可用。
+
+如果拆分、缩放或编辑分组时被拒绝，且提示中提到了分组内某个零件的名称，说明该零件锁定了形状（在对象列表中展开分组即可看到它的盾牌图标）。选中该分组并按 [[Ctrl]]+[[Shift]]+[[L]] 或点击其盾牌图标，即可一次性解锁该分组及其内部所有锁定形状的零件。
+
+更多：[分组](chapter:solids-and-holes#grouping)
+
+### 怎样修改分组里的某一个部件？
+
+选中分组并按 [[E]]，或者双击它。这时各部件会分开放置，可以修改；完成编辑时分组会重新生成。加在整个分组上的圆角和倒角在重新生成时会丢失。
+
+更多：[编辑分组](chapter:solids-and-holes#editing-a-group)
+
+### 怎样从之前的状态中取回某一个部件？
+
+打开历史记录视图，把滑块移到仍含有该部件的状态，点击该部件并选择 {{ui:historyView.bringBack}}。一个副本会放进当前设计，样子和位置与当时相同，名称中带有时间。
+
+更多：[回看：历史记录视图](chapter:select-and-arrange#looking-back-the-history-view)
+
+### 怎样在三角形正中间开孔？
+
+{{ui:editor.tool.align}}是按包住形状的外框来居中的。对三角形来说，这个外框的中心并不是到三个角距离相等的点，而轴或螺丝正应该放在那一点。对于三条边相等的{{ui:shape.polygon}}：先用{{ui:editor.tool.align}}让孔在左右和前后方向居中，再把孔朝沿{{ui:prop.width}}方向的那条平边移动{{ui:prop.length}}除以 6 的距离。请在旋转三角形之前完成。当{{ui:prop.length}}等于{{ui:prop.width}}乘以 0.866 时三条边相等：宽 30 mm 时长为 25.98 mm，孔移动 4.33 mm。
+
+更多：[放置与调整形状](chapter:shapes#adding-a-shape)
+
+### 由草图生成的实体有多高，怎样修改？
+
+没有单独把轮廓向上拉伸的步骤。{{ui:sketch.extrude}}只决定轮廓会变成什么，随后{{ui:sketch.finishSketch}}会生成高 10 mm 的实体。选中它，在属性中修改{{ui:prop.height}}，和其他形状一样。
+
+更多：[用它生成实体](chapter:sketches#making-a-body-from-it)
+
+### 怎样像 LightBurn 的偏移那样，在名字周围加一圈边？
+
+选中文字，点击其设置顶部的{{ui:nameTag.makeLayers}}：字母保持在最上面，下面是各自颜色、更宽的分层。设置每一层超出字母多远，用 **–** 删去分层，勾选{{ui:nameTag.noHoles}}可得到没有孔洞的底板，需要时再添加{{ui:nameTag.keyring}}。对其他实体，使用{{ui:editor.tool.offset}}并勾选{{ui:offset.sideways}}，只扩大轮廓，高度不变。
+
+更多：[分层与名牌](chapter:text#layers-and-name-tags)
+
+### 怎样让零件之间的间距相等？
+
+选中三个或更多零件，按 [[L]]（{{ui:editor.tool.align}}），然后点击某条线上中间点旁边那个两侧带短线的较宽的点。这样相邻边缘之间的距离处处相等，即使零件大小不同也一样；第一个和最后一个保持不动。如果同时选中了它们下面的扁平长方体，并且它在该方向上比所有零件都长，那么到它两端边缘的距离也相等。如果要按自己输入的间距重复一个零件，请使用{{ui:editor.tool.array}}。
+
+更多：[等间距 (Equal gaps)](chapter:select-and-arrange#equal-gaps)
+
+### 如何让掏空物体的底部比侧壁更厚？
+
+{{ui:editor.tool.hollow}} 会让侧壁和底部厚度相同。先把物体掏空，然后选中它，在 {{ui:editor.section.mirrorPattern}} 组中打开 {{ui:faceTool.title}}，点击底部内侧，选择 {{ui:faceTool.direction.out}}，将 {{ui:faceTool.inset}} 保持为 0，并把 {{ui:faceTool.depth}} 设为额外增加的厚度，例如在 2 mm 的侧壁下做 4 mm 厚的底部，就设为 2 mm。然后点击 {{ui:faceTool.apply}}。外形尺寸保持不变。
+
+更多：[将面推出或推入 (Pushing a face out or in)](chapter:select-and-arrange#pushing-a-face-out-or-in)
+
+### 如何选择分割时哪一半带凸销？
+
+使用 {{ui:split.connectors.plugs}}、{{ui:split.connectors.lip}} 和 {{ui:split.connectors.dovetail}} 时，凸销、止口或榫舌始终位于切割平面箭头后方的一半（负侧），孔、凹槽或榫槽则位于箭头指向的一半（正侧）。点击 {{ui:split.title}} 窗口中的 {{ui:split.swapSides}}，即可原地将平面翻转 180°——在不移动切面的情况下互换两半的角色。
+
+更多：[分割](chapter:solids-and-holes#splitting)
+
+## 打印与导出
+
+### STL、3MF、OBJ 还是 STEP：该选哪个？
+
+给打印机用 3MF 或 STL。3MF 把每个实体保留为一个带名称和颜色的部件；STL 是单一颜色的一个网格。OBJ 也能携带颜色。STEP 用于其他 CAD 程序：它包含带圆角和倒角的精确几何。
+
+更多：[导出](chapter:files-and-saving#exporting)
+
+### 怎样把我的颜色带进切片软件？
+
+导出 3MF。每个实体都保留自己的颜色，涂了多种颜色的实体，其面上带有上色信息。Bambu Studio 和 OrcaSlicer 在打开时会询问这些颜色如何对应到你的耗材。每个实体都以其颜色对应的耗材导入，你可以在切片软件中更改；有多种颜色的实体还会用对应的耗材为其面涂色，这样 OrcaSlicer 以及基于它的切片软件也能带上这些颜色。导出窗口在 {{ui:export.colors.title}} 下列出各颜色，编号顺序就是切片软件把它们设为耗材 1、2、3 … 的顺序：如果打印出来颜色对调了，请检查每个编号对应的耗材。两种几乎一样的颜色仍会成为两种耗材；{{ui:export.colors.merge}} 会把它们合并为一种。
+任意另外两种颜色可在 {{ui:export.colors.combine}} 下合并：选择要去掉的颜色和它变成的颜色。这样也能去掉一种几乎处处都被涂盖、最后一点残留却仍成为单独耗材的颜色。
+
+如果您的切片软件（例如 Creality Print）没有读取各个独立实体的颜色，请选中所有零件，点击{{ui:editor.tool.group}}，打开{{ui:inspector.multicolor}}（[[Shift+M]]），然后重新导出 3MF。
+
+更多：[多色上色](chapter:shapes#painting-in-several-colours)
+
+### 我的零件装不到一起。需要多大间隙？
+
+通常是 0.2 到 0.4 mm，取决于打印机。配合测试可以测出它：打印带七个孔的小板，找出销子还能在其中转动的最紧的孔，把这个值填为你的打印机间隙。之后新建的盖子、燕尾榫和螺纹都会以它为起点。
+
+更多：[打印机间隙：配合测试](chapter:printing#your-printer-s-play-the-fit-test)
+
+### 为什么 layerling 说某个部件放不进打印机？
+
+该部件超出了打印板边缘，或者高度超过了你所选打印机能打印的高度。这只是一条提示，可以关闭。请在设置中选择你的打印机，或用 {{ui:editor.tool.split}} 切开过大的部件。
+
+更多：[部件放不下时](chapter:printing#when-something-does-not-fit)
+
+### 为什么打印件侧面的孔顶部会下垂？
+
+水平的孔在顶部需要桥接，耗材会在那里下垂。顶部带尖角的孔可以避免这一点，因为每一层都落在下一层上。单个孔：添加{{ui:shape.teardrop}}形状，设为孔并与零件成组。多个孔：打开{{ui:holePattern.title}}，在{{ui:holePattern.form}}中选择{{ui:holePattern.form.teardrop}}。
+
+更多：[泪滴孔](chapter:threads-and-mechanics#teardrop-hole)
+
+## 关于 layerling
+
+### layerling 是怎么做出来的？费用是多少？
+
+layerling 由开发者每天全职投入，并与 AI 代理一起开发。一个代理完成一项改动，其他代理独立地审查它、设法找出错误并测试，然后再交回第一个代理去修正。这样来回要经过很多轮，每一轮都要花很长时间，因为在任何内容发布之前，每一步都要认真检查。别人为 layerling 贡献的模块要经过完全相同的检查，用户的反馈和 pull requests 也一样：这一切都由 AI 来处理。
+
+layerling 免费、无需账户，并且会一直免费。但做出它并不免费：它背后的 AI 代理每个月都要花很多钱，而且 layerling 是一份全职工作，也得养活做它的人。一笔[小额捐款](support:)可以帮助支付这一切：AI 的工作、服务器和开发者的时间。
+
+更多：[自行运行](chapter:offline-and-install#running-it-yourself)
+
+### layerling 免费吗？我可以出售用它设计的东西吗？
+
+layerling 是采用 AGPL-3.0 许可证的自由软件，无需账户。该许可证针对的是程序本身：任何人修改 layerling 并通过网络提供给他人使用，也必须提供源代码。它对你制作的模型不设任何条件。你导入的字体和模型保留它们各自的许可证。
+
+如果你想支持这个项目，一笔[小额捐款](support:)可以帮助分担服务器和开发费用。捐款完全自愿，layerling 中的任何功能都不取决于它。
+
+更多：[自行运行](chapter:offline-and-install#running-it-yourself)
+
+### 我可以在学校班级中使用 layerling 吗？
+
+可以。在 layerling.com 上或安装为离线应用后，班级无需账户或登录即可开始；{{ui:workspace.simpleMode}}（`?mode=simple`）会为低年级学生精简工具栏，{{ui:workspace.classicLook}} 与 Tinkercad 的网格和光照一致，而起步 `.lyl` 文件可以附带分步[备注](chapter:measuring-and-notes#notes)和[{{ui:editor.attachments}}](chapter:files-and-saving#attachments)。如果你在校园网或云服务器上自托管 layerling，`LAYERLING_SHARED_PROJECTS_DIR` 配合 `LAYERLING_NEW_DESIGNS_ON_SERVER=always` 会把所有设计保存在服务器上，学生可通过 {{ui:dashboard.openCopy}} 打开模板，而位于 Basic Auth 或学校单点登录之后的 `LAYERLING_USER_HEADER` 会将每位学生隔离到服务器上的 `.users/<user>/` 目录中。
+
+更多：[在学校和课堂中使用 layerling](chapter:offline-and-install#using-layerling-in-schools-and-classes)
+
+### 怎样报告错误或提出需求？
+
+页脚中的 {{ui:editor.bugReport}} 会保存一个 ZIP，里面有该设计和一段关于版本与浏览器的简短文字；其中不含任何个人信息。请把它附在论坛或 GitHub 的讨论区里。两处都欢迎提问和提出愿望。
+
+更多：[报告问题](chapter:files-and-saving#reporting-a-bug)和[帮助与反馈](chapter:offline-and-install#help-and-feedback)
+
+### 在哪里可以下载 layerling 的标志？
+
+图形标志、适用于浅色和深色背景的文字标志以及应用图标，都可以在[标志页面](/logos.html?lang=zh-cn)下载，提供 SVG、透明背景 PNG 和一个完整的 ZIP 压缩包。欢迎在介绍 layerling 的视频、教程、文章或论坛帖子中使用。
+
+更多：[帮助与反馈](chapter:offline-and-install#help-and-feedback)

@@ -1,0 +1,468 @@
+---
+title: Questions fréquentes
+summary: Des réponses courtes aux questions les plus fréquentes, sur l'enregistrement, les grands modèles, les congés, l'IA et l'impression, chacune avec le chemin vers l'explication complète.
+contents: questions
+---
+
+Chaque réponse est courte et se termine par l'endroit de ce guide qui l'explique en entier. Le champ de recherche en haut trouve une question par n'importe lequel de ses mots.
+
+## Enregistrement et sauvegardes
+
+### Où sont enregistrés mes designs, et y a-t-il un cloud ?
+
+Dans le navigateur de votre propre ordinateur. Il n'y a ni compte ni cloud, et rien n'est envoyé en ligne ; chaque modification s'enregistre toute seule. La personne qui fait tourner layerling sur son propre serveur peut aussi y conserver des designs dans un dossier partagé.
+
+Pour en savoir plus : [Où vivent vos créations](chapter:files-and-saving#ou-vivent-vos-creations)
+
+### Mes designs ont disparu. Que s'est-il passé ?
+
+Les designs se trouvent dans un seul navigateur, sur un seul ordinateur. Ils disparaissent quand les données que le navigateur gardait pour la page ont été effacées, et ils n'apparaissent pas dans un autre navigateur ni sur un autre ordinateur. Safari sur Mac, iPhone et iPad supprime les données d'une page après sept jours sans visite, sauf si layerling est installé comme application. Si vous avez une sauvegarde, {{ui:dashboard.restoreBackup}} sur la page d'accueil ramène les designs, avec leurs dossiers et leurs images. Si la carte d'un projet est toujours là mais que son contenu a disparu, layerling ne l'ouvre pas vide, afin que rien ne soit enregistré par-dessus ; récupérez-le avec {{ui:dashboard.restoreBackup}} ou {{ui:backups.title}}. Si des projets ont perdu leur contenu, {{ui:dashboard.backupAll}} les nomme avant de sauvegarder, et le dossier de sauvegarde reste tel quel, pour qu'une sauvegarde plus ancienne qui les contient encore ne soit pas écrasée.
+
+Pour en savoir plus : [Vos dessins, votre sauvegarde](chapter:files-and-saving#vos-dessins-votre-sauvegarde)
+
+### Comment tout sauvegarder, aussi automatiquement dans un dossier ?
+
+{{ui:dashboard.backupAll}} sur la page d'accueil rassemble tous les designs dans un seul fichier ZIP. En plus, layerling garde de lui-même des versions précédentes de chaque design et, dans Chrome et Edge, il peut écrire chacune d'elles, sous forme de fichier .lyl, dans un dossier que vous choisissez. Les versions gardées dans le navigateur disparaissent avec les données du navigateur ; elles ne remplacent donc ni le ZIP ni le dossier.
+
+Pour en savoir plus : [Versions précédentes](chapter:files-and-saving#versions-precedentes)
+
+### Comment sauvegarder dans un dossier sur iPhone ou iPad ?
+
+Sur iPhone et iPad, {{ui:dashboard.backupAll}} transmet le fichier ZIP au menu de partage. Choisissez-y « Enregistrer dans Fichiers » et un dossier, par exemple sur l'iPad ou dans iCloud Drive. Si l'emballage prend plus de temps, un toucher sur {{ui:status.backupShareNow}} dans le message ouvre le menu, car Safari exige pour cela un toucher récent. Si vous fermez le menu sans enregistrer, le message propose {{ui:status.saveAsDownload}}. En téléchargement, Safari demande s'il faut télécharger le fichier « sur layerling.com » ; cela signifie : depuis layerling.com.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Les fichiers de Dropbox manquent dans layerling sur un iPad. Que faire ?
+
+layerling ne voit que ce que l'app Fichiers affiche, car la fenêtre de fichiers d'un iPad est celle du système. Si des dossiers ou des fichiers y manquent alors que l'app Dropbox les montre, ouvrez Dropbox sur l'iPad, allez dans Account → Settings → Files et choisissez « Convert all to classic integration ». Ouvrez ensuite Fichiers et regardez Dropbox de nouveau.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Quels ZIP de sauvegarde dois-je garder ?
+
+Chaque ZIP de {{ui:dashboard.backupAll}} contient toutes les créations de ce navigateur à ce moment-là, avec leurs dossiers et vos formes personnelles : le plus récent suffit donc à tout récupérer. Les ZIP plus anciens ne servent que pour une création supprimée depuis ou pour un état antérieur d'une création. Garder les derniers et un par mois suffit largement.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#backing-up-and-passing-on)
+
+### Comment emmener un design sur un autre ordinateur ou dans un autre navigateur ?
+
+Enregistrez-le comme fichier .lyl depuis la fenêtre d'export, puis ouvrez ce fichier sur l'autre ordinateur depuis la page d'accueil. Pour tous les designs à la fois, utilisez {{ui:dashboard.backupAll}} ici et {{ui:dashboard.restoreBackup}} là-bas ; les designs déjà présents ne sont pas ajoutés deux fois. Si la sauvegarde a une version plus récente d'un projet déjà présent, la question vous est posée : {{ui:backupDiffers.replace}} ou {{ui:backupDiffers.copy}}. Deux ordinateurs restent ainsi identiques : {{ui:dashboard.backupAll}} sur l'un, {{ui:dashboard.restoreBackup}} sur l'autre.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#sauvegarde-et-transmission)
+
+### Que se passe-t-il si j'efface les données du navigateur ?
+
+Les designs enregistrés dans ce navigateur sont supprimés, tout comme les versions précédentes que layerling y gardait. Un ZIP créé avec {{ui:dashboard.backupAll}}, vos fichiers .lyl et un dossier de sauvegarde sur votre disque ne sont pas touchés. Sauvegardez d'abord, effacez ensuite.
+
+Pour en savoir plus : [Vos dessins, votre sauvegarde](chapter:files-and-saving#vos-dessins-votre-sauvegarde)
+
+### Mes réglages ne restent pas pour les nouveaux designs. Que faire ?
+
+Les changements dans la fenêtre des réglages s'appliquent au design ouvert. Pour que chaque nouveau design, et chaque fichier STL ou 3MF que vous ouvrez, commence avec eux, appuyez sur {{ui:workspace.makeDefault}} en bas de la fenêtre des réglages ; le bouton affiche alors {{ui:workspace.defaultSaved}}. {{ui:inspector.saveDefaults}} dans les propriétés d'une forme ne garde que la taille, les réglages et la couleur de ce type de forme. Un fichier .lyl apporte ses propres réglages ; {{ui:workspace.useMyDefault}} donne les vôtres à un tel design. Sur layerling.com, la valeur par défaut est gardée dans le stockage du navigateur : effacer les données du navigateur, même à sa fermeture, la supprime.
+
+Pour en savoir plus : [La fenêtre des réglages](chapter:view-and-workplane#la-fenetre-des-reglages)
+
+### Comment réutiliser des pièces dans d'autres projets ?
+
+Une pièce à placer dans de nombreux projets se range dans {{ui:myShapes.title}} : sélectionnez-la, ouvrez la bibliothèque de formes et cliquez sur {{ui:myShapes.saveSelection}}. Vous l'insérez ensuite dans n'importe quel projet d'un clic ou en la faisant glisser. Si les pièces sélectionnées doivent plutôt former un projet à part, point de départ d'autre chose, utilisez {{ui:newFromSelection.command}} ; le projet ouvert reste tel quel.
+
+Pour en savoir plus : [Formes personnalisées](chapter:shapes#formes-personnalisees), [Nouveau projet depuis la sélection](chapter:shapes#nouveau-projet-depuis-la-selection)
+
+### Comment revenir à un état antérieur ?
+
+L'annulation revient en arrière étape par étape. La vue historique montre chaque étape avec un curseur sans modifier le design, et peut créer un nouveau design à partir de n'importe laquelle. Pour un état datant de plus tôt dans la journée ou de la semaine dernière, la liste des versions précédentes ouvre une ancienne version comme nouveau design et laisse le design actuel tel quel.
+
+Pour en savoir plus : [Rétrospective : la vue historique](chapter:select-and-arrange#retrospective-la-vue-historique) et [Versions précédentes](chapter:files-and-saving#versions-precedentes)
+
+### Les fichiers STL et 3MF peuvent-ils aller directement dans le dossier de mon projet ? Et comment retrouver un téléchargement ?
+
+Dans Chrome et Edge, le premier export d'un design demande où enregistrer, et les exports suivants écrivent dans ce même fichier sans rien demander. Firefox et Safari téléchargent toujours. Si vous voulez un téléchargement à chaque fois, activez {{ui:workspace.stlAsDownload}} dans les paramètres.
+
+Pour en savoir plus : [Exportation](chapter:files-and-saving#exportation)
+
+### La fenêtre d'enregistrement s'est fermée et il n'y a pas de fichier. Pourquoi ?
+
+Le navigateur signale une fenêtre qu'il n'a pas pu utiliser de la même façon qu'une fenêtre que vous avez annulée, et un fichier bloqué par un antivirus ne peut pas non plus être écrit. Le message en haut propose alors {{ui:status.saveAsDownload}}, qui place le fichier dans vos téléchargements. Pour ne plus passer du tout par cette fenêtre, activez {{ui:workspace.lylAsDownload}} et {{ui:workspace.stlAsDownload}} dans les paramètres.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#sauvegarde-et-transmission)
+
+## Installation et mises à jour
+
+### Y a-t-il une application à télécharger ?
+
+layerling s'installe depuis le navigateur : il a alors sa propre icône et sa propre fenêtre, et démarre sans réseau. Il n'y a pas de programme d'installation à télécharger, et il n'y en aura pas non plus pour Windows, macOS, iOS, iPadOS, Linux ni aucun autre système : la version du navigateur fonctionne déjà sur presque toutes les plateformes, il faudrait reconstruire une version pour chaque système à chaque mise à jour, cela coûte de l'argent, et les applications pour les appareils Apple ne peuvent être construites que sur du matériel Apple. De telles versions n'apporteraient aucun avantage en matière de performances, de sécurité ou autre, plutôt le contraire : elles apporteraient un surcroît de lest, car chacune devrait embarquer son propre serveur web. L'original se trouve uniquement sur layerling.com. **Ne téléchargez et n'exécutez aucun programme d'installation « layerling », pour quelque système que ce soit, provenant d'un autre site :** il ne vient pas de layerling et peut contenir un logiciel malveillant. Pour être sûr, procurez-vous layerling toujours et uniquement sur layerling.com. Pour faire tourner votre propre copie, il existe un démarrage rapide pour Windows et une image Docker.
+
+Pour en savoir plus : [Installation en tant qu'application](chapter:offline-and-install#installation-en-tant-qu-application) et [Exécutez-le vous-même](chapter:offline-and-install#executez-le-vous-meme)
+
+### layerling fonctionne-t-il sans internet ?
+
+Oui, après la première visite il démarre sans réseau, de préférence installé comme application. Une seule chose n'est chargée qu'au moment où elle sert pour la première fois : le noyau CAO pour le premier export STEP, environ 22 Mo.
+
+Pour en savoir plus : [Installation en tant qu'application](chapter:offline-and-install#installation-en-tant-qu-application)
+
+### Comment obtenir une mise à jour ?
+
+Elle arrive toute seule. Une page ouverte remarque une nouvelle version et affiche une carte avec les nouveautés ; {{ui:newVersion.reload}} enregistre d'abord le design ouvert, puis charge la nouvelle version. La page d'accueil signale aussi une version plus récente.
+
+Pour en savoir plus : [Mises à jour](chapter:offline-and-install#mises-a-jour)
+
+### Quels navigateurs et quelles tablettes conviennent ?
+
+Chrome, Edge, Firefox et Safari, sur un ordinateur, une tablette ou un téléphone ; la vue 3D a besoin de WebGL. Seuls Chrome et Edge savent faire certaines choses : écrire dans vos propres fichiers et dossiers, utiliser le dossier de sauvegarde et ouvrir les fichiers .lyl par un double-clic. Sur une tablette, un doigt fait ce que fait le bouton gauche de la souris. Brave peut aussi écrire dans vos fichiers et le dossier de sauvegarde si vous ouvrez `brave://flags`, mettez **File System Access API** sur Enabled et relancez Brave ; c'est désactivé au départ.
+
+Pour en savoir plus : [Doigts et stylet](chapter:tablet-and-touch#doigts-et-stylet)
+
+### Pourquoi ma barre de vue est-elle sur deux colonnes ?
+
+Parce que la vue 3D n'est pas assez haute pour une seule colonne ; sur deux, aucun bouton ne passe sous le bord inférieur. Des commandes plus grandes ({{ui:workspace.toolbarSize}}) demandent plus de hauteur : sur une colonne, la barre veut une fenêtre de navigateur d'environ 1030 px de haut avec des commandes moyennes et d'environ 1430 px avec des grandes. Avec {{ui:workspace.measureBar}} activé, la barre compte trois boutons de moins et reste sur une colonne dès environ 920 px (moyennes) ou 1270 px (grandes).
+
+Pour en savoir plus : [La barre de vue](chapter:view-and-workplane#the-view-bar)
+
+### Ma souris 3D n'est pas reconnue ou tourne à l'envers. Que faire ?
+
+Dans Chrome ou Edge, ouvrez les réglages, cliquez sous {{ui:workspace.controls}} sur {{ui:workspace.spaceMouseConnect}} et choisissez l'appareil ; il ne faut le faire qu'une fois. Certaines souris 3D sont aussi reconnues par le navigateur comme une manette de jeu : layerling l'utilise alors dès que vous bougez le capuchon, sans ce clic. Une direction à l'envers se coche sous le bouton ; chacune des deux méthodes garde ses cases à part. Les boutons supplémentaires de la souris ne sont pas utilisés.
+
+Pour en savoir plus : [Se déplacer](chapter:view-and-workplane#moving-around)
+
+### Un clic sur Haut du cube de vue fait tourner tout mon design. Pourquoi ?
+
+Haut tourne toujours la vue pour que l'avant du plateau soit en bas. Si vous regardiez de derrière ou de côté, le design pivote pour y arriver. Pour garder la vue tournée comme elle est, ouvrez les réglages et, sous {{ui:workspace.appearance}}, activez {{ui:workspace.viewCubeKeepsTurn}} : Haut et Bas, ainsi que les touches [[5]] et [[6]], regardent alors droit vers le bas ou vers le haut et gardent la rotation, arrondie au quart de tour le plus proche.
+
+Pour en savoir plus : [Apparence : la vue](chapter:view-and-workplane#appearance-the-view)
+
+## IA
+
+### Quelle est la façon la plus simple de mettre en place une IA ?
+
+Donnez à une IA capable de travailler sur votre ordinateur l'adresse `https://github.com/henmedia/layerling` et demandez-lui d'installer pour vous layerling avec son serveur MCP. Il lui faut un programme tel que l'onglet Code de l'application Claude, Claude Code, Codex, Antigravity ou Grok Build. Pour Windows et Mac, le guide donne aussi les étapes une par une.
+
+Pour en savoir plus : [Pas à pas pour débutants](chapter:ai-with-mcp#pas-a-pas-pour-debutants)
+
+### Pourquoi l'IA n'arrive-t-elle pas à joindre layerling.com ?
+
+Le pont entre l'IA et l'éditeur n'existe que dans une copie de layerling qui tourne sur votre propre ordinateur. Sur layerling.com, il est toujours désactivé, et un chat dans le navigateur ne peut rien installer. L'IA a donc besoin d'un layerling lancé en local et d'un programme qui parle MCP.
+
+Pour en savoir plus : [Configuration](chapter:ai-with-mcp#configuration)
+
+### L'application installée est-elle une copie locale ?
+
+Non, si vous l'avez installée depuis layerling.com : c'est toujours layerling.com dans sa propre fenêtre, même si elle démarre aussi sans internet. Avec une copie locale, un petit serveur tourne sur votre ordinateur, et c'est par lui que l'IA parle à l'éditeur en MCP ; l'application web n'a pas ce serveur. Après le démarrage rapide, votre propre copie tourne à l'adresse `http://127.0.0.1:3000/`.
+
+Pour en savoir plus : [Configuration](chapter:ai-with-mcp#configuration)
+
+### Quelle IA convient, et combien cela coûte-t-il ?
+
+N'importe quel programme qui parle MCP ; le guide décrit Claude, Codex, Antigravity et Grok Build. Un chat sur un site web ou dans une application mobile ne peut pas atteindre layerling, car il ne peut rien lancer sur votre ordinateur. layerling lui-même ne coûte rien. Le coût de l'IA dépend de son fournisseur : l'onglet Code de l'application Claude, par exemple, fait partie des abonnements Claude payants.
+
+Pour en savoir plus : [Configuration](chapter:ai-with-mcp#configuration)
+
+### Gemini CLI ne fonctionne plus : que faire ?
+
+Depuis juin 2026, Google ne permet plus aux comptes personnels d'utiliser Gemini CLI. Prenez plutôt Google Antigravity, l'application ou son outil en ligne de commande `agy` : il trouve tout seul la skill de layerling dans le dossier du projet, et le serveur MCP s'inscrit dans sa configuration globale.
+
+Pour en savoir plus : [Antigravity](chapter:ai-with-mcp#antigravity)
+
+### Comment ma propre copie reçoit-elle les mises à jour ?
+
+Si vous la lancez avec le raccourci « Start layerling », elle récupère la dernière version à chaque démarrage, serveur MCP compris. Si elle a été lancée autrement, par exemple par l'IA avec `npm run dev`, elle reste telle quelle : lancez-la désormais avec le raccourci, ou demandez à l'IA de mettre layerling à jour (`git pull` et `npm install`) et de le relancer. Relancez ensuite aussi le client IA pour qu'il voie les nouveaux outils. Tant que layerling tourne encore, le raccourci ne fait que le rouvrir : fermez d'abord la fenêtre « layerling server ». La fenêtre qu'ouvre le raccourci indique s'il a fait la mise à jour ou pourquoi il l'a sautée, par exemple parce que des fichiers du dossier ont été modifiés. Pour garder la version telle quelle et ne pas mettre à jour, créez dans le dossier layerling un fichier vide nommé no-update.txt ; supprimez-le pour retrouver les mises à jour. Vous n'avez pas besoin du zip des notes de version.
+
+Pour en savoir plus : [Configuration](chapter:ai-with-mcp#configuration)
+
+### Quelles données sont transmises au fournisseur de l'IA ?
+
+Ce que l'IA lit : les objets du design ouvert et les images de la vue qu'elle prend. Cela parvient au fournisseur de votre programme d'IA comme tout ce que vous y saisissez. Le pont lui-même tourne sur votre ordinateur, et sans IA rien n'en sort.
+
+Pour en savoir plus : [Ce que l'IA peut faire](chapter:ai-with-mcp#ce-que-l-ia-peut-faire)
+
+## Mémoire, vitesse et historique
+
+### Pourquoi layerling devient-il lent avec mon STL ?
+
+Un STL est un maillage de triangles, et un très grand maillage ralentit l'éditeur, occupe beaucoup de mémoire et rend l'enregistrement lent. layerling le signale après l'import à partir de 400 000 triangles dans un maillage, ou d'un million dans l'ensemble du design. Simplifiez d'abord le maillage, importez seulement les parties dont vous avez besoin, ou construisez la pièce avec les formes de layerling.
+
+Pour en savoir plus : [Gros maillages](chapter:files-and-saving#gros-maillages)
+
+### Pourquoi manque-t-il des étapes dans mon historique ?
+
+Deux choses le raccourcissent. Le réglage {{ui:workspace.savedHistory}} garde 100 étapes par design tant que vous ne le modifiez pas, et les plus anciennes sont abandonnées. Et quand un design est trop volumineux pour être enregistré avec tout son historique, layerling l'enregistre avec la moitié des étapes, puis encore la moitié, et vous le dit. Le design lui-même est toujours enregistré en entier.
+
+Pour en savoir plus : [Historique enregistré](chapter:view-and-workplane#historique-enregistre)
+
+### Que faire quand le stockage du navigateur est plein ?
+
+Ne fermez pas et ne rechargez pas l'onglet : vos dernières modifications ne se trouvent que là. Mettez d'abord une copie à l'abri avec l'export au format .lyl. Faites ensuite de la place : supprimez des étapes dans la vue historique, retirez les designs dont vous n'avez plus besoin, ou sauvegardez-les puis supprimez-les.
+
+Pour en savoir plus : [Vos dessins, votre sauvegarde](chapter:files-and-saving#vos-dessins-votre-sauvegarde)
+
+### Le design n'est pas enregistré alors que le stockage est presque vide. Que faire ?
+
+Le stockage du navigateur pour layerling.com est alors endommagé : il refuse toute écriture alors qu'il reste de la place, et ni supprimer des designs ni une mise à jour n'y change rien. Mettez d'abord vos designs à l'abri : celui-ci avec l'export au format .lyl, les autres avec {{ui:dashboard.backupAll}} sur la page d'accueil. Supprimez ensuite les données du site layerling.com dans les paramètres du navigateur (dans Chrome sous `chrome://settings/content/all` ; cela vaut aussi pour l'application installée), rouvrez layerling et récupérez tout avec {{ui:dashboard.restoreBackup}}. Si le message revient, vérifiez l'espace libre restant sur le disque. L'avis rouge se réduit en une petite bande avec la flèche en haut à droite et se déplace par sa barre de titre.
+
+Pour en savoir plus : [Vos dessins, votre sauvegarde](chapter:files-and-saving#vos-dessins-votre-sauvegarde)
+
+### Quelle taille peut avoir un projet ?
+
+Il n'y a pas un seul chiffre ; cela dépend de l'endroit où le projet est conservé. Dans le navigateur, c'est le navigateur qui fixe la limite, pas layerling : Chrome et Edge laissent un site utiliser jusqu'à 60 % du disque, en général plusieurs gigaoctets pour tous tes projets ensemble. Un projet, en .lyl ou enregistré d'un seul tenant, peut faire jusqu'à 512 Mo compressé et 1 Go décompressé, et un maillage importé jusqu'à environ 3,3 millions de triangles. Avec le stockage serveur sur ton propre serveur, 512 Mo par projet aussi. Ce qui grossit un projet, c'est surtout son historique, car chaque étape garde ses maillages.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#sauvegarde-et-transmission)
+
+### Mon design est trop volumineux pour être enregistré. Que faire ?
+
+Son historique et ses maillages prennent ensemble trop de place. layerling a déjà essayé avec moins d'étapes d'historique avant de vous le dire. Supprimez l'historique dans la vue historique, simplifiez les maillages importés les plus lourds, ou enregistrez un .lyl avec seulement l'état actuel. La note rouge dans l'éditeur comporte le bouton {{ui:historyView.delete}} : inutile d'ouvrir la vue de l'historique pour cela. Si le message dit qu'un objet est trop grand, un seul maillage ou un fichier importé dépasse ce qu'un fichier de projet peut contenir : ce n'est alors pas l'historique qui gêne, et seul le fait de simplifier ce maillage ou de retirer l'objet aide.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#sauvegarde-et-transmission) et [Simplifier un maillage importé](chapter:files-and-saving#simplifier-un-maillage-importe)
+
+### Le navigateur n'a plus de mémoire. Qu'est-ce qui aide ?
+
+Cela arrive avec des maillages de plusieurs millions de triangles, quand une seule étape demande plus de mémoire que n'en reçoit un onglet du navigateur. Réduisez les triangles des maillages importés avec {{ui:editor.tool.simplify}}, fermez les autres onglets et réessayez. Si cela se produit pendant l'enregistrement, un historique plus court aide aussi. La note rouge dans l'éditeur propose {{ui:historyView.delete}} pour cela.
+
+Pour en savoir plus : [Gros maillages](chapter:files-and-saving#gros-maillages)
+
+### Un design s'ouvre très lentement ou pas du tout. Que puis-je faire ?
+
+Le plus souvent, son historique d'étapes d'annulation est devenu très gros. {{ui:dashboard.openWithoutHistory}}, dans le menu du design sur la page d'accueil, lit uniquement l'état actuel ; les étapes précédentes sont alors supprimées définitivement, sauvegardez donc d'abord le design si vous voulez les garder. Une version précédente issue des sauvegardes s'ouvre comme nouveau design.
+
+Pour en savoir plus : [Sauvegarde et transmission](chapter:files-and-saving#sauvegarde-et-transmission)
+
+### layerling saccade. Quels réglages aident ?
+
+{{ui:workspace.fastMode}}, dans les paramètres, désactive les ombres, les lignes d'arête de tous les corps et l'inertie de la caméra, et dessine la vue à la résolution de l'écran seulement. Vérifiez que le navigateur utilise la carte graphique : `chrome://gpu` ou `edge://gpu` doit afficher « Hardware accelerated » à côté de WebGL. Les gros maillages importés sont l'autre cause fréquente.
+
+Pour en savoir plus : [Quand layerling semble lent](chapter:view-and-workplane#quand-layerling-semble-lent)
+
+### L'éditeur reste figé ou calcule longtemps. Attendre ou recharger ?
+
+Attendez d'abord. Les découpes, les groupes et le travail sur les arêtes sont calculés en arrière-plan, et {{ui:status.computing}} s'affiche pendant ce temps ; les tâches longues comme l'évidement s'arrêtent d'elles-mêmes avec un message et ne changent rien. Si le noyau CAO a dû être redémarré, le message le dit et il n'est pas nécessaire de recharger. Recharger est sans risque, car chaque modification s'enregistre toute seule, avec une exception : tant que l'avis rouge {{ui:notice.designNotSavedTitle}} est affiché, exportez d'abord un .lyl.
+
+Pour en savoir plus : [Quand layerling semble lent](chapter:view-and-workplane#quand-layerling-semble-lent)
+
+### La vue 3D reste vide, ou un message dit qu'elle n'a pas pu démarrer. Que faire ?
+
+Le navigateur n'a pas pu démarrer WebGL, qui dessine la vue 3D. La cause se trouve dans le navigateur ou dans le pilote graphique, pas dans votre design, et vos designs enregistrés ne sont pas supprimés. Fermez les autres onglets avec du contenu 3D et redémarrez le navigateur, activez l'accélération matérielle, autorisez WebGL si un réglage de confidentialité ou une extension le bloque, et mettez à jour le navigateur et le pilote graphique. Essayer un autre navigateur est un test rapide.
+
+Pour en savoir plus : [Quand layerling semble lent](chapter:view-and-workplane#quand-layerling-semble-lent)
+
+## Modèles importés
+
+### « Simplifier le maillage » ou « Rendre exact » : lequel choisir ?
+
+{{ui:editor.tool.simplify}} garde une partie des triangles, si bien qu'un modèle lourd devient plus léger ; il reste un maillage. {{ui:editor.tool.makeExact}} reconstruit un modèle fait de plans, de cylindres, de cônes et de sphères en un vrai corps CAO : les congés et chanfreins suivent alors des arêtes nettes et un export STEP contient de vraies faces. Il accepte jusqu'à 400 000 triangles ; une figurine ou un scan reste un maillage. Pour une grande pièce technique : simplifiez d'abord, avec {{ui:simplify.keepEdges}} activé, puis rendez-la exacte.
+
+Pour en savoir plus : [Simplifier un maillage importé](chapter:files-and-saving#simplifier-un-maillage-importe) et [Rendre exact un maillage importé](chapter:files-and-saving#rendre-exact-un-maillage-importe)
+
+### Pourquoi une découpe échoue-t-elle, ou pourquoi mon maillage n'est-il « pas étanche » ?
+
+Un corps ne peut être découpé que si sa surface est fermée. Si un maillage importé a des trous, layerling nomme la pièce et le nombre d'arêtes ouvertes et la laisse de côté. Il ferme lui-même les petits trous ; les plus grands doivent être réparés dans le programme d'où vient le modèle ou dans un outil de réparation de maillage. La vérification d'impression montre quel corps est ouvert.
+
+Pour en savoir plus : [Vérifier l'impression](chapter:printing#verifier-l-impression)
+
+### Comment bien importer un SVG ?
+
+Un SVG arrive sous forme de corps d'esquisse, haut de 4 mm, et ses points peuvent être modifiés en mode esquisse. Saisissez la largeur en millimètres dans la fenêtre d'import avant d'importer ; sans nombre, il garde sa propre taille. Les contours qui se croisent eux-mêmes ne peuvent pas devenir un solide ; ils sont laissés de côté et comptés : réunissez les morceaux qui se chevauchent et fermez les contours dans le logiciel de dessin, puis importez de nouveau. Si les contours ne forment pas un corps exact, le SVG arrive sous forme de maillage, et l'éditeur le signale : un maillage n'a ni réglages de remplissage ni {{ui:nameTag.makeLayers}}.
+
+Pour en savoir plus : [Importation](chapter:files-and-saving#importation)
+
+### Comment obtenir le contour ou la silhouette d’un SVG en plusieurs couleurs ?
+
+Un SVG en plusieurs couleurs arrive en un corps par couleur, son remplissage ne peut donc pas être réglé pour tous à la fois. Sélectionnez toutes ses parties et cliquez sur {{ui:camera.sketchFromOutline}} dans la barre de vue : leur contour commun vu du dessus devient une nouvelle esquisse, et {{ui:sketch.finishSketch}} en fait un corps. Dans ses propriétés, {{ui:prop.sketchSilhouette}} laisse les trous de côté et {{ui:prop.sketchFill}} {{ui:prop.sketchFill.outside}} en fait une ligne extérieure. Les parties en couleur restent telles quelles.
+
+Pour en savoir plus : [Importation](chapter:files-and-saving#importation)
+
+### Comment rendre plein un modèle importé creux ?
+
+Un modèle exporté avec une paroi et un intérieur vide se compose de deux surfaces : la coque extérieure et la coque intérieure. Sélectionne-le et clique sur {{ui:inspector.separateParts}} (aussi dans le menu du clic droit) : la coque intérieure devient un corps à part. Sélectionne-la et supprime-la, la coque extérieure reste comme corps plein. Aucune coupe n'est nécessaire.
+
+Pour en savoir plus : [Séparation des pièces](chapter:solids-and-holes#separation-des-pieces)
+
+## Congés et chanfreins
+
+### Comment arrondir les coins d'une boîte ou d'une plaque ?
+
+Pour une nouvelle pièce, prends {{ui:shape.roundedBox}} dans {{ui:library.section.basic}} au lieu de {{ui:shape.box}}. {{ui:prop.cornerFillet}} dans ses propriétés, ou le point sur le modèle, règle le rayon des quatre coins verticaux, et ils restent ronds quand tu changes la taille. {{ui:prop.topBottomFillet}} arrondit aussi les bords du haut et du bas ; laisse-le à 0 pour une plaque plate. Sur un corps qui existe déjà, sélectionne-le, clique sur {{ui:editor.tool.fillet}}, puis sur {{ui:edge.verticalEdges}}, règle la taille et clique sur {{ui:edge.apply}}.
+
+Pour en savoir plus : [Chanfreinage et congés des bords](chapter:edges-and-hollowing#chanfreinage-et-conges-des-bords)
+
+### Pourquoi un congé ne peut-il pas être appliqué ?
+
+Le plus souvent, il est trop grand pour cet endroit : il déborderait sur les faces voisines, ou l'arête se courbe plus serré que le rayon. Un ou deux millimètres de moins suffisent souvent, et dans les angles aigus un congé a besoin de plus de place que son rayon ne le laisse penser. Si les arêtes ne peuvent pas être arrondies ensemble, prenez-en moins à la fois ; l'arête qui gêne est dessinée en rouge. {{ui:edge.findLargest}} cherche la taille à votre place.
+
+Pour les arêtes extérieures, il existe aussi un détour : créez une forme simple de même contour et de mêmes dimensions, par exemple une boîte ou une capsule, chanfreinez-la ou arrondissez-la, placez-la exactement sur votre pièce, sélectionnez les deux et cliquez sur {{ui:editor.tool.intersect}}. Il ne reste que ce que les deux ont en commun, et votre pièce reçoit ainsi les mêmes arêtes. De cette façon, on ne peut qu’enlever de la matière.
+
+Pour en savoir plus : [Chanfreinage et congés des bords](chapter:edges-and-hollowing#chanfreinage-et-conges-des-bords)
+
+### Pourquoi mes congés ont-ils disparu après la modification de l'esquisse ?
+
+Après {{ui:inspector.editSketch}}, le corps est reconstruit et a de nouvelles arêtes. layerling replace les congés et chanfreins sur les arêtes situées là où se trouvaient les anciennes, tant que le corps a autant d'arêtes qu'avant. Avec un coin de plus ou de moins, ils sont laissés de côté, et le message dit combien. L'annulation ramène tout.
+
+Pour en savoir plus : [En faire un corps](chapter:sketches#en-faire-un-corps)
+
+### Pourquoi ne puis-je pas sélectionner certaines arêtes d'un modèle importé ?
+
+STL, OBJ et 3MF n'apportent que des triangles, et les outils d'arêtes travaillent sur des maillages de 4 000 triangles au maximum. {{ui:editor.tool.makeExact}} transforme une pièce technique en un vrai corps CAO, sur lequel un perçage a un seul bord rond qu'un congé peut suivre. Un fichier STEP apporte une géométrie exacte dès le départ.
+
+Pour en savoir plus : [Rendre exact un maillage importé](chapter:files-and-saving#rendre-exact-un-maillage-importe)
+
+### Pourquoi les copies d'un modèle circulaire sont-elles si éloignées ?
+
+Un modèle circulaire fait tourner les copies autour d'un centre, et la distance entre la pièce et ce centre est le rayon. Si vous ne définissez pas de pivot de rotation, le centre est le milieu du plateau. Une pièce éloignée du milieu obtient donc un grand cercle. Pour un anneau serré, mettez {{ui:array.centerX}} et {{ui:array.centerY}} du modèle sur la position de la pièce elle-même, ou cliquez sur une face de la pièce avec {{ui:editor.tool.rotationPivot}} avant d'ouvrir le modèle.
+
+Plus : [Modèles : rangée et cercle](chapter:select-and-arrange#modeles-rangee-et-cercle)
+
+### Comment chanfreiner ou arrondir des ouvertures sur un corps avec une texture de surface ou un maillage dense ?
+
+{{ui:inspector.surfaceTexture}} transforme une forme en un maillage dense dépassant la limite de 4 000 triangles de {{ui:editor.tool.chamfer}} et {{ui:editor.tool.fillet}}, et descendre à 4 000 triangles avec {{ui:editor.tool.simplify}} détruirait les rainures ou motifs fins. Appliquez plutôt la texture en dernier : dissociez, cliquez sur {{ui:inspector.surfaceRemove}} ([[Alt+X]]) pour retrouver la forme exacte lisse, groupez-la avec les trous, appliquez {{ui:editor.tool.chamfer}} ou {{ui:editor.tool.fillet}} sur les bords, puis remettez {{ui:inspector.surfaceTexture}} à la fin (laissez {{ui:inspector.surfaceInside}} désactivé ou utilisez {{ui:inspector.surfaceFacesPick}} pour ne texturer que les parois extérieures). Sur un maillage STL importé, placez un {{ui:shape.cylinder}} en trou au ras de l'ouverture avec la hauteur du chanfrein, activez {{ui:inspector.keepProportions}} sous {{ui:inspector.taper}}, rendez {{ui:prop.topWidth}} plus large que {{ui:prop.bottomWidth}} de deux fois le chanfrein et groupez pour tailler un chanfrein à 45° directement dans le maillage.
+
+Pour en savoir plus : [Une texture de surface](chapter:shapes#une-texture-de-surface) et [Chanfreinage et congés des bords](chapter:edges-and-hollowing#chanfreinage-et-conges-des-bords)
+
+## Groupes, trous et dimensions
+
+### Pourquoi les trous deviennent-ils ovales quand j'étire un groupe ?
+
+Un groupe que l'on redimensionne étire tout ce qu'il contient, comme si c'était dessiné sur du caoutchouc. Dans les réglages du groupe, choisissez {{ui:inspector.groupResizeKeepParts}} sous {{ui:inspector.groupResize}} : les pièces qui traversent le groupe s'étirent, tandis que les trous et les petites pièces gardent leur taille et leur distance au côté le plus proche.
+
+Pour en savoir plus : [Redimensionner un groupe : garder trous et petites pièces](chapter:solids-and-holes#redimensionner-un-groupe-garder-trous-et-petites-pieces)
+
+### Pourquoi mon cylindre reste-t-il rond quand je tire sur un côté ?
+
+Un cylindre n'a qu'un diamètre : chaque poignée change donc les deux côtés à la fois, que {{ui:inspector.keepProportions}} soit activé ou non. Pour un ovale, sélectionnez le cylindre et cliquez sur {{ui:inspector.makeEllipse}} dans ses propriétés : il devient une {{ui:shape.ellipse}}, le même corps, dont vous réglez ensuite la longueur et la largeur séparément. Un cylindre avec un chanfrein, un congé ou une paroi, ou un cylindre tourné ou groupé, ne peut pas être changé ainsi ; prenez alors l'{{ui:shape.ellipse}} dès le départ.
+
+Pour en savoir plus : [Les paramètres de la forme](chapter:shapes#les-parametres-de-la-forme)
+
+### Pourquoi le groupement échoue-t-il, ou pourquoi le résultat a-t-il des trous ?
+
+Soit une pièce n'est pas fermée, et le message la nomme, soit deux pièces se rejoignent presque sans vraiment se toucher. Dissociez le groupe, alignez exactement les pièces ou changez un peu une taille ou une position, puis groupez de nouveau. Les maillages très denses qui dépassent la limite de découpe des maillages importés ne sont pas réunis du tout.
+
+Pour en savoir plus : [Regroupement](chapter:solids-and-holes#grouping)
+
+### Pourquoi une pièce a-t-elle disparu quand j’ai groupé ?
+
+Dans un groupe, les trous découpent tous les solides du groupe qu’ils touchent. Une pièce qui doit se loger dans un trou, par exemple une bague dans un perçage, est elle aussi découpée si vous groupez tout en une seule fois. Dissociez le groupe avec [[Ctrl]]+[[Shift]]+[[G]], groupez d’abord le corps avec ses trous, puis sélectionnez ce groupe avec la pièce et groupez à nouveau. Les trous du premier groupe ne découpent alors que ce qu’il contient.
+
+Pour en savoir plus : [Regroupement](chapter:solids-and-holes#grouping)
+
+### Pourquoi ne puis-je pas dégrouper un groupe ?
+
+Le groupe ou le lot est verrouillé, ou sa forme est verrouillée (le cadenas ou le bouclier en haut de ses réglages est allumé, et un cadenas apparaît près des poignées). Déverrouillez-le avec [[Ctrl]]+[[L]] (ou [[Ctrl]]+[[Shift]]+[[L]] pour le verrouillage de la forme), ou cliquez sur le cadenas ou le bouclier dans les réglages ou dans la liste d'objets ; {{ui:editor.tool.ungroup}} ([[Ctrl]]+[[Shift]]+[[G]]) et {{ui:inspector.separateParts}} refonctionnent alors.
+
+Si la découpe, le redimensionnement ou la modification d'un groupe est refusé avec un message citant une pièce à l'intérieur, c'est que la forme de cette pièce est verrouillée (son bouclier apparaît en dépliant le groupe dans la liste d'objets). Sélectionnez le groupe et appuyez sur [[Ctrl]]+[[Shift]]+[[L]] ou cliquez sur son bouclier pour déverrouiller d'un coup le groupe et toutes les pièces verrouillées qu'il contient.
+
+Pour en savoir plus : [Regroupement](chapter:solids-and-holes#grouping)
+
+### Comment modifier une pièce à l'intérieur d'un groupe ?
+
+Sélectionnez le groupe et appuyez sur [[E]], ou double-cliquez dessus. Les pièces sont alors séparées et peuvent être modifiées ; quand vous terminez, le groupe est reconstruit. Les congés et chanfreins qui avaient été appliqués au groupe entier sont perdus lors de sa reconstruction.
+
+Pour en savoir plus : [Modifier un groupe](chapter:solids-and-holes#modifier-un-groupe)
+
+### Comment récupérer une pièce d'un état antérieur ?
+
+Ouvrez la vue historique, amenez le curseur sur l'état qui contenait encore la pièce, cliquez sur la pièce et choisissez {{ui:historyView.bringBack}}. Une copie arrive dans le design actuel, telle qu'elle était et là où elle était, avec l'heure dans son nom.
+
+Pour en savoir plus : [Rétrospective : la vue historique](chapter:select-and-arrange#retrospective-la-vue-historique)
+
+### Comment placer un trou au centre d'un triangle ?
+
+{{ui:editor.tool.align}} centre d'après le cadre qui entoure une forme. Sur un triangle, le milieu de ce cadre n'est pas le point situé à égale distance des trois sommets, là où doit passer un axe ou une vis. Pour un {{ui:shape.polygon}} à trois côtés égaux : centrez le trou avec {{ui:editor.tool.align}} de gauche à droite et d'avant en arrière, puis déplacez-le de {{ui:prop.length}} divisé par 6 vers le côté plat qui suit {{ui:prop.width}}. Faites-le avant de tourner le triangle. Les trois côtés sont égaux quand {{ui:prop.length}} vaut {{ui:prop.width}} multiplié par 0,866 : pour une largeur de 30 mm, cela donne une longueur de 25,98 mm, et le trou se déplace de 4,33 mm.
+
+Pour en savoir plus : [Placer et ajuster les formes](chapter:shapes#ajouter-une-forme)
+
+### Quelle est la hauteur d'un corps issu d'un croquis, et comment la changer ?
+
+Il n'y a pas d'étape à part pour tirer le contour vers le haut. {{ui:sketch.extrude}} indique seulement ce que devient le contour, puis {{ui:sketch.finishSketch}} crée le corps avec 10 mm de hauteur. Sélectionnez-le et changez {{ui:prop.height}} dans ses propriétés, comme pour toute autre forme.
+
+Pour en savoir plus : [En faire un corps](chapter:sketches#en-faire-un-corps)
+
+### Comment obtenir une bordure autour d’un nom, comme un décalage dans LightBurn ?
+
+Sélectionnez le texte et cliquez sur {{ui:nameTag.makeLayers}} en haut de ses réglages : les lettres restent au-dessus et des calques plus larges, chacun de sa couleur, se placent en dessous. Réglez de combien chaque calque dépasse des lettres, retirez des calques avec **–**, cochez {{ui:nameTag.noHoles}} pour un fond sans ouvertures et ajoutez {{ui:nameTag.keyring}} au besoin. Pour les autres corps, {{ui:editor.tool.offset}} avec {{ui:offset.sideways}} coché n’agrandit que le contour et garde la hauteur.
+
+Pour en savoir plus : [Calques et balises de nom](chapter:text#calques-et-balises-de-nom)
+
+### Comment obtenir le même espace entre mes pièces ?
+
+Sélectionnez au moins trois pièces, appuyez sur [[L]] ({{ui:editor.tool.align}}) et cliquez, à côté du point central d’une ligne, sur le point plus large avec un trait de chaque côté. L’espace entre les bords voisins est alors le même partout, même si les pièces n’ont pas la même taille ; la première et la dernière restent en place. Si le pavé plat qui les porte est aussi sélectionné et qu’il est plus long qu’elles toutes dans cette direction, l’écart avec ses bords est le même. Pour répéter une pièce avec un espacement que vous saisissez, utilisez {{ui:editor.tool.array}}.
+
+Pour en savoir plus : [Espacement égal](chapter:select-and-arrange#espacement-egal)
+
+### Comment rendre le fond d’un corps évidé plus épais que ses parois ?
+
+{{ui:editor.tool.hollow}} donne aux parois et au fond la même épaisseur. Évide d’abord le corps, sélectionne-le ensuite et ouvre {{ui:faceTool.title}} dans le groupe {{ui:editor.section.mirrorPattern}}, clique sur l’intérieur du fond, choisis {{ui:faceTool.direction.out}}, laisse {{ui:faceTool.inset}} à 0 et règle {{ui:faceTool.depth}} sur l’épaisseur supplémentaire, par exemple 2 mm pour un fond de 4 mm sous des parois de 2 mm. Clique ensuite sur {{ui:faceTool.apply}}. Les dimensions extérieures restent inchangées.
+
+Pour en savoir plus : [Tirer une face vers l'extérieur ou l'intérieur](chapter:select-and-arrange#tirer-une-face-vers-l-exterieur-ou-l-interieur)
+
+### Comment choisir quelle moitié d'un fractionnement reçoit les tenons ?
+
+Avec {{ui:split.connectors.plugs}}, {{ui:split.connectors.lip}} et {{ui:split.connectors.dovetail}}, les tenons, la lèvre ou la languette se trouvent toujours sur la moitié derrière la flèche du plan de coupe (la moitié moins), et les trous, le logement ou la rainure dans la moitié vers laquelle pointe la flèche (la moitié plus). Cliquez sur {{ui:split.swapSides}} dans la fenêtre {{ui:split.title}} pour retourner le plan de 180° sur place : les deux moitiés échangent leurs rôles sans déplacer la coupe.
+
+Pour en savoir plus : [Fractionnement](chapter:solids-and-holes#fractionnement)
+
+## Impression et export
+
+### STL, 3MF, OBJ ou STEP : lequel choisir ?
+
+Pour l'imprimante, 3MF ou STL. 3MF garde chaque corps comme une pièce avec son nom et sa couleur ; STL est un seul maillage d'une seule couleur. OBJ transporte aussi les couleurs. STEP est destiné à d'autres logiciels de CAO : il contient la géométrie exacte avec les congés et les chanfreins.
+
+Pour en savoir plus : [Exportation](chapter:files-and-saving#exportation)
+
+### Comment mes couleurs arrivent-elles dans le slicer ?
+
+Exportez en 3MF. Chaque corps garde sa couleur, et un corps peint en plusieurs couleurs porte la peinture sur ses faces. À l'ouverture, Bambu Studio et OrcaSlicer demandent comment faire correspondre les couleurs à vos filaments. Chaque corps arrive avec le filament de sa couleur, que vous pouvez changer dans le trancheur ; un corps de plusieurs couleurs a aussi ses faces peintes avec leurs filaments, si bien qu'OrcaSlicer et les trancheurs qui en dérivent reprennent eux aussi ces couleurs. La fenêtre d'export liste les couleurs sous {{ui:export.colors.title}}, numérotées dans l'ordre où le trancheur en fait les filaments 1, 2, 3 … : si des couleurs sortent inversées à l'impression, vérifiez quel filament chaque numéro a reçu. Deux couleurs presque identiques donnent quand même deux filaments ; {{ui:export.colors.merge}} les réunit en une seule.
+Deux autres couleurs quelconques se réunissent sous {{ui:export.colors.combine}} : choisis la couleur qui disparaît et celle qu'elle devient. Ainsi disparaît aussi une couleur repeinte presque partout dont les derniers restes faisaient encore un filament à part.
+
+Si votre trancheur, par exemple Creality Print, ne reprend pas les couleurs de corps séparés, sélectionnez toutes les pièces, cliquez sur {{ui:editor.tool.group}}, activez {{ui:inspector.multicolor}} ([[Shift+M]]) et exportez de nouveau en 3MF.
+
+Pour en savoir plus : [Peindre en plusieurs couleurs](chapter:shapes#peindre-en-plusieurs-couleurs)
+
+### Mes pièces ne s'emboîtent pas. De quel jeu ont-elles besoin ?
+
+En général de 0,2 à 0,4 mm, selon l'imprimante. Le test d'ajustement le mesure : imprimez la petite plaque à sept trous, trouvez le trou le plus serré dans lequel la tige tourne encore, et saisissez cette valeur comme jeu de votre imprimante. Les nouveaux couvercles, queues d'aronde et filetages partent ensuite de cette valeur.
+
+Pour en savoir plus : [Le jeu de votre imprimante : le test d'ajustement](chapter:printing#le-jeu-de-votre-imprimante-le-test-d-ajustement)
+
+### Pourquoi layerling dit-il qu'une pièce ne tient pas dans l'imprimante ?
+
+La pièce dépasse du bord du plateau ou est plus haute que ce que peut construire l'imprimante choisie. Ce n'est qu'une indication, que l'on peut fermer. Choisissez votre imprimante dans les paramètres, ou découpez une pièce trop grande avec {{ui:editor.tool.split}}.
+
+Pour en savoir plus : [Quand quelque chose ne va pas](chapter:printing#quand-quelque-chose-ne-va-pas)
+
+### Pourquoi les trous sur le côté d'une pièce s'affaissent-ils en haut ?
+
+Un trou couché doit être ponté en haut, et le filament s'y affaisse. Un trou avec une pointe en haut l'évite, car chaque couche repose sur celle du dessous. Pour un seul trou, ajoutez la forme {{ui:shape.teardrop}}, faites-en un trou et groupez-la avec la pièce. Pour beaucoup de trous, ouvrez {{ui:holePattern.title}} et choisissez {{ui:holePattern.form.teardrop}} sous {{ui:holePattern.form}}.
+
+En savoir plus : [Goutte d'eau](chapter:threads-and-mechanics#goutte-d-eau)
+
+## À propos de layerling
+
+### Comment layerling est-il développé, et combien cela coûte-t-il ?
+
+layerling est développé à plein temps, chaque jour, avec des agents IA. Un agent construit une modification, d'autres agents l'examinent indépendamment, cherchent des erreurs et la testent, puis elle retourne au premier agent pour être corrigée. Cela fait des allers-retours sur de nombreux tours, et chaque tour prend beaucoup de temps, car chaque étape est vérifiée sérieusement avant que quoi que ce soit ne sorte. Les modules que d'autres ont apportés à layerling passent exactement par les mêmes contrôles, de même que les signalements et les pull requests des utilisateurs : l'IA travaille sur tout cela.
+
+layerling est gratuit, ne demande pas de compte et le restera. Mais le fabriquer n'est pas gratuit : les agents IA qui sont derrière coûtent beaucoup d'argent chaque mois, et layerling est un travail à plein temps qui doit aussi permettre de vivre. Un [petit don](support:) aide à tout payer : le travail de l'IA, le serveur et le temps du développeur.
+
+Pour en savoir plus : [Exécutez-le vous-même](chapter:offline-and-install#executez-le-vous-meme)
+
+### layerling est-il gratuit, et puis-je vendre ce que je conçois avec ?
+
+layerling est un logiciel libre sous licence AGPL-3.0, sans compte. La licence concerne le programme : qui modifie layerling et le propose à d'autres à travers un réseau doit aussi proposer le code source. Elle ne pose aucune condition sur les modèles que vous créez. Les polices et les modèles que vous importez gardent leurs propres licences.
+
+Si vous souhaitez soutenir le projet, un [petit don](support:) aide à couvrir les frais de serveur et de développement. Il est facultatif, et rien dans layerling n'en dépend.
+
+Pour en savoir plus : [Exécutez-le vous-même](chapter:offline-and-install#executez-le-vous-meme)
+
+### Puis-je utiliser layerling avec une classe ?
+
+Oui. Sur layerling.com ou installé en tant qu'application hors ligne, une classe démarre sans compte ni connexion ; {{ui:workspace.simpleMode}} (`?mode=simple`) allège la barre d'outils pour les plus jeunes élèves, {{ui:workspace.classicLook}} reprend la grille et l'éclairage de Tinkercad, et des fichiers `.lyl` de départ peuvent contenir des [notes](chapter:measuring-and-notes#notes) étape par étape ainsi que des [{{ui:editor.attachments}}](chapter:files-and-saving#attachments). Si vous hébergez vous-même layerling sur le réseau de l'établissement ou sur un serveur cloud, `LAYERLING_SHARED_PROJECTS_DIR` associé à `LAYERLING_NEW_DESIGNS_ON_SERVER=always` conserve toutes les conceptions sur le serveur, les élèves ouvrent les modèles via {{ui:dashboard.openCopy}}, et `LAYERLING_USER_HEADER` derrière Basic Auth ou le SSO de l'école isole chaque élève dans `.users/<user>/` sur le serveur.
+
+Pour en savoir plus : [Utiliser layerling à l'école et en classe](chapter:offline-and-install#using-layerling-in-schools-and-classes)
+
+### Comment signaler un bug ou demander quelque chose ?
+
+{{ui:editor.bugReport}}, dans le pied de page, enregistre un ZIP contenant le design et un court texte sur la version et le navigateur ; il ne contient rien de personnel. Joignez-le sur le forum ou dans les discussions sur GitHub. Les questions et les souhaits sont les bienvenus aux deux endroits.
+
+Pour en savoir plus : [Signaler un bug](chapter:files-and-saving#signaler-un-bug) et [Aide et commentaires](chapter:offline-and-install#aide-et-commentaires)
+
+### Où puis-je télécharger le logo layerling ?
+
+Le symbole, le logo avec le nom pour fonds clairs et sombres et l’icône de l’application sont disponibles en SVG, en PNG transparent et dans une archive ZIP sur la [page des logos](/logos.html?lang=fr). Vous pouvez les utiliser dans des vidéos, des tutoriels, des articles ou des messages de forum à propos de layerling.
+
+Pour en savoir plus : [Aide et commentaires](chapter:offline-and-install#aide-et-commentaires)

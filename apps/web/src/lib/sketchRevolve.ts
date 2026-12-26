@@ -1,6 +1,7 @@
 import type { ManifoldToplevel } from "manifold-3d";
 import type { SketchPoint, SketchProfile, SketchRevolveSettings, SketchSegment } from "@/types/layerling";
 import { MAX_HIGH_RESOLUTION_SIDES } from "@/lib/workplaneSettings";
+import { walkClosesRing } from "@/lib/sketchRingClosed";
 
 export const DEFAULT_SKETCH_REVOLVE_SETTINGS: SketchRevolveSettings = {
   startAngle: 0,
@@ -91,7 +92,7 @@ function orderedPaths(profile: SketchProfile): OrderedPath[] {
       currentId = to.id;
       if (currentId === startId) break;
     }
-    if (steps.length > 0) paths.push({ steps, closed: currentId === startId && steps.length >= 3 });
+    if (steps.length > 0) paths.push({ steps, closed: currentId === startId && walkClosesRing(steps) });
   }
   return paths;
 }
@@ -113,7 +114,7 @@ function samplePath(path: OrderedPath, quality: number) {
     const forward = segment.startId === from.id;
     const firstControl = forward ? from.handleOut : from.handleIn;
     const secondControl = forward ? to.handleIn : to.handleOut;
-    if (segment.kind !== "line" && firstControl && secondControl) {
+    if ((segment.kind ?? "line") !== "line" && firstControl && secondControl) {
       for (let index = 1; index <= curveSamples; index += 1) {
         sampled.push(cubicPoint(from, firstControl, secondControl, to, index / curveSamples));
       }
@@ -185,7 +186,9 @@ export function sketchProfileToRevolvePolygons(profile: SketchProfile, settings?
     return clipped.length >= 3 ? [clipped] : [];
   });
   if (paths.length === 0) return [];
-  const maxZ = Math.max(...paths.flatMap((points) => points.map((point) => point.z)));
+  // A loop, not Math.max(...list): a finely sampled outline has more points than a call takes (round 31).
+  let maxZ = -Infinity;
+  paths.forEach((points) => points.forEach((point) => { if (point.z > maxZ) maxZ = point.z; }));
   const toSectionPoint = (point: SampledPoint): Point2 => [-point.x, maxZ - point.z];
   return paths.flatMap((points) => {
     const sectionPoints = compactPolygon(points.map(toSectionPoint));
@@ -256,7 +259,7 @@ function helicalRevolve(runtime: ManifoldToplevel, section: InstanceType<Manifol
       disposable.push(straight);
       const oriented = direction > 0 ? straight.mirror([0, 0, 1]) : straight;
       if (oriented !== straight) disposable.push(oriented);
-      pieces.push(oriented.warp((vertex) => {
+      const piece = oriented.warp((vertex) => {
         // The ends land exactly where the neighbouring piece starts, a whole turn on the axis.
         const along = -vertex[2] * direction;
         const angle = along >= length - 1e-12 ? to : from + along;
@@ -265,11 +268,13 @@ function helicalRevolve(runtime: ManifoldToplevel, section: InstanceType<Manifol
         vertex[0] = radius * Math.cos(onAxis);
         vertex[1] = direction * radius * Math.sin(onAxis);
         vertex[2] = height + (pitch * angle) / turn;
-      }));
+      });
+      // Freed with the rest even when a later piece fails (Antigravity round 25); the caller frees the result too.
+      disposable.push(piece);
+      pieces.push(piece);
     }
   });
   if (pieces.length === 1) return pieces[0];
-  disposable.push(...pieces);
   return runtime.Manifold.union(pieces);
 }
 

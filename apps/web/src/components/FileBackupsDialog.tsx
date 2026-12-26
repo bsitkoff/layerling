@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useModalDialog } from "@/lib/useModalDialog";
+import { isSaveShortcut } from "@/lib/keyPressed";
 import { Download, FolderOpen, History, Trash2, X } from "lucide-react";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { formatFileSize } from "@/lib/formatFileSize";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import { useMovablePanel } from "@/lib/useMovablePanel";
-import { folderBackupName, type FileBackupMeta } from "@/lib/fileBackupRules";
+import { fileBackupName, folderBackupName, type FileBackupMeta } from "@/lib/fileBackupRules";
 import {
   deleteFileBackups,
   FILE_BACKUPS_CHANGED_EVENT,
@@ -15,7 +17,7 @@ import {
   listFileBackups,
   readFileBackupBytes,
 } from "@/lib/fileBackups";
-import { LYL_MEDIA_TYPE } from "@/lib/lylProject";
+import { LYL_MEDIA_TYPE } from "@/lib/lylConstants";
 import type { LylFileHandle } from "@/lib/lylFileAccess";
 
 /** The design whose backups are shown; without one, every backup of this browser. */
@@ -33,10 +35,7 @@ function saveBytes(fileName: string, bytes: Uint8Array) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** The name a backup is shown and opened under: the file's, or the design's for a snapshot. */
-export function fileBackupName(backup: FileBackupMeta) {
-  return (backup.kind === "overwrite" && backup.fileName ? backup.fileName : backup.projectName).replace(/\.(lyl|skf)$/i, "");
-}
+export { fileBackupName } from "@/lib/fileBackupRules";
 
 /**
  * "Earlier versions": the backups of a design, or of every design, kept by Save before it wrote over a file and every
@@ -45,13 +44,15 @@ export function fileBackupName(backup: FileBackupMeta) {
  */
 export function FileBackupsDialog({ scope, onOpen, onClose }: {
   scope: FileBackupsScope;
-  /** Opens the backup as a new design, under the name given. */
+  /** Opens the backup as a new design, under the name given; `{ ok: false, message }` keeps the window open with the message. */
   onOpen: (file: File, name: string) => Promise<unknown> | unknown;
   onClose: () => void;
 }) {
   const language = useLanguage();
   const movable = useMovablePanel<HTMLDivElement>("layerling.fileBackupsPosition", { floatingStyle: { position: "absolute", margin: 0 } });
   const cardRef = movable.panelRef;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalDialog(dialogRef, { onEscape: onClose, ownEscapeInside: true });
   const [backups, setBackups] = useState<FileBackupMeta[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
@@ -93,8 +94,14 @@ export function FileBackupsDialog({ scope, onOpen, onClose }: {
   const open = (backup: FileBackupMeta) => withBytes(backup, async (bytes) => {
     const name = t("backups.openedName", { name: fileBackupName(backup), when: when(backup.createdAt) });
     const file = new File([bytes as unknown as ArrayBuffer], `${name}.lyl`, { type: LYL_MEDIA_TYPE });
+    // Closed only once the backup opened: a backup that cannot be opened says why here, where the editor would
+    // otherwise show nothing at all (Antigravity round 30).
+    const result = await onOpen(file, name);
+    if (result && typeof result === "object" && (result as { ok?: unknown }).ok === false) {
+      const message = (result as { message?: unknown }).message;
+      throw new Error(typeof message === "string" && message ? message : "Could not open layerling project");
+    }
     onClose();
-    await onOpen(file, name);
   });
 
   const save = (backup: FileBackupMeta) => withBytes(backup, (bytes) => saveBytes(folderBackupName(fileBackupName(backup), new Date(backup.createdAt), backup.kind), bytes));
@@ -108,11 +115,14 @@ export function FileBackupsDialog({ scope, onOpen, onClose }: {
 
   return (
     <div
+      ref={dialogRef}
       className="workspace-modal file-backups-modal"
       role="dialog"
       aria-modal="true"
       aria-label={t("backups.title")}
       onKeyDown={(event) => {
+        // Saving stays with the editor; stopped here, the browser would offer to save the web page.
+        if (isSaveShortcut(event)) return;
         event.stopPropagation();
         if (event.key === "Escape") {
           event.preventDefault();

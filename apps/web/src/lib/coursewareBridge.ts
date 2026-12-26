@@ -14,7 +14,6 @@
  * Incoming messages are accepted only from window.parent at an allowed origin,
  * and outgoing ones are posted only to that origin.
  */
-import { strFromU8, unzipSync } from "fflate";
 import type { LayerlingMcpCommand, LayerlingMcpCommandName } from "@/lib/layerlingMcpProtocol";
 
 export const COURSEWARE_SOURCE_IN = "courseware-cad";
@@ -229,9 +228,14 @@ export function rememberLessonProject(lessonKey: string, projectId: string) {
 type CommandRunner = (command: LayerlingMcpCommand) => Promise<unknown>;
 let commandRunner: CommandRunner | null = null;
 
+/** The ZIP code stays out of the start page's first load (startPageImports.test.ts). */
+const loadZip = () => import("fflate");
+
 /** The editor hands over the same command runner its MCP connection uses. */
 export function registerCoursewareCommandRunner(runner: CommandRunner | null) {
   commandRunner = runner;
+  // Fetched as the editor opens, not at the first Submit: a deploy or a lost connection in between must not stop a hand-in.
+  if (runner) void loadZip().catch(() => undefined);
 }
 
 let commandCounter = 0;
@@ -256,6 +260,7 @@ async function sha256Hex(input: string): Promise<string> {
 
 /** Hash of what was designed: the object graphs and the asset hashes, without names, ids of the save or timestamps. */
 export async function designHashOfLyl(lyl: Uint8Array): Promise<{ hash: string; thumbnail: Uint8Array | null }> {
+  const { strFromU8, unzipSync } = await loadZip();
   const files = unzipSync(lyl, { filter: (file) => file.name === "project.json" || file.name === "thumbnail.png" });
   const projectFile = files["project.json"];
   if (!projectFile) throw new Error("The saved design has no project.json.");

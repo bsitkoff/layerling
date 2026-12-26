@@ -3,10 +3,11 @@
 import { CLASSROOM_COPY, OFFICIAL_SITE_URL } from "@/lib/classroomCopy";
 import { Heart, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { guideHref } from "@/lib/guideLinks";
 import { LANGUAGE_INFO, t, type Language } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import { useSimpleMode } from "@/lib/useSimpleMode";
-import { SOURCE_CODE_URL, releaseNotesUrl, type AppUpdateInfo } from "@/lib/appUpdate";
+import { SOURCE_CODE_URL, releaseNotesUrl, runsOnThisComputer, type AppUpdateInfo } from "@/lib/appUpdate";
 import { useAppUpdate } from "@/lib/useAppUpdate";
 import { SHOW_WHATS_NEW_EVENT } from "@/lib/useWhatsNew";
 import { InstallAppHint } from "@/components/InstallAppHint";
@@ -88,10 +89,6 @@ function joinWithDots(items: ReactNode[]) {
     );
 }
 
-// The anchor of the Windows quickstart section, which also explains updating.
-function updateStepsUrl(language: Language) {
-  return `${readmeUrl(language)}#${LANGUAGE_INFO[language].quickstartAnchor}`;
-}
 
 /**
  * Dieselbe Zeile auf der Startseite und unter dem Arbeitsbereich. Im Editor
@@ -101,6 +98,8 @@ function updateStepsUrl(language: Language) {
 export function AppFooter({
   variant = "dashboard",
   version,
+  showHoverHints,
+  hoverHintsSkip,
   updateInfo,
   onBugReport,
   onShowWelcome,
@@ -108,6 +107,10 @@ export function AppFooter({
 }: {
   variant?: "dashboard" | "editor";
   version: string;
+  /** Off keeps the hover bubble of the installed app and the pen away too (Discussion #2400). */
+  showHoverHints?: boolean;
+  /** Controls that get no hover bubble while the hints are off only on the workplane (Discussion #2459). */
+  hoverHintsSkip?: (element: Element) => boolean;
   updateInfo?: AppUpdateInfo | null;
   /** Im Editor: den Entwurf als Fehlerbericht speichern. */
   onBugReport?: () => void;
@@ -126,7 +129,7 @@ export function AppFooter({
   // exported page cannot know where it will be opened.
   const [runsLocally, setRunsLocally] = useState(false);
   useEffect(() => {
-    setRunsLocally(["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
+    setRunsLocally(runsOnThisComputer());
   }, []);
 
   // The footer is all links out of the program: the project, the forum, the release notes, the support page (#695).
@@ -142,7 +145,7 @@ export function AppFooter({
     <>
     {variant === "editor" && !CLASSROOM_COPY ? <InstallAppHint variant="editor" /> : null}
     {variant === "editor" && !CLASSROOM_COPY ? <TabletHint variant="editor" /> : null}
-    {variant === "editor" ? <PenHoverTips /> : null}
+    {variant === "editor" && showHoverHints !== false ? <PenHoverTips skip={hoverHintsSkip} /> : null}
     {sponsor && supportCardEnabled(SUPPORT_SETTINGS) ? <SupportNudge href={sponsor.href} /> : null}
     <footer className={variant === "editor" ? "dashboard-legal editor-legal" : "dashboard-legal"}>
       <div className="dashboard-legal-group">
@@ -186,6 +189,16 @@ export function AppFooter({
           <a href={t("welcome.guideUrl")} target="_blank" rel="noreferrer" key="guide">
             {t("dashboard.userGuide")}
           </a>,
+          // The frequent questions, between the guide and the places to ask: most of what is asked there is answered here.
+          // The keys, on the start page, where no design is open to show them (Discussion #2450).
+          variant === "dashboard" ? (
+            <a href={guideHref(language, "shortcuts")} target="_blank" rel="noreferrer" key="shortcuts">
+              {t("dashboard.shortcutsLink")}
+            </a>
+          ) : null,
+          <a href={guideHref(language, "faq")} target="_blank" rel="noreferrer" key="faq">
+            {t("dashboard.faq")}
+          </a>,
           <a href={communityUrl(language)} target="_blank" rel="noreferrer" key="community">
             {t("dashboard.forum")}
           </a>,
@@ -209,9 +222,11 @@ export function AppFooter({
               {t("editor.bugReport")}
             </a>
           ) : null,
-          ...legalLinks(language).map((link) => (
+          // On the start page the legal pages go to the line below, beside the trademark note, so the links above fit on
+          // one line (Discussion #2450).
+          ...(variant === "dashboard" ? [] : legalLinks(language).map((link) => (
             <a key={link.href} href={link.href}>{link.label}</a>
-          )),
+          ))),
         ])}
       </div>
       <div className="dashboard-legal-group">
@@ -233,13 +248,14 @@ export function AppFooter({
               {t("whatsNew.footerLink")}
             </a>
           ) : null,
-          <a href={releaseNotesUrl()} target="_blank" rel="noreferrer" key="releases" data-help={t("dashboard.footerHelp")}>
+          // Only the version: the words are the tooltip, which keeps the line short in every language (Discussion #2450).
+          <a href={releaseNotesUrl()} target="_blank" rel="noreferrer" key="releases" title={t("dashboard.releaseNotesTitle")} data-help={t("dashboard.footerHelp")}>
             {t("dashboard.releaseNotes", { version })}
           </a>,
           update ? (
             <a
               className="dashboard-legal-update"
-              href={runsLocally ? updateStepsUrl(language) : update.releaseUrl}
+              href={runsLocally ? guideHref(language, undefined, "faqOwnCopyUpdates") : update.releaseUrl}
               target="_blank"
               rel="noreferrer"
               key="update-available"
@@ -257,7 +273,19 @@ export function AppFooter({
           <a href={OFFICIAL_SITE_URL} target="_blank" rel="noreferrer">layerling.com</a>.
         </p>
       ) : null}
-      {variant === "dashboard" ? <p className="dashboard-trademark">{t("footer.trademark")}</p> : null}
+      {variant === "dashboard" ? (
+        <p className="dashboard-trademark">
+          {joinWithDots([
+            ...legalLinks(language).map((link) => (
+              <a key={link.href} href={link.href}>{link.label}</a>
+            )),
+            <a key="logos" href={`/logos.html?lang=${encodeURIComponent(language)}`}>
+              Logos
+            </a>,
+            <span key="trademark">{t("footer.trademark")}</span>,
+          ])}
+        </p>
+      ) : null}
     </footer>
     </>
   );

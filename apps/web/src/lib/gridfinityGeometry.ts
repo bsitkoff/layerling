@@ -2,9 +2,12 @@ import * as THREE from "three";
 import { toCreasedNormals } from "@/lib/creasedNormals";
 import type { ManifoldToplevel } from "manifold-3d";
 import { loadedManifoldRuntime, requestManifoldRuntime } from "@/lib/manifoldHandle";
+import { weldFlatScaled } from "@/lib/gridWeld";
 import { segmentSegmentDistance } from "@/lib/holePattern";
 import { findSketchOutlineIntersection } from "@/lib/sketchProfileValidation";
 import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, GridfinityLabelCorner, GridfinityOpening, GridfinityOutlinePoint, GridfinityType, SketchProfile, WorkplaneShape } from "@/types/layerling";
+
+export { MIN_GRIDFINITY_LABEL_TEXT_SIZE, GRIDFINITY_LABEL_FONTS } from "@/lib/shapeSettingLimits";
 
 /*
  * Gridfinity (#381), the open storage system by Zack Freedman: bins on a 42 mm grid
@@ -31,8 +34,7 @@ import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, Gridfinity
  * The wall (0.95 mm unless it is set), the floor (1.2 mm) and the depth of the
  * magnet holes (2.4 mm) are not in the specification; the floor and the holes'
  * depth are fixed here. The top of the lip is sharp as drawn; the edge tool
- * rounds it. A baseplate has no magnet holes: the specification's plate is an
- * open frame with nothing to hold one.
+ * rounds it.
  *
  * Every outline of the body is an inset of one rounded rectangle whose corner
  * centres stay where they are - the outer wall, the inside, each step of the
@@ -73,8 +75,8 @@ import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, Gridfinity
  * common generators' half-size bins, it changes only the grid: a bin is still
  * 0.5 mm smaller than its cells, a foot has the same steps and corners (20.5 mm
  * across at the top), and the lip follows the outline. The magnet holes, one
- * under each foot, stay where a baseplate with magnets from another generator
- * has them.
+ * under each foot, stay where a baseplate with magnets, from layerling or another
+ * generator, has them.
  *
  * A bin's floor can be raised (#455), for a bin blank to cut shapes into: the
  * bin is solid up to it, at most to where the lip's support leaves the wall,
@@ -122,7 +124,9 @@ import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, Gridfinity
  * whole one is from its 42 mm, against the grid and lined up with it, two to
  * each unit, so a bin on the half-size grid stands in the row or reaches from
  * the grid into it. Where two rows meet, a cell fills the corner; what is left of
- * the padding stays solid outside the row. The half-size grid and these cells
+ * the padding stays solid outside the row. With exactly 21 mm the row reaches
+ * the plate's side, which then takes the Swallowtail pockets and clip notches of
+ * a side without padding (Discussion #2236). The half-size grid and these cells
  * are not in the specification.
  *
  * A bin can overhang its grid on any side, out over a baseplate's padding to
@@ -145,22 +149,31 @@ import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, Gridfinity
  *
  * A baseplate can also stand on a 2.4 mm floor (Swallowtail, #1061), so plates
  * printed side by side click together: under the middle of each cell along a
- * side without padding the floor has half a dovetail pocket, 2 mm deep. Its
- * bottom 0.6 mm is a lip along its sides from where the key's slots begin, 2.5 mm
- * in, growing to 0.2 mm at its end; the seam is open. A printed key, two pocket
- * halves back to back with a slot into each end, smaller by the plate's clearance
- * on every side, is pressed into the pockets across a seam from below and held by
- * the lips. With Corner pockets only (Discussion #1859) only the first and last
- * cell of each side have a pocket. A plate fitted into an outline has none.
+ * side without padding, or whose half cells reach it (Discussion #2236), the
+ * floor has half a dovetail pocket, 2 mm deep. Its bottom 0.6 mm is a lip along
+ * its sides from where the key's slots begin, 2.5 mm in, growing to 0.2 mm at
+ * its end; the seam is open. A printed key, two pocket halves back to back with
+ * a slot into each end, smaller by the plate's clearance on every side, is
+ * pressed into the pockets across a seam from below and held by the lips. With
+ * Corner pockets only (Discussion #1859) only the first and last cell of each
+ * side have a pocket. A plate fitted into an outline has none.
+ *
+ * A baseplate can hold magnets as well (Discussion #2236): it then stands on the
+ * floor a hollowed box gets with them (Discussion #1693), 3.6 mm, and in each
+ * corner of every socket a hole opens upwards in it, under a bin's own, with 1.2
+ * mm of floor below. A half cell has one, where a whole cell's would be if the
+ * grid went on into the padding. With Swallowtail as well the plate keeps the one
+ * floor, the thicker. A plate fitted into an outline has none, and the
+ * specification's plate has none either.
  *
  * A baseplate can also have clip notches, for the wall clips of ostat's
  * Gridfinity Extended baseplates (Connector_Clip, size 10, tolerance 0.1), so
  * plates of either make join: at the middle of each cell along a side without
- * padding the rim is cut away 10.2 mm wide from 0.05 mm under where the
- * socket's wall turns upright, but for a wall 1 mm thick and 1.5 mm tall at the
- * plate's side. Two plates side by side leave a wall of 2 mm there, and the clip,
- * a piece of the rim with a slot for that wall, is pressed over it from above. A
- * plate fitted into an outline has none.
+ * padding, or whose half cells reach it, the rim is cut away 10.2 mm wide from
+ * 0.05 mm under where the socket's wall turns upright, but for a wall 1 mm thick
+ * and 1.5 mm tall at the plate's side. Two plates side by side leave a wall of
+ * 2 mm there, and the clip, a piece of the rim with a slot for that wall, is
+ * pressed over it from above. A plate fitted into an outline has none.
  *
  * The lip's top can be chamfered (#780) as the edge tool would: the chamfer
  * takes its size off the outer wall and off the slope a stacked bin's feet rest
@@ -181,6 +194,17 @@ import type { GridfinityCompartmentLabel, GridfinityCompartmentSplit, Gridfinity
  * and no magnet holes, standing on y = 0. Its walls, floor, compartments,
  * scoops, shelves and open sides are built as a bin's, and its dividers and
  * shelves run up to the top, as nothing stacks on it.
+ *
+ * A tray with the stacking rim (Discussion #2399) has the bin's lip within its
+ * height and stands on a hollow foot: from y = 0 to 4.75 its wall's outside is
+ * a foot of the tray's size, the bin's foot profile, and its inside follows the
+ * foot down to the floor on the plate, set in by the wall's thickness square to
+ * the slopes, so the foot is no thicker than the wall. A tray of the same size
+ * stands in the lip with its foot, as bins stack. The foot runs all round, also
+ * under an open side, where only the floor and the foot's chamfer under it are
+ * left, so an open tray stands on a closed one too. It takes no finger scoops:
+ * the foot's slope does their job; nor, while the floor lies in the foot, does
+ * a compartment's floor round into its walls.
  *
  * A bin's outer corners can be rounded less than the specification's 3.75 mm,
  * down to square (#856), so bins side by side in a drawer leave only their
@@ -210,8 +234,13 @@ export const GRIDFINITY_BIN_RADIUS = 3.75;
 export const GRIDFINITY_BASEPLATE_RADIUS = 4;
 /** The bin's wall unless it is set: not in the specification. */
 export const DEFAULT_GRIDFINITY_WALL_THICKNESS = 0.95;
-/** The thinnest wall: two lines of a 0.4 mm nozzle. The thickest is where the walls meet. */
+/** The thinnest wall: two lines of a 0.4 mm nozzle. The thickest is where the walls meet, or MAX_GRIDFINITY_TRAY_RIM_WALL. */
 export const MIN_GRIDFINITY_WALL_THICKNESS = 0.8;
+/**
+ * The thickest wall of a tray with the stacking rim (Discussion #2399): its foot's inside, set in by 1.4 sqrt 2 across the
+ * lower slope, stays 3.73 mm in at the floor, within the corners' 3.75 mm, so its corners stay round all the way down.
+ */
+const MAX_GRIDFINITY_TRAY_RIM_WALL = 1.4;
 export const GRIDFINITY_FLOOR = 1.2;
 export const GRIDFINITY_MAGNET_DIAMETER = 6.5;
 export const GRIDFINITY_MAGNET_DEPTH = 2.4;
@@ -294,6 +323,8 @@ export const MIN_GRIDFINITY_TRAY_SIZE = 10;
 export const MAX_GRIDFINITY_TRAY_SIZE = MAX_GRIDFINITY_UNITS * GRIDFINITY_GRID;
 /** A tray's height: at least the 1.2 mm floor and a wall above it, at most the 20 height units of the tallest bin. */
 export const MIN_GRIDFINITY_TRAY_HEIGHT = 3;
+/** A tray with the stacking rim, as tall as a bin of one unit with the lip: the lip's support leaves the wall over the foot's top (Discussion #2399). */
+const MIN_GRIDFINITY_TRAY_RIM_HEIGHT = GRIDFINITY_HEIGHT_UNIT + GRIDFINITY_LIP_HEIGHT;
 export const MAX_GRIDFINITY_TRAY_HEIGHT = MAX_GRIDFINITY_HEIGHT_UNITS * GRIDFINITY_HEIGHT_UNIT;
 /** A new tray's size, and the height a baseplate turned into a tray gets. */
 export const DEFAULT_GRIDFINITY_TRAY_SIZE = { width: 80, depth: 40, height: 20 };
@@ -317,14 +348,35 @@ export const MAX_GRIDFINITY_LABEL_CORNER_SIZE = 10;
 export const GRIDFINITY_LABEL_TEXT_HEIGHT = 0.4;
 /** How far the letters reach down into their shelf: the display mesh's shelves sit 0.0017 mm low (LABEL_MESH_NUDGE), and letters standing on the top would float apart from them. */
 export const GRIDFINITY_LABEL_TEXT_SINK = 0.05;
-/** The smallest capital the letters are fitted to, in mm: a shelf with less room for its text leaves the text out. */
-export const MIN_GRIDFINITY_LABEL_TEXT_SIZE = 3;
 /** The most characters a shelf's text takes, as many as a text shape's. */
 export const MAX_GRIDFINITY_LABEL_TEXT_LENGTH = 24;
 /** Kept between the letters and a shelf's front edge or free end. */
 const LABEL_TEXT_EDGE = 0.4;
 /** Kept between the letters and a wall, beyond the lip's support leaning in over them. */
 const LABEL_TEXT_CLEAR = 0.3;
+/** How thick a swappable label is (Discussion #2509). */
+export const GRIDFINITY_SWAP_LABEL_THICKNESS = 1;
+/**
+ * Swappable labels: a label pushed into a slot in the shelf's top from its front edge, its ends under the slot's lip at
+ * each end, 0.6 mm thick and 1 mm long. The slot is 0.2 mm higher than the label, and the shelf's front strip reaches
+ * 0.8 mm under the slot's floor. The slot keeps 0.4 mm from the wall, or from the stacking lip's support where it leans in
+ * over the shelf.
+ */
+const LABEL_SWAP_SKIN = 0.6;
+const LABEL_SWAP_FLOOR = LABEL_SWAP_SKIN + GRIDFINITY_SWAP_LABEL_THICKNESS + 0.2;
+const LABEL_SWAP_LAND = LABEL_SWAP_FLOOR + 0.8;
+const LABEL_SWAP_LIP = 1;
+const LABEL_SWAP_BACK = 0.4;
+/** How far a slot ends from where its shelf's letters could end (its room): the rail beside the lip. */
+const LABEL_SWAP_RAIL = 1.2;
+/** A label is this much shorter than its slot at each end, and LABEL_SWAP_FRONT narrower than it at the shelf's front edge. */
+const LABEL_SWAP_PLAY = 0.4;
+const LABEL_SWAP_FRONT = 1;
+/** The smallest label a slot is cut for: shorter or narrower, the shelf keeps its letters instead. */
+const LABEL_SWAP_MIN_LENGTH = 10;
+const LABEL_SWAP_MIN_WIDTH = 4;
+/** The space between labels laid out in front of their bin. */
+const LABEL_SWAP_SPACING = 4;
 /** The smallest scoop radius: below about 3.2 mm the floor's 2.8 mm rounding (the inner corners' radius with a wall of 0.95) still shows through the sunk scoop. */
 export const MIN_GRIDFINITY_SCOOP_RADIUS = 3.5;
 /** The lowest floor inside a bin, measured from the underside: the 1.2 mm floor on the feet. */
@@ -353,7 +405,7 @@ const OPENING_CORNER_CLEAR = 0.01;
 const OPENING_CORNER_GIVE = 0.5;
 /** An opening this close to the full wall or to the floor (mm) opens it fully, so no sliver of wall is left beside it. */
 const OPENING_SNAP = 0.5;
-/** An opening's bottom this close to the ledge and the dividers' top (mm) moves off it, so their faces never meet. */
+/** An opening's bottom this close to the ledge, the dividers' top or a bend of a rim tray's foot (mm) moves off it, so their faces never meet. */
 const OPENING_LEDGE_CLEAR = 0.05;
 /** The narrowest compartment: the kernel's cut fails below about 5.6 mm and leaves slivers up to 5.65. */
 export const MIN_GRIDFINITY_COMPARTMENT = 6;
@@ -367,7 +419,7 @@ export const MAX_GRIDFINITY_COMPARTMENT_PARTS = 6;
 export const MIN_GRIDFINITY_DIVIDER_HEIGHT = 3;
 /** A divider height (#1560) this close under the full height, or over it, is the full height, so the dividers never stop a hair under the top. */
 const DIVIDER_HEIGHT_SNAP = 0.1;
-/** Dividers set lower whose top lands this close (mm) to a wall label's land, the lip support's foot or a tray's shelf lowered for a text stand on it: just off them the exact body has edges shorter than 0.01 mm. */
+/** Dividers set lower whose top lands this close (mm) to a wall label's land, the lip support's foot, a tray's shelf lowered for a text or a bend of a rim tray's foot stand on it: just off them the exact body has edges shorter than 0.01 mm. */
 const DIVIDER_CREASE_SNAP = 0.011;
 
 /** Section of a foot, a socket or the wall: inset from the outline, at a height. */
@@ -377,9 +429,40 @@ export type GridfinityStep = [inset: number, y: number];
 export const GRIDFINITY_FOOT: GridfinityStep[] = [[2.95, 0], [2.15, 0.8], [2.15, 2.6], [0, 4.75]];
 /** The baseplate's socket, inset from the 42 mm cell: a 0.35 band, then 0.7 at 45 degrees, 1.8 straight, 2.15 at 45 degrees. */
 export const GRIDFINITY_SOCKET: GridfinityStep[] = [[2.85, 0], [2.85, 0.35], [2.15, 1.05], [2.15, 2.85], [0, 5]];
+/** A rim foot's inner face rises over its outer one by the wall's thickness times this on the 45 degree slopes (Discussion #2399). */
+const FOOT_RISE = Math.SQRT2 - 1;
+/** A floor this close to a bend of the rim foot is taken as on it, so no step of the wall is shorter than 0.01 mm. */
+const FOOT_CREASE_SNAP = 0.01;
 
 /**
- * A socket as it is cut out of a baseplate standing on `floor` (Swallowtail's, or none): ending on the floor, or running
+ * The floor a baseplate stands on: with magnet holes the floor a hollowed box gets with them (Discussion #1693), else
+ * Swallowtail's, or none.
+ */
+function gridfinityPlateFloor(swallowtail: boolean, magnets: boolean) {
+  return magnets ? GRIDFINITY_FLOOR + GRIDFINITY_MAGNET_DEPTH : swallowtail ? GRIDFINITY_SWALLOWTAIL_FLOOR : 0;
+}
+
+/**
+ * A shape as an opened project gives it, without magnet holes a baseplate was only carrying (Discussion #2236): a bin made
+ * into a baseplate kept `gridfinityMagnets`, which a plate ignored until then, so it was saved 5 mm tall (7.4 with Swallowtail),
+ * without the floor. Left on, it would grow by 3.6 mm on opening, into the bins standing on it and out of its group's box.
+ * A plate saved with the floor has its height; the switch in the inspector turns the holes on, with the floor, as before.
+ * Groups and bundles are followed down.
+ */
+export function withoutStaleBaseplateMagnets<T extends GridfinityShapeFields & { kind?: string; height: number; groupedShapes?: T[] }>(shape: T): T {
+  let next = shape;
+  if (shape.kind === "gridfinity" && shape.gridfinityMagnets === true && normalizeGridfinityType(shape.gridfinityType) === "baseplate" && shape.height < GRIDFINITY_BASEPLATE_HEIGHT + GRIDFINITY_FLOOR + GRIDFINITY_MAGNET_DEPTH - 0.01) {
+    next = { ...next, gridfinityMagnets: false };
+  }
+  if (shape.groupedShapes?.length) {
+    const children = shape.groupedShapes.map(withoutStaleBaseplateMagnets);
+    if (children.some((child, index) => child !== shape.groupedShapes?.[index])) next = { ...next, groupedShapes: children };
+  }
+  return next;
+}
+
+/**
+ * A socket as it is cut out of a baseplate standing on `floor` (gridfinityPlateFloor): ending on the floor, or running
  * `past` under the plate without one, and `past` over its top, so the cutter shares no face with the plate.
  */
 export function gridfinitySocketSteps(floor: number, past: number): GridfinityStep[] {
@@ -407,12 +490,14 @@ export type GridfinityShapeFields = Pick<WorkplaneShape, "width" | "height"> & {
   gridfinitySwallowtail?: boolean;
   gridfinitySwallowtailClearance?: number;
   gridfinitySwallowtailCorners?: boolean;
+  gridfinityTrayRim?: boolean;
   gridfinityClipNotches?: boolean;
   gridfinityClipCount?: number;
   gridfinityHalfCells?: boolean;
   gridfinityPuzzle?: boolean;
   gridfinityPuzzleSides?: GridfinityWall[];
   gridfinityPuzzleFit?: number;
+  gridfinityStrip?: GridfinityStrip;
   gridfinityLabelBack?: boolean;
   gridfinityLabelFront?: boolean;
   gridfinityLabelLeft?: boolean;
@@ -431,6 +516,8 @@ export type GridfinityShapeFields = Pick<WorkplaneShape, "width" | "height"> & {
   gridfinityLabelRightOffset?: number;
   gridfinityLabelCorner?: GridfinityLabelCorner;
   gridfinityLabelCornerSize?: number;
+  /** Swappable labels (Discussion #2509): every shelf with room takes a slot for a label printed apart. */
+  gridfinityLabelSwap?: boolean;
   gridfinityLabelBackText?: string;
   gridfinityLabelFrontText?: string;
   gridfinityLabelLeftText?: string;
@@ -488,9 +575,9 @@ export function normalizeGridfinityType(value?: string): GridfinityType {
   return value === "baseplate" || value === "tray" ? value : "bin";
 }
 
-/** Where the body's walls start (#837): on a bin's feet, or on y = 0 for a tray. A baseplate's is never read. */
-function gridfinityBase(type: GridfinityType) {
-  return type === "tray" ? 0 : GRIDFINITY_FOOT_HEIGHT;
+/** Where the body's walls start (#837): on a bin's feet or a tray's rim foot, or on y = 0 for a flat tray. A baseplate's is never read. */
+function gridfinityBase(type: GridfinityType, rim: boolean) {
+  return type === "tray" && !rim ? 0 : GRIDFINITY_FOOT_HEIGHT;
 }
 
 /** The lowest floor, measured from the underside: the 1.2 mm floor on the feet, or on a tray's flat bottom. */
@@ -498,22 +585,71 @@ function floorMinHeight(type: GridfinityType) {
   return type === "tray" ? GRIDFINITY_FLOOR : MIN_GRIDFINITY_FLOOR_HEIGHT;
 }
 
-/** Where the label shelves and dividers stop: 0.85 mm under the top, clear of a stacked bin's feet, or at a tray's top. */
-function gridfinityDividerTop(type: GridfinityType, top: number) {
-  return type === "tray" ? top : top - LABEL_DROP;
+/** Where the label shelves and dividers stop: 0.85 mm under the top, clear of a stacked bin's feet, or at the top of a tray without the lip. */
+function gridfinityDividerTop(type: GridfinityType, top: number, lip: boolean) {
+  return type === "tray" && !lip ? top : top - LABEL_DROP;
 }
 
-/** A label shelf's top: the dividers' full top, or 0.4 mm lower on a tray where it carries a text, so its letters end level with the tray's top (#1501). */
+/** A label shelf's top: the dividers' full top, or 0.4 mm lower on a tray without the lip where it carries a text, so its letters end level with the tray's top (#1501). */
 function labelTop(plan: GridfinityPlan, lettered: boolean) {
-  return lettered && plan.type === "tray" ? plan.dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT : plan.dividerTop;
+  return lettered && plan.type === "tray" && !plan.lip ? plan.dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT : plan.dividerTop;
 }
 
-/** A tray's box (#837): its width, depth and height in mm as they are, kept to the tray's limits. */
-function gridfinityTraySize(shape: Pick<GridfinityShapeFields, "width" | "depth" | "height">) {
+/** Whether a tray can take the stacking rim (Discussion #2399): a side not switched open, to carry the lip. */
+export function gridfinityTrayRimFits(shape: GridfinityShapeFields) {
+  return LABEL_WALLS.some((wall) => shape[GRIDFINITY_OPEN_WALL_KEYS[wall]] !== true);
+}
+
+/** Whether a tray with the rim has a side open, which Manifold takes off its closed drawing. */
+export function gridfinityRimOpen(plan: GridfinityPlan) {
+  return plan.rim && LABEL_WALLS.some((wall) => plan.open[wall]);
+}
+
+/** Whether a tray has the stacking rim. */
+function gridfinityHasTrayRim(shape: GridfinityShapeFields) {
+  return normalizeGridfinityType(shape.gridfinityType) === "tray" && shape.gridfinityTrayRim === true && gridfinityTrayRimFits(shape);
+}
+
+/**
+ * The rim foot's inside from the foot's top down to the floor (Discussion #2399): the outer foot set in by the wall's
+ * thickness square to it, so by t on its straight part and t sqrt 2 across its slopes, whose bends rise by t (sqrt 2 - 1).
+ */
+function rimInnerFoot(wallThickness: number, floor: number): GridfinityStep[] {
+  const [, [straight, lower], [, upper], [, high]] = GRIDFINITY_FOOT.map(([inset, y]): GridfinityStep => [inset + wallThickness, y + wallThickness * FOOT_RISE]);
+  const top: GridfinityStep = [wallThickness, high];
+  // On the upper slope the inside is set in by as much again as the floor lies under the foot's top.
+  if (floor > upper + FOOT_CREASE_SNAP) return [top, [wallThickness + high - floor, floor]];
+  if (floor >= upper - FOOT_CREASE_SNAP) return [top, [straight, floor]];
+  if (floor >= lower - FOOT_CREASE_SNAP) return [top, [straight, upper], [straight, floor]];
+  return [top, [straight, upper], [straight, lower], [straight + lower - floor, floor]];
+}
+
+/** The top of a rim foot's inside, its wall's thickness times FOOT_RISE over the foot's 4.75 mm. */
+function rimFootTop(wallThickness: number) {
+  return GRIDFINITY_FOOT_HEIGHT + wallThickness * FOOT_RISE;
+}
+
+/** Whether a tray's floor lies in its rim foot, where the inside narrows and a compartment's floor is not rounded. */
+export function gridfinityFloorInRimFoot(plan: { rim: boolean; floor: number; wallThickness: number }) {
+  return plan.rim && plan.floor < rimFootTop(plan.wallThickness) - FOOT_CREASE_SNAP;
+}
+
+/** The heights where a rim foot's faces bend, outside and inside: a divider's top or a notch's bottom just off one leaves the exact body edges shorter than 0.01 mm. */
+function rimFootCreases(wallThickness: number) {
+  return GRIDFINITY_FOOT.slice(2).flatMap(([, y]) => [y, y + wallThickness * FOOT_RISE]);
+}
+
+/** The lowest a tray can be (#837): 3 mm, or with the stacking rim as tall as a bin of one unit. */
+export function gridfinityTrayMinHeight(shape: GridfinityShapeFields) {
+  return gridfinityHasTrayRim(shape) ? MIN_GRIDFINITY_TRAY_RIM_HEIGHT : MIN_GRIDFINITY_TRAY_HEIGHT;
+}
+
+/** A tray's box (#837): its width, depth and height in mm as they are, kept to the tray's limits; with the rim at least its lowest height. */
+function gridfinityTraySize(shape: GridfinityShapeFields) {
   return {
     width: clampLabel(shape.width, DEFAULT_GRIDFINITY_TRAY_SIZE.width, MIN_GRIDFINITY_TRAY_SIZE, MAX_GRIDFINITY_BED_REACH),
     depth: clampLabel(shape.depth ?? shape.width, DEFAULT_GRIDFINITY_TRAY_SIZE.depth, MIN_GRIDFINITY_TRAY_SIZE, MAX_GRIDFINITY_BED_REACH),
-    height: clampLabel(shape.height, DEFAULT_GRIDFINITY_TRAY_SIZE.height, MIN_GRIDFINITY_TRAY_HEIGHT, MAX_GRIDFINITY_TRAY_HEIGHT),
+    height: clampLabel(shape.height, DEFAULT_GRIDFINITY_TRAY_SIZE.height, gridfinityTrayMinHeight(shape), MAX_GRIDFINITY_TRAY_HEIGHT),
   };
 }
 
@@ -582,12 +718,12 @@ export function gridfinityUnits(shape: GridfinityShapeFields) {
 
 /**
  * The size of a bin or baseplate of so many units; a bin on the half-size grid counts units of 21 mm, and its box
- * takes its growth in (gridfinityGrowth): a baseplate's padding, and with Swallowtail its floor (#1061), or a bin's
- * overhang.
+ * takes its growth in (gridfinityGrowth): a baseplate's padding, and its floor with Swallowtail (#1061) or magnet holes
+ * (Discussion #2236), or a bin's overhang.
  */
-export function gridfinitySize(type: GridfinityType, count: { x: number; z: number; y: number }, lip = true, pitch = GRIDFINITY_GRID, growth = NO_GRIDFINITY_PADDING, swallowtail = false) {
+export function gridfinitySize(type: GridfinityType, count: { x: number; z: number; y: number }, lip = true, pitch = GRIDFINITY_GRID, growth = NO_GRIDFINITY_PADDING, swallowtail = false, magnets = false) {
   // To 0.01 mm, as the padding is stored, so 252 + 22.98 + 22.97 is 297.95.
-  if (type === "baseplate") return { width: Math.round((count.x * GRIDFINITY_GRID + growth.left + growth.right) * 100) / 100, depth: Math.round((count.z * GRIDFINITY_GRID + growth.back + growth.front) * 100) / 100, height: GRIDFINITY_BASEPLATE_HEIGHT + (swallowtail ? GRIDFINITY_SWALLOWTAIL_FLOOR : 0) };
+  if (type === "baseplate") return { width: Math.round((count.x * GRIDFINITY_GRID + growth.left + growth.right) * 100) / 100, depth: Math.round((count.z * GRIDFINITY_GRID + growth.back + growth.front) * 100) / 100, height: GRIDFINITY_BASEPLATE_HEIGHT + gridfinityPlateFloor(swallowtail, magnets) };
   return {
     width: Math.round((count.x * pitch - 2 * GRIDFINITY_CLEARANCE + growth.left + growth.right) * 100) / 100,
     depth: Math.round((count.z * pitch - 2 * GRIDFINITY_CLEARANCE + growth.back + growth.front) * 100) / 100,
@@ -603,7 +739,8 @@ export function gridfinitySize(type: GridfinityType, count: { x: number; z: numb
 export function gridfinityFootprintPatch(shape: GridfinityShapeFields) {
   if (normalizeGridfinityType(shape.gridfinityType) === "tray") return gridfinityTraySize(shape);
   if (normalizeGridfinityType(shape.gridfinityType) === "baseplate" && normalizeGridfinityOutline(shape.gridfinityOutline)) return gridfinityOutlineSize(shape);
-  return gridfinitySize(normalizeGridfinityType(shape.gridfinityType), gridfinityUnits(shape), shape.gridfinityLip !== false, gridfinityPitch(shape), gridfinityGrowth(shape), shape.gridfinitySwallowtail === true);
+  if (gridfinityIsStrip(shape)) return gridfinityStripSize(shape);
+  return gridfinitySize(normalizeGridfinityType(shape.gridfinityType), gridfinityUnits(shape), shape.gridfinityLip !== false, gridfinityPitch(shape), gridfinityGrowth(shape), shape.gridfinitySwallowtail === true, shape.gridfinityMagnets === true);
 }
 
 /**
@@ -618,7 +755,7 @@ export function gridfinityFootprintPatch(shape: GridfinityShapeFields) {
  * many units as the bed takes (#1917). A large plate switched off goes back to
  * at most 6 units and keeps its padding.
  */
-export function gridfinityShapePatch(shape: GridfinityShapeFields, next: { type?: GridfinityType; x?: number; z?: number; y?: number; lip?: boolean; halfGrid?: boolean; largePlate?: boolean; swallowtail?: boolean }, bed: GridfinityBed = null) {
+export function gridfinityShapePatch(shape: GridfinityShapeFields, next: { type?: GridfinityType; x?: number; z?: number; y?: number; lip?: boolean; halfGrid?: boolean; largePlate?: boolean; swallowtail?: boolean; magnets?: boolean }, bed: GridfinityBed = null) {
   const current = gridfinityUnits(shape);
   const currentType = normalizeGridfinityType(shape.gridfinityType);
   const type = next.type ?? currentType;
@@ -626,15 +763,21 @@ export function gridfinityShapePatch(shape: GridfinityShapeFields, next: { type?
   const halfGrid = next.halfGrid ?? shape.gridfinityHalfGrid === true;
   const largePlate = next.largePlate ?? shape.gridfinityLargePlate === true;
   const swallowtail = next.swallowtail ?? shape.gridfinitySwallowtail === true;
+  const magnets = next.magnets ?? shape.gridfinityMagnets === true;
   // An outline is a baseplate's alone (#1061): a baseplate keeps it and its box, anything else drops it.
   const outlined = currentType === "baseplate" && normalizeGridfinityOutline(shape.gridfinityOutline) !== undefined;
   if (outlined && type === "baseplate") {
     return { gridfinityType: type, gridfinityLip: lip, ...(next.halfGrid !== undefined ? { gridfinityHalfGrid: halfGrid } : {}), ...(next.largePlate !== undefined ? { gridfinityLargePlate: largePlate } : {}), ...gridfinityOutlineSize({ ...shape, gridfinityLargePlate: largePlate }) };
   }
-  const dropOutline = outlined ? { gridfinityOutline: undefined } : {};
+  // A padding strip (Discussion #2236) likewise keeps its box as a baseplate, its height following Swallowtail and magnets.
+  const strip = gridfinityIsStrip(shape);
+  if (strip && type === "baseplate") {
+    return { gridfinityType: type, gridfinityLip: lip, ...(next.swallowtail !== undefined ? { gridfinitySwallowtail: swallowtail } : {}), ...(next.magnets !== undefined ? { gridfinityMagnets: magnets } : {}), ...gridfinityStripSize({ ...shape, gridfinitySwallowtail: swallowtail, gridfinityMagnets: magnets }) };
+  }
+  const dropBox = { ...(outlined ? { gridfinityOutline: undefined } : {}), ...(strip ? { gridfinityStrip: undefined } : {}) };
   if (type === "tray") {
     const box = { width: shape.width, depth: shape.depth ?? shape.width, height: currentType === "baseplate" ? DEFAULT_GRIDFINITY_TRAY_SIZE.height : shape.height };
-    return { gridfinityType: type, gridfinityLip: lip, ...(next.halfGrid !== undefined ? { gridfinityHalfGrid: halfGrid } : {}), ...dropOutline, ...gridfinityTraySize(box) };
+    return { gridfinityType: type, gridfinityLip: lip, ...(next.halfGrid !== undefined ? { gridfinityHalfGrid: halfGrid } : {}), ...dropBox, ...gridfinityTraySize({ ...shape, ...box, gridfinityType: type }) };
   }
   const grid = { gridfinityType: type, gridfinityHalfGrid: halfGrid, gridfinityLargePlate: largePlate };
   const pitch = gridfinityPitch(grid);
@@ -652,8 +795,8 @@ export function gridfinityShapePatch(shape: GridfinityShapeFields, next: { type?
     y: units(next.y ?? (currentType === "bin" ? current.y : currentType === "tray" ? (shape.height - GRIDFINITY_LIP_HEIGHT / 2) / GRIDFINITY_HEIGHT_UNIT : DEFAULT_GRIDFINITY_UNITS.y), DEFAULT_GRIDFINITY_UNITS.y, MAX_GRIDFINITY_HEIGHT_UNITS),
   };
   // A bin turned into a baseplate takes back the padding it kept, and a baseplate turned into a bin its overhang.
-  const size = gridfinitySize(type, count, lip, pitch, gridfinityGrowth({ ...shape, ...grid }), swallowtail);
-  return { gridfinityType: type, gridfinityLip: lip, ...(next.halfGrid !== undefined ? { gridfinityHalfGrid: halfGrid } : {}), ...(next.largePlate !== undefined ? { gridfinityLargePlate: largePlate } : {}), ...(next.swallowtail !== undefined ? { gridfinitySwallowtail: swallowtail } : {}), ...dropOutline, ...size };
+  const size = gridfinitySize(type, count, lip, pitch, gridfinityGrowth({ ...shape, ...grid }), swallowtail, magnets);
+  return { gridfinityType: type, gridfinityLip: lip, ...(next.halfGrid !== undefined ? { gridfinityHalfGrid: halfGrid } : {}), ...(next.largePlate !== undefined ? { gridfinityLargePlate: largePlate } : {}), ...(next.swallowtail !== undefined ? { gridfinitySwallowtail: swallowtail } : {}), ...(next.magnets !== undefined ? { gridfinityMagnets: magnets } : {}), ...dropBox, ...size };
 }
 
 /** Each side's padding on a baseplate (#455). */
@@ -665,9 +808,9 @@ export function normalizeGridfinityPadding(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? clamp(Math.round(value * 100) / 100, 0, MAX_GRIDFINITY_PADDING) : 0;
 }
 
-/** A baseplate's padding on each side (#455); a bin has none and keeps the settings it is given. */
-export function gridfinityPadding(shape: Pick<GridfinityShapeFields, "gridfinityType" | "gridfinityPaddingBack" | "gridfinityPaddingFront" | "gridfinityPaddingLeft" | "gridfinityPaddingRight">): Record<GridfinityWall, number> {
-  if (normalizeGridfinityType(shape.gridfinityType) !== "baseplate") return NO_GRIDFINITY_PADDING;
+/** A baseplate's padding on each side (#455); a bin and a padding strip have none and keep the settings they are given. */
+export function gridfinityPadding(shape: Pick<GridfinityShapeFields, "gridfinityType" | "gridfinityPaddingBack" | "gridfinityPaddingFront" | "gridfinityPaddingLeft" | "gridfinityPaddingRight" | "gridfinityStrip" | "gridfinityOutline">): Record<GridfinityWall, number> {
+  if (normalizeGridfinityType(shape.gridfinityType) !== "baseplate" || gridfinityIsStrip(shape)) return NO_GRIDFINITY_PADDING;
   return { back: normalizeGridfinityPadding(shape.gridfinityPaddingBack), front: normalizeGridfinityPadding(shape.gridfinityPaddingFront), left: normalizeGridfinityPadding(shape.gridfinityPaddingLeft), right: normalizeGridfinityPadding(shape.gridfinityPaddingRight) };
 }
 
@@ -677,6 +820,7 @@ export function gridfinityPadding(shape: Pick<GridfinityShapeFields, "gridfinity
  * padding read against the old box would lose a unit once it passes half of one.
  */
 export function gridfinityPaddingPatch(shape: GridfinityShapeFields, next: Partial<Record<GridfinityWall, unknown>>) {
+  if (gridfinityIsStrip(shape)) return gridfinityStripSize(shape);
   const fields = Object.fromEntries((Object.keys(next) as GridfinityWall[]).map((wall) => [GRIDFINITY_PADDING_KEYS[wall], normalizeGridfinityPadding(next[wall])])) as Partial<Record<(typeof GRIDFINITY_PADDING_KEYS)[GridfinityWall], number>>;
   const { width, depth } = gridfinitySize("baseplate", gridfinityUnits(shape), false, GRIDFINITY_GRID, gridfinityGrowth({ ...shape, ...fields }));
   return { ...fields, width, depth };
@@ -691,11 +835,23 @@ export function gridfinityPaddingPatch(shape: GridfinityShapeFields, next: Parti
  * side, or freeing one, would take its tabs away or bring them in.
  */
 export function gridfinityPaddingToSidePatch(shape: GridfinityShapeFields, wall: GridfinityWall) {
-  if (normalizeGridfinityOutline(shape.gridfinityOutline)) return null;
+  return gridfinityPaddingKeepDrawerPatch(shape, wall, MAX_GRIDFINITY_PADDING);
+}
+
+/**
+ * What a side's padding typed with Keep the drawer size writes (Discussion #2242): the opposite side gives or takes
+ * the difference, so the sum, the plate's size and its place in the drawer stay as they are. Each side keeps 0 to
+ * 41 mm, so a side goes only as far as the other can give or take. None when nothing would move, on a plate fitted
+ * into an outline, whose box is the outline's and not its padding's, or when the move would change the plate's size:
+ * GridFlock's puzzle is only on sides without padding, so padding a puzzle side, or freeing one, would take its tabs
+ * away or bring them in.
+ */
+export function gridfinityPaddingKeepDrawerPatch(shape: GridfinityShapeFields, wall: GridfinityWall, value: number) {
+  if (!Number.isFinite(value) || normalizeGridfinityOutline(shape.gridfinityOutline)) return null;
   const other = ({ back: "front", front: "back", left: "right", right: "left" } as const)[wall];
   const padding = gridfinityPadding(shape);
   const total = padding[wall] + padding[other];
-  const side = Math.min(total, MAX_GRIDFINITY_PADDING);
+  const side = normalizeGridfinityPadding(clamp(value, total - MAX_GRIDFINITY_PADDING, total));
   if (side === padding[wall]) return null;
   const now = gridfinityPaddingPatch(shape, {});
   const patch = gridfinityPaddingPatch(shape, { [wall]: side, [other]: total - side });
@@ -953,6 +1109,46 @@ function gridfinityOutlineSize(shape: GridfinityShapeFields) {
   };
 }
 
+/**
+ * A strip of a split plate's padding (Discussion #2236): for each side, where along it its pockets or clip notches sit,
+ * in mm from its middle, as the parts next to it have theirs.
+ */
+export type GridfinityStrip = Partial<Record<GridfinityWall, number[]>>;
+
+/** A padding strip as stored: the four sides' places as finite numbers to 0.001 mm, as a cell's middle can lie on half a hundredth, in order, each once; undefined for anything but an object. */
+export function normalizeGridfinityStrip(value: unknown): GridfinityStrip | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const given = value as Record<string, unknown>;
+  const strip: GridfinityStrip = {};
+  PUZZLE_SIDES.forEach((side) => {
+    const places = given[side];
+    if (!Array.isArray(places)) return;
+    const kept = [...new Set(places.filter((v): v is number => typeof v === "number" && Number.isFinite(v)).map((v) => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+    if (kept.length > 0) strip[side] = kept;
+  });
+  return strip;
+}
+
+export function gridfinityStripsEqual(a: GridfinityStrip | undefined, b: GridfinityStrip | undefined) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return PUZZLE_SIDES.every((side) => (a[side] ?? []).join() === (b[side] ?? []).join());
+}
+
+/** Whether a shape is a padding strip: a baseplate with its joins listed and no outline. */
+function gridfinityIsStrip(shape: Pick<GridfinityShapeFields, "gridfinityType" | "gridfinityStrip" | "gridfinityOutline">) {
+  return normalizeGridfinityType(shape.gridfinityType) === "baseplate" && shape.gridfinityStrip !== undefined && !normalizeGridfinityOutline(shape.gridfinityOutline);
+}
+
+/** The longest a padding strip can be: a large plate's grid and the most padding at both its ends. */
+const MAX_GRIDFINITY_STRIP_LENGTH = MAX_GRIDFINITY_LARGE_PLATE_UNITS * GRIDFINITY_GRID + 2 * MAX_GRIDFINITY_PADDING;
+
+/** A padding strip's box: its size in mm as it is, within 1 mm and the longest strip, and the plate's height with its floor. */
+function gridfinityStripSize(shape: GridfinityShapeFields) {
+  const size = (value: number | undefined) => Math.round(clampLabel(value, MAX_GRIDFINITY_PADDING, 1, MAX_GRIDFINITY_STRIP_LENGTH) * 100) / 100;
+  return { width: size(shape.width), depth: size(shape.depth ?? shape.width), height: GRIDFINITY_BASEPLATE_HEIGHT + gridfinityPlateFloor(shape.gridfinitySwallowtail === true, shape.gridfinityMagnets === true) };
+}
+
 /** Twice the area an outline encloses, positive when it runs from x towards z. */
 function outlineArea(points: readonly GridfinityOutlinePoint[]) {
   return points.reduce((sum, p, i) => sum + p.x * points[(i + 1) % points.length].z - points[(i + 1) % points.length].x * p.z, 0);
@@ -1125,9 +1321,13 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   // A baseplate fitted into an outline (#1061) has whole cells inside it and no padding: the rest of it is solid.
   const outline = type === "baseplate" ? gridfinityOutlinePoints(shape) : null;
   const outlineCells = outline && shape.gridfinityOutline ? cachedOutlineCells(shape, shape.gridfinityOutline, outline) : [];
+  // A strip of a split plate's padding (Discussion #2236) has no cells: its size is its own, its joins where the parts next to it have theirs.
+  const strip = gridfinityIsStrip(shape) ? normalizeGridfinityStrip(shape.gridfinityStrip) ?? null : null;
   const count = outline ? { x: new Set(outlineCells.map((c) => c.x)).size, z: new Set(outlineCells.map((c) => c.z)).size, y: 1 } : gridfinityUnits(shape);
-  const lip = type === "bin" && shape.gridfinityLip !== false;
-  const magnets = type === "bin" && Boolean(shape.gridfinityMagnets);
+  // A tray with the stacking rim (Discussion #2399) has the bin's lip and stands on a foot.
+  const rim = gridfinityHasTrayRim(shape);
+  const lip = rim || (type === "bin" && shape.gridfinityLip !== false);
+  const magnets = (type === "bin" || (type === "baseplate" && !outline)) && Boolean(shape.gridfinityMagnets);
   const pitch = gridfinityPitch(shape);
   const padding = outline ? NO_GRIDFINITY_PADDING : gridfinityPadding(shape);
   // A baseplate's padding or a bin's overhang (#455): the box takes it in, and the grid moves away from it. A
@@ -1136,7 +1336,7 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   const tray = type === "tray";
   // Swallowtail (#1061) on a grid baseplate: an outline plate is one piece for the whole drawer.
   const swallowtail = type === "baseplate" && !outline && shape.gridfinitySwallowtail === true;
-  const size = tray ? gridfinityTraySize(shape) : outline ? gridfinityOutlineSize(shape) : gridfinitySize(type, count, lip, pitch, growth, swallowtail);
+  const size = tray ? gridfinityTraySize(shape) : outline ? gridfinityOutlineSize(shape) : strip ? gridfinityStripSize(shape) : gridfinitySize(type, count, lip, pitch, growth, swallowtail, magnets);
   // The grid moves away from the padded or overhung sides: its middle is half the difference off the box's.
   const centre = { x: (growth.left - growth.right) / 2, z: (growth.back - growth.front) / 2 };
   // A tray stands on a flat bottom, with no grid of feet under it.
@@ -1144,34 +1344,41 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   if (outline) {
     const first = { x: Math.min(...outlineCells.map((c) => c.x)), z: Math.min(...outlineCells.map((c) => c.z)) };
     outlineCells.forEach((c) => cells.push({ ...c, i: Math.round((c.x - first.x) / pitch), j: Math.round((c.z - first.z) / pitch) }));
-  } else if (!tray) {
+  } else if (!tray && !strip) {
     for (let i = 0; i < count.x; i += 1) {
       for (let j = 0; j < count.z; j += 1) {
         cells.push({ i, j, x: centre.x + (i - (count.x - 1) / 2) * pitch, z: centre.z + (j - (count.z - 1) / 2) * pitch });
       }
     }
   }
-  // A Swallowtail pocket at the middle of each cell's side on a side of the plate without padding (#1061).
+  // Half cells (Discussion #2078): not on an outline plate.
+  const halved = type === "baseplate" && !outline && !strip && shape.gridfinityHalfCells === true;
+  // A Swallowtail pocket at the middle of each cell's side on a side of the plate without padding (#1061), or whose row of
+  // half cells reaches it (Discussion #2236).
+  const joins = (side: GridfinityWall) => padding[side] === 0 || (halved && padding[side] === HALF_CELL);
   const sideMiddles: GridfinityPocket[] = [];
   // Clip notches at the same places, for ostat's wall clips: not on an outline plate either.
   const clipNotches = type === "baseplate" && !outline && shape.gridfinityClipNotches === true;
   if (swallowtail || clipNotches) {
     cells.forEach((c) => {
-      if (c.j === 0 && padding.back === 0) sideMiddles.push({ side: "back", x: c.x, z: -size.depth / 2 });
-      if (c.j === count.z - 1 && padding.front === 0) sideMiddles.push({ side: "front", x: c.x, z: size.depth / 2 });
-      if (c.i === 0 && padding.left === 0) sideMiddles.push({ side: "left", x: -size.width / 2, z: c.z });
-      if (c.i === count.x - 1 && padding.right === 0) sideMiddles.push({ side: "right", x: size.width / 2, z: c.z });
+      if (c.j === 0 && joins("back")) sideMiddles.push({ side: "back", x: c.x, z: -size.depth / 2 });
+      if (c.j === count.z - 1 && joins("front")) sideMiddles.push({ side: "front", x: c.x, z: size.depth / 2 });
+      if (c.i === 0 && joins("left")) sideMiddles.push({ side: "left", x: -size.width / 2, z: c.z });
+      if (c.i === count.x - 1 && joins("right")) sideMiddles.push({ side: "right", x: size.width / 2, z: c.z });
     });
+    if (strip) {
+      (["back", "front"] as const).forEach((side) => strip[side]?.forEach((x) => sideMiddles.push({ side, x, z: (side === "back" ? -1 : 1) * size.depth / 2 })));
+      (["left", "right"] as const).forEach((side) => strip[side]?.forEach((z) => sideMiddles.push({ side, x: (side === "left" ? -1 : 1) * size.width / 2, z })));
+    }
   }
   // Corner pockets only (Discussion #1859): only under the first and last cell of each side, whose x or z the pockets copy
-  // exactly; a side one cell long keeps its one. The clips stay at every cell.
+  // exactly; a side one cell long keeps its one. The clips stay at every cell. A strip has the pockets its neighbours left.
   const ends = [cells[0], cells[cells.length - 1]];
-  const pockets = !swallowtail ? [] : shape.gridfinitySwallowtailCorners !== true ? sideMiddles
+  const pockets = !swallowtail ? [] : shape.gridfinitySwallowtailCorners !== true || strip ? sideMiddles
     : sideMiddles.filter(({ side, x, z }) => ends.some((cell) => (side === "back" || side === "front" ? cell.x === x : cell.z === z)));
   const clips = clipNotches ? sideMiddles : [];
-  // Half cells (Discussion #2078): not on an outline plate either.
   const halfCells: GridfinityOutlinePoint[] = [];
-  if (type === "baseplate" && !outline && shape.gridfinityHalfCells === true) {
+  if (halved) {
     const grid = { left: centre.x - (count.x * pitch) / 2, right: centre.x + (count.x * pitch) / 2, back: centre.z - (count.z * pitch) / 2, front: centre.z + (count.z * pitch) / 2 };
     const row = { back: grid.back - HALF_CELL / 2, front: grid.front + HALF_CELL / 2, left: grid.left - HALF_CELL / 2, right: grid.right + HALF_CELL / 2 };
     const along = (from: number, units: number) => Array.from({ length: 2 * units }, (_, k) => from + HALF_CELL / 2 + k * HALF_CELL);
@@ -1181,14 +1388,23 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   }
   // On the half-size grid one hole a foot, towards its cell's corner on the 42 mm grid, as far from it as on a whole unit.
   const halfOffset = pitch / 2 - (GRIDFINITY_GRID / 2 - GRIDFINITY_MAGNET_OFFSET);
+  // A half cell of a plate with magnets has one hole, where a whole cell's would be if the grid went on into the padding:
+  // of the two holes of the unit it would lie in, on each axis the one inside it (Discussion #2236).
+  const unitHole = (v: number, first: number) => {
+    const middle = first + Math.round((v - first) / pitch) * pitch;
+    return middle + Math.sign(v - middle) * GRIDFINITY_MAGNET_OFFSET;
+  };
   const magnetHoles = magnets
     ? pitch === GRIDFINITY_GRID
-      ? cells.flatMap((cell) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: cell.x + sx * GRIDFINITY_MAGNET_OFFSET, z: cell.z + sz * GRIDFINITY_MAGNET_OFFSET }))))
+      ? [
+          ...cells.flatMap((cell) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: cell.x + sx * GRIDFINITY_MAGNET_OFFSET, z: cell.z + sz * GRIDFINITY_MAGNET_OFFSET })))),
+          ...halfCells.map((cell) => ({ x: unitHole(cell.x, cells[0].x), z: unitHole(cell.z, cells[0].z) })),
+        ]
       : cells.map((cell) => ({ x: cell.x + (cell.i % 2 === 0 ? -1 : 1) * halfOffset, z: cell.z + (cell.j % 2 === 0 ? -1 : 1) * halfOffset }))
     : [];
-  const top = tray ? size.height : count.y * GRIDFINITY_HEIGHT_UNIT;
-  const base = gridfinityBase(type);
-  const dividerTop = gridfinityDividerTop(type, top);
+  const top = tray ? size.height - (rim ? GRIDFINITY_LIP_HEIGHT : 0) : count.y * GRIDFINITY_HEIGHT_UNIT;
+  const base = gridfinityBase(type, rim);
+  const dividerTop = gridfinityDividerTop(type, top, lip);
   // The wall's inside face, set in from the outline; the outside never changes. Walls that leave an inside narrower
   // than MIN_GRIDFINITY_INSIDE make the bin solid: the floor goes up to the highest a stacked bin clears.
   // A bin open on every side has no wall to set, nor walls left to meet; a side opened only partly keeps one (#455).
@@ -1196,12 +1412,14 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   // To 0.01 mm: a chamfer of a millionth of a millimetre left the exact body's cut with no solid.
   const lipChamfer = lip ? Math.round(clampLabel(shape.gridfinityLipChamfer, 0, 0, MAX_GRIDFINITY_LIP_CHAMFER) * 100) / 100 : 0;
   const closedSide = LABEL_WALLS.some((wall) => shape[GRIDFINITY_OPEN_WALL_KEYS[wall]] !== true);
-  const walled = closedSide || partlyOpen(shape, { type, top, lip, size, openings, lipChamfer });
-  const wallThickness = type !== "baseplate" && walled ? clampLabel(shape.gridfinityWallThickness, DEFAULT_GRIDFINITY_WALL_THICKNESS, MIN_GRIDFINITY_WALL_THICKNESS, wallMaxThickness(size)) : DEFAULT_GRIDFINITY_WALL_THICKNESS;
+  const walled = closedSide || partlyOpen(shape, { type, rim, top, lip, size, openings, lipChamfer });
+  const wallThickness = type !== "baseplate" && walled ? clampLabel(shape.gridfinityWallThickness, DEFAULT_GRIDFINITY_WALL_THICKNESS, MIN_GRIDFINITY_WALL_THICKNESS, wallMaxThickness(size, rim)) : DEFAULT_GRIDFINITY_WALL_THICKNESS;
   // Only a side switched shut makes walls meet: a bin switched open on all four sides never goes solid, as a wall too
   // thick for its opening leaves that side open in full.
   const solid = type !== "baseplate" && closedSide && Math.min(size.width, size.depth) / 2 - wallThickness < MIN_GRIDFINITY_INSIDE / 2;
-  const floor = solid ? floorMaxHeight({ type, top, lip, wallThickness }) : floorHeight(shape.gridfinityFloorHeight, { type, top, lip, wallThickness });
+  const setFloor = solid ? floorMaxHeight({ type, top, lip, wallThickness }) : floorHeight(shape.gridfinityFloorHeight, { type, top, lip, wallThickness });
+  // A floor this close to a bend of a rim foot's outside lies on it, or the exact body has edges shorter than 0.01 mm there.
+  const floor = rim ? GRIDFINITY_FOOT.slice(2).map(([, y]) => y).find((y) => Math.abs(setFloor - y) < FOOT_CREASE_SNAP) ?? setFloor : setFloor;
   // Any bin but a solid block can be open on a side (#682), with no wall there above the floor.
   const fits = openFits({ type, top, lip, floor });
   // A side switched open is open in full, or partly with a notch cut out of its wall (#455); shelves and scoops follow the switch.
@@ -1212,11 +1430,13 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   const divided = ([["gridfinityCompartmentsX", size.width], ["gridfinityCompartmentsZ", size.depth]] as const).some(([key, length]) => Number.isFinite(shape[key]) && Math.round(shape[key] as number) > 1 && compartmentsFit(length - 2 * wallThickness, thickness) > 1);
   const setTop = divided ? gridfinityDividerHeightTop(shape.gridfinityDividerHeight, floor, dividerTop) : dividerTop;
   // A tray's shelves with a text stand 0.4 mm lower (#1501), so their top and land are creases too.
-  const lettered = tray && gridfinityLabelTextGiven(shape) ? [dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT, dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT - LABEL_LAND] : [];
-  const dividerHeightTop = [dividerTop - LABEL_LAND, ...(lip ? [top - (LIP[0][0] - wallThickness)] : []), ...lettered].find((y) => setTop < dividerTop && y - floor >= MIN_GRIDFINITY_DIVIDER_HEIGHT - 1e-9 && Math.abs(setTop - y) < DIVIDER_CREASE_SNAP) ?? setTop;
-  const { open, notches } = openingStates({ switched, openings, size, top, dividerTop, dividerHeightTop, lip, floor, wallThickness, lipChamfer, solid });
+  // With swappable labels (Discussion #2509) the shelves' front strip may be deeper.
+  const lands = shape.gridfinityLabelSwap === true ? [LABEL_LAND, LABEL_SWAP_LAND] : [LABEL_LAND];
+  const lettered = tray && !lip && gridfinityLabelTextGiven(shape) ? [dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT, ...lands.map((land) => dividerTop - GRIDFINITY_LABEL_TEXT_HEIGHT - land)] : [];
+  const dividerHeightTop = [...lands.map((land) => dividerTop - land), ...(lip ? [top - (LIP[0][0] - wallThickness)] : []), ...lettered, ...(rim ? rimFootCreases(wallThickness) : [])].find((y) => setTop < dividerTop && y - floor >= MIN_GRIDFINITY_DIVIDER_HEIGHT - 1e-9 && Math.abs(setTop - y) < DIVIDER_CREASE_SNAP) ?? setTop;
+  const { open, notches } = openingStates({ switched, openings, size, rim, top, dividerTop, dividerHeightTop, lip, floor, wallThickness, lipChamfer, solid });
   // A bin with a finger scoop has every inner floor edge rounded, and the scoop is the rounding made large on its wall.
-  const scooped = scoopFits({ type, top, lip, floor, wallThickness }) && LABEL_WALLS.some((wall) => shape[GRIDFINITY_SCOOP_WALL_KEYS[wall]] === true && !switched[wall]);
+  const scooped = scoopFits({ type, top, lip, floor, wallThickness, rim }) && LABEL_WALLS.some((wall) => shape[GRIDFINITY_SCOOP_WALL_KEYS[wall]] === true && !switched[wall]);
   const innerRadius = gridfinityInnerRadius(wallThickness);
   const floorRounding = scooped ? innerRadius : 0;
   // The notches' corners, seen from outside the wall: each takes as much of the size as it has room for (gridfinityOpeningCorners).
@@ -1234,9 +1454,14 @@ function gridfinityPlanOf(shape: GridfinityShapeFields) {
   const puzzle = gridfinityPuzzleSides(shape);
   const puzzleFit = gridfinityPuzzleFit(shape);
   const puzzleReach = gridfinityPuzzleReach(shape);
-  const box = { width: Math.round((size.width + puzzleReach.left + puzzleReach.right) * 100) / 100, depth: Math.round((size.depth + puzzleReach.back + puzzleReach.front) * 100) / 100 };
+  // To 0.01 mm where the puzzle reaches past a side, as the shape's box is kept; a tray's or an outline
+  // plate's free size stays as it is (Discussion #2232).
+  const span = (length: number, before: number, after: number) => (before + after > 0 ? Math.round((length + before + after) * 100) / 100 : length);
+  const box = { width: span(size.width, puzzleReach.left, puzzleReach.right), depth: span(size.depth, puzzleReach.back, puzzleReach.front) };
   const offset = { x: (puzzleReach.left - puzzleReach.right) / 2, z: (puzzleReach.back - puzzleReach.front) / 2 };
-  return { type, count, lip, magnets, halfGrid: pitch !== GRIDFINITY_GRID, largePlate: type === "baseplate" && shape.gridfinityLargePlate === true, swallowtail, pockets, clipNotches, clips, halfCells, puzzle, puzzleFit, box, offset, pitch, size, cells, outline, magnetHoles, top, base, dividerTop, dividerHeightTop, floor, floorRounding, open, switched, notches, openingCorner, openingCornerSize, padding, growth, centre, cornerRadius, wallRadius, lipChamfer: filled ? 0 : lipChamfer, wallThickness, innerRadius, solid, filled, reach: gridfinityOpenReach(wallThickness) };
+  // A strip's sides with joins meet the next strip or plate, so the corners beside them are square; the drawer's keep their rounding.
+  const stripJoined = strip ? Object.fromEntries(PUZZLE_SIDES.map((side) => [side, strip[side] !== undefined])) as Record<GridfinityWall, boolean> : null;
+  return { type, rim, count, lip, magnets, strip, stripJoined, plateFloor: type === "baseplate" ? gridfinityPlateFloor(swallowtail, magnets) : 0, halfGrid: pitch !== GRIDFINITY_GRID, largePlate: type === "baseplate" && shape.gridfinityLargePlate === true, swallowtail, pockets, clipNotches, clips, halfCells, puzzle, puzzleFit, box, offset, pitch, size, cells, outline, magnetHoles, top, base, dividerTop, dividerHeightTop, floor, floorRounding, open, switched, notches, openingCorner, openingCornerSize, padding, growth, centre, cornerRadius, wallRadius, lipChamfer: filled ? 0 : lipChamfer, wallThickness, innerRadius, solid, filled, reach: gridfinityOpenReach(wallThickness) };
 }
 
 /** Half a Swallowtail pocket (#1061): its side of the plate and the middle of that side's cell edge, in the plate's x and z. */
@@ -1271,11 +1496,11 @@ function sideOutline({ side, x, z }: GridfinityPocket, local: Array<[number, num
  * The cutters of a plate's clip notches, as gridfinitySwallowtailCuts gives the pockets': one takes the rim behind the
  * kept wall, from the clip's seat, half the tolerance under where the socket's wall turns upright, up through the top,
  * and one the rim over the kept wall, 1.6 mm less the tolerance tall, and out past the side. Both are the clip's 10 mm and
- * the tolerance on each side wide, and reach as far in, into the socket. On a Swallowtail plate they stand on its floor.
+ * the tolerance on each side wide, and reach as far in, into the socket. On a plate with a floor they stand on it.
  */
-export function gridfinityClipCuts(plan: Pick<GridfinityPlan, "clips" | "swallowtail" | "size">, past: number) {
+export function gridfinityClipCuts(plan: Pick<GridfinityPlan, "clips" | "plateFloor" | "size">, past: number) {
   const half = CLIP_SIZE / 2 + CLIP_TOLERANCE;
-  const seat = (plan.swallowtail ? GRIDFINITY_SWALLOWTAIL_FLOOR : 0) + GRIDFINITY_SOCKET[2][1] - CLIP_TOLERANCE / 2;
+  const seat = plan.plateFloor + GRIDFINITY_SOCKET[2][1] - CLIP_TOLERANCE / 2;
   const wallTop = seat + CLIP_WALL_HEIGHT - CLIP_TOLERANCE;
   const top = plan.size.height + past;
   const box = (clip: GridfinityPocket, u0: number, u1: number) => sideOutline(clip, [[u0, -half], [u1, -half], [u1, half], [u0, half]]);
@@ -1344,10 +1569,11 @@ export function normalizeGridfinityPuzzleSides(value: unknown): GridfinityWall[]
 /**
  * The sides of a baseplate that carry the GridFlock puzzle: with it switched on, the sides it is listed for that have no
  * padding. A plate split to fit the printer lists each piece's cut sides (gridfinityPlatePieces); a whole plate lists none
- * unless it is given some, so switching the puzzle on changes it only once it is split. Not on an outline plate.
+ * unless it is given some, so switching the puzzle on changes it only once it is split. Not on an outline plate or a
+ * padding strip.
  */
-export function gridfinityPuzzleSides(shape: Pick<GridfinityShapeFields, "gridfinityType" | "gridfinityPuzzle" | "gridfinityPuzzleSides" | "gridfinityOutline" | "gridfinityPaddingBack" | "gridfinityPaddingFront" | "gridfinityPaddingLeft" | "gridfinityPaddingRight">): Record<GridfinityWall, boolean> {
-  if (normalizeGridfinityType(shape.gridfinityType) !== "baseplate" || shape.gridfinityPuzzle !== true || normalizeGridfinityOutline(shape.gridfinityOutline)) return NO_PUZZLE;
+export function gridfinityPuzzleSides(shape: Pick<GridfinityShapeFields, "gridfinityType" | "gridfinityPuzzle" | "gridfinityPuzzleSides" | "gridfinityOutline" | "gridfinityPaddingBack" | "gridfinityPaddingFront" | "gridfinityPaddingLeft" | "gridfinityPaddingRight" | "gridfinityStrip">): Record<GridfinityWall, boolean> {
+  if (normalizeGridfinityType(shape.gridfinityType) !== "baseplate" || shape.gridfinityPuzzle !== true || normalizeGridfinityOutline(shape.gridfinityOutline) || gridfinityIsStrip(shape)) return NO_PUZZLE;
   const kept = normalizeGridfinityPuzzleSides(shape.gridfinityPuzzleSides);
   const padding = gridfinityPadding(shape);
   return Object.fromEntries(PUZZLE_SIDES.map((side) => [side, (kept ?? []).includes(side) && padding[side] === 0])) as Record<GridfinityWall, boolean>;
@@ -1531,7 +1757,7 @@ export function gridfinityHasPuzzle(plan: Pick<GridfinityPlan, "puzzle">) {
 }
 
 /** Every cutter of a baseplate's sides: its Swallowtail pockets (#1061) and its clip notches. */
-export function gridfinityPlateCuts(plan: Pick<GridfinityPlan, "pockets" | "clips" | "swallowtail" | "size">, past: number) {
+export function gridfinityPlateCuts(plan: Pick<GridfinityPlan, "pockets" | "clips" | "plateFloor" | "size">, past: number) {
   return [...gridfinitySwallowtailCuts(plan, past), ...gridfinityClipCuts(plan, past)];
 }
 
@@ -1633,14 +1859,34 @@ const NO_SPLIT_REACH = { start: 0, end: 0, outerStart: 0, outerEnd: 0, offset: 0
 const GRIDFINITY_SPLIT_BED_TOLERANCE = 0.01;
 
 /**
+ * Whether a part of this size, its corners rounded by the radius, fits the bed: half of it against half the bed, as the bed
+ * warning measures each side. On a round bed a part reaches furthest at its corners' rounding: this takes the true arc, the
+ * bed warning the part's mesh, which reaches about 0.02 mm less.
+ */
+function gridfinityFitsBed(bed: { width: number; depth: number; round?: boolean }, radius: number, width: number, depth: number) {
+  return bed.round
+    ? Math.hypot(width / 2 - radius, depth / 2 - radius) + radius - bed.width / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE
+    : width / 2 - bed.width / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE && depth / 2 - bed.depth / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE;
+}
+
+/**
  * One axis of a plate cut on its cell lines into k pieces (#1388): each piece's cells, the plate's padding it keeps at its
  * start and end, its size and its middle, and the size of the largest. The cells left over go to the pieces with the least
  * padding, a tie to the one further left or back, so 7 cells with 30 mm of padding on the left become 3 + 4 cells, 156 and
  * 168 mm, not 198 and 126.
  */
 function gridfinitySplitAxis(cells: number, k: number, start: number, end: number, reach = NO_SPLIT_REACH) {
-  const pieces = Array.from({ length: k }, (_, i) => ({ count: Math.floor(cells / k), start: i === 0 ? start : 0, end: i === k - 1 ? end : 0, reachStart: i === 0 ? reach.outerStart : reach.start, reachEnd: i === k - 1 ? reach.outerEnd : reach.end, size: 0, middle: 0 }));
-  [...pieces].sort((a, b) => a.start + a.end - b.start - b.end).slice(0, cells % k).forEach((piece) => { piece.count += 1; });
+  const counts = Array.from({ length: k }, () => Math.floor(cells / k));
+  const padding = (i: number) => (i === 0 ? start : 0) + (i === k - 1 ? end : 0);
+  counts.map((_, i) => i).sort((a, b) => padding(a) - padding(b)).slice(0, cells % k).forEach((i) => { counts[i] += 1; });
+  return gridfinitySplitPieces(counts, start, end, reach);
+}
+
+/** The pieces of one axis cut into the given numbers of cells, in order from its start: as gridfinitySplitAxis. */
+function gridfinitySplitPieces(counts: number[], start: number, end: number, reach = NO_SPLIT_REACH) {
+  const k = counts.length;
+  const pieces = counts.map((count, i) => ({ count, start: i === 0 ? start : 0, end: i === k - 1 ? end : 0, reachStart: i === 0 ? reach.outerStart : reach.start, reachEnd: i === k - 1 ? reach.outerEnd : reach.end, size: 0, middle: 0 }));
+  const cells = counts.reduce((sum, count) => sum + count, 0);
   let at = -(cells * GRIDFINITY_GRID + start + end) / 2 + reach.offset;
   for (const piece of pieces) {
     // A piece's box takes in how far its GridFlock puzzle reaches past it (gridfinityGrowth), and its middle moves by half the
@@ -1661,20 +1907,27 @@ function gridfinitySplitAxis(cells: number, k: number, start: number, end: numbe
  * 0.01 mm past each edge, so a plate of the bed's size fits, and a round bed takes it as far as its rounded corners reach. The pieces all fit as they lie or
  * all turned a quarter; when two cuts give as many pieces, the one that needs fewer keys wins, with Corner pockets only
  * (Discussion #1859) at most two along each piece's side where keys alone join them, and on a tie the one that would
- * win without it.
+ * win without it. With `staggered` (Discussion #2242) the columns of that cut take turns with two cuts in depth whose seams never line
+ * up (below), and null when there is no such pair, no crossing to avoid, or Swallowtail with Corner pockets only. With
+ * `strips` (Discussion #2236) the sides with padding wide enough for a strip are split off first, so their pieces have none
+ * there and own those seams too, and the grid that is left may be one piece; null where the plate has no such padding,
+ * its joins rule strips out (gridfinityStripsFit), or it needs no split without them.
  */
-export function gridfinityPlateSplit(shape: GridfinityShapeFields & GridfinityPlacement & Pick<WorkplaneShape, "kind" | "hole">, bed: { width: number; depth: number; round?: boolean } | null): GridfinityPlatePiece[] | null {
-  if (!bed || shape.kind !== "gridfinity" || shape.hole || normalizeGridfinityType(shape.gridfinityType) !== "baseplate" || normalizeGridfinityOutline(shape.gridfinityOutline) || !gridfinityPlateFlat(shape)) return null;
+export function gridfinityPlateSplit(shape: GridfinityShapeFields & GridfinityPlacement & Pick<WorkplaneShape, "kind" | "hole">, bed: { width: number; depth: number; round?: boolean } | null, staggered = false, strips = false): GridfinityPlatePiece[] | null {
+  if (!bed || shape.kind !== "gridfinity" || shape.hole || normalizeGridfinityType(shape.gridfinityType) !== "baseplate" || normalizeGridfinityOutline(shape.gridfinityOutline) || gridfinityIsStrip(shape) || !gridfinityPlateFlat(shape)) return null;
   const count = gridfinityUnits(shape);
-  const padding = gridfinityPadding(shape);
-  const radius = bed.round ? gridfinityCornerRadius(shape) : 0;
-  // Half the plate against half the bed, as the bed warning measures each side. On a round bed a plate reaches furthest at its
-  // corners' rounding: this takes the true arc, the bed warning the plate's mesh, which reaches about 0.02 mm less.
-  const fits = (width: number, depth: number) => bed.round
-    ? Math.hypot(width / 2 - radius, depth / 2 - radius) + radius - bed.width / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE
-    : width / 2 - bed.width / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE && depth / 2 - bed.depth / 2 <= GRIDFINITY_SPLIT_BED_TOLERANCE;
+  const stripSides = strips ? gridfinityStripSides(shape) : NO_PUZZLE;
+  if (strips && (!gridfinityStripsFit(shape) || !gridfinityPlateSplit(shape, bed))) return null;
+  const whole = gridfinityPadding(shape);
+  // The rest of the padding stays on the plate.
+  const padding = Object.fromEntries(PUZZLE_SIDES.map((side) => [side, stripSides[side] ? 0 : whole[side]])) as Record<GridfinityWall, number>;
+  // The plate's middle less its strips, in the plate's x and z.
+  const shift = { x: ((stripSides.left ? whole.left : 0) - (stripSides.right ? whole.right : 0)) / 2, z: ((stripSides.back ? whole.back : 0) - (stripSides.front ? whole.front : 0)) / 2 };
+  const fits = (width: number, depth: number) => gridfinityFitsBed(bed, radius, width, depth);
   // With the GridFlock puzzle each piece's box takes in the tabs and fingers on its cut sides, and the plate's own on its outer ones.
   const puzzle = gridfinityPlateSplitsWithPuzzle(shape);
+  // The puzzle squares every corner beside a seam (gridfinityPuzzleParts), so a piece there reaches the bed with a sharp corner, not a rounded one (Antigravity, PR #2412).
+  const radius = bed.round && !puzzle ? gridfinityCornerRadius(shape) : 0;
   const seam = puzzle ? gridfinityPuzzleReach({ gridfinityType: "baseplate", gridfinityPuzzle: true, gridfinityPuzzleSides: PUZZLE_SIDES, gridfinityPuzzleFit: shape.gridfinityPuzzleFit }) : NO_GRIDFINITY_PADDING;
   const own = gridfinityPuzzleReach(shape);
   const reachX = { start: seam.left, end: seam.right, outerStart: own.left, outerEnd: own.right, offset: (own.left - own.right) / 2 };
@@ -1695,16 +1948,188 @@ export function gridfinityPlateSplit(shape: GridfinityShapeFields & GridfinityPl
     const cells = (across.pieces.length - 1) * count.z + (deep.pieces.length - 1) * count.x;
     if (!best || plates < best.plates || (plates === best.plates && (keys < best.keys || (keys === best.keys && cells < best.cells)))) best = { across, deep, plates, keys, cells };
   }
-  if (!best || best.plates === 1) return null;
+  if (!best || (best.plates === 1 && !strips)) return null;
   const { across, deep } = best;
-  return deep.pieces.flatMap((d, j) => across.pieces.map((a, i) => ({
-    count: { x: a.count, z: d.count },
-    padding: { back: d.start, front: d.end, left: a.start, right: a.end },
-    x: a.middle,
-    z: d.middle,
-    keys: (i < across.pieces.length - 1 ? d.count : 0) + (j > 0 ? a.count : 0),
-    seams: PUZZLE_SIDES.filter((side) => (side === "back" ? j > 0 : side === "front" ? j < deep.pieces.length - 1 : side === "left" ? i > 0 : i < across.pieces.length - 1)),
-  })));
+  let odd = deep;
+  if (staggered) {
+    // Staggered seams (Discussion #2242): every other column is cut in depth with none of its seams in line with those of
+    // the columns beside it, so no four pieces meet at a point. Columns rather than rows: at each T the halves of
+    // GridFlock's tab and socket on the two pieces whose seam ends there make a whole one only where the seam that goes on
+    // runs from back to front (gridfinityPuzzleParts). Not with Corner pockets only, some of whose pockets under a side's
+    // first and last cell would face none across a T.
+    if (across.pieces.length < 2 || deep.pieces.length < 2 || (shape.gridfinitySwallowtail === true && shape.gridfinitySwallowtailCorners === true)) return null;
+    const taken: number[] = [];
+    for (const d of deep.pieces.slice(0, -1)) taken.push((taken.at(-1) ?? 0) + d.count);
+    const free = Array.from({ length: count.z - 1 }, (_, n) => n + 1).filter((line) => !taken.includes(line));
+    // Each column against its own width, all pieces as they lie or all turned: on a round bed a narrower column fits deeper pieces.
+    const widest = (parity: number) => Math.max(...across.pieces.filter((_, i) => i % 2 === parity).map((a) => a.size));
+    const evenWide = widest(0);
+    const oddWide = widest(1);
+    // As few pieces as the other columns if that can be done, one more if not; then the seams furthest from theirs and
+    // from the plate's back and front, which counts a strip one cell deep at the edge as close as a seam one cell from
+    // theirs; no narrow strip (the largest smallest piece); and the seams nearest the back.
+    const away = [0, ...taken, count.z];
+    let other: { cut: (typeof deeps)[number]; distance: number; smallest: number } | null = null;
+    for (const k of [deep.pieces.length, deep.pieces.length + 1]) {
+      for (const seams of gridfinityChoose(free, k - 1)) {
+        const cut = gridfinitySplitPieces(seams.concat(count.z).map((line, n) => line - (seams[n - 1] ?? 0)), padding.back, padding.front, reachZ);
+        if (!(fits(evenWide, deep.largest) && fits(oddWide, cut.largest)) && !(fits(deep.largest, evenWide) && fits(cut.largest, oddWide))) continue;
+        const distance = Math.min(...seams.map((seam) => Math.min(...away.map((line) => Math.abs(seam - line)))));
+        const smallest = Math.min(...cut.pieces.map((d) => d.size));
+        if (!other || distance > other.distance || (distance === other.distance && smallest > other.smallest)) other = { cut, distance, smallest };
+      }
+      if (other) break;
+    }
+    if (!other) return null;
+    odd = other.cut;
+  }
+  // From the back, and from the left where two pieces' middles are as far back. A piece owns the seams at its back and
+  // right, those with a strip too.
+  return across.pieces.flatMap((a, i) => {
+    const column = i % 2 === 0 ? deep : odd;
+    return column.pieces.map((d, j) => ({
+      count: { x: a.count, z: d.count },
+      padding: { back: d.start, front: d.end, left: a.start, right: a.end },
+      x: a.middle + shift.x,
+      z: d.middle + shift.z,
+      keys: (i < across.pieces.length - 1 || stripSides.right ? d.count : 0) + (j > 0 || stripSides.back ? a.count : 0),
+      seams: PUZZLE_SIDES.filter((side) => stripSides[side] || (side === "back" ? j > 0 : side === "front" ? j < column.pieces.length - 1 : side === "left" ? i > 0 : i < across.pieces.length - 1)),
+    }));
+  }).sort((p, q) => p.z - q.z || p.x - q.x);
+}
+
+/** Room beside a strip's join across its end, in mm. */
+const STRIP_MARGIN = 2;
+/** The narrowest padding that comes as a strip (Discussion #2236): room across its end for a pocket or clip notch and the margin beside it. */
+export const MIN_GRIDFINITY_STRIP = Math.max(SWALLOWTAIL_WIDE, CLIP_SIZE + 2 * CLIP_TOLERANCE) + 2 * STRIP_MARGIN;
+
+/** The sides of a baseplate whose padding comes as strips: those at least MIN_GRIDFINITY_STRIP wide. */
+export function gridfinityStripSides(shape: GridfinityShapeFields): Record<GridfinityWall, boolean> {
+  const padding = gridfinityPadding(shape);
+  return Object.fromEntries(PUZZLE_SIDES.map((side) => [side, padding[side] >= MIN_GRIDFINITY_STRIP])) as Record<GridfinityWall, boolean>;
+}
+
+/**
+ * Whether a plate's padding can come as strips: it has a side wide enough, and its parts join by keys or clips that a
+ * strip can carry. Not with the GridFlock puzzle, whose tabs sit at the cells' corners, nor half cells in the padding, nor
+ * Corner pockets only together with clip notches, whose keys and clips would not lie under the same cells.
+ */
+export function gridfinityStripsFit(shape: GridfinityShapeFields & Pick<WorkplaneShape, "kind">) {
+  return Object.values(gridfinityStripSides(shape)).some(Boolean) && !gridfinityPlateSplitsWithPuzzle(shape) && gridfinityPlan(shape).halfCells.length === 0
+    && !(gridfinityPlateSplitsWithClips(shape) && shape.gridfinitySwallowtail === true && shape.gridfinitySwallowtailCorners === true);
+}
+
+/**
+ * A strip of a split plate's padding (Discussion #2236), as a piece is given: its side of the plate, its size and middle in
+ * the plate's x and z, its joins in its own frame, and as a piece the joins it owns at its back and right and the sides it
+ * meets another part on.
+ */
+export type GridfinityPaddingStrip = { side: GridfinityWall; width: number; depth: number; x: number; z: number; joins: GridfinityStrip; keys: number; seams: GridfinityWall[] };
+
+/**
+ * The strips of a plate split with its padding as separate parts (Discussion #2236), for the pieces gridfinityPlateSplit
+ * gave with `strips`. The left and right strips run the plate's whole depth and the back and front ones between them. A
+ * strip joins the plates where their sides have pockets or clip notches, and another strip once across its end. One longer
+ * than the bed is cut on the grid's lines into the fewest pieces that fit, as they lie or turned, with `staggered` one
+ * more where that keeps every cut off the plates' seams; of those, the cuts furthest from the seams and the strip's ends,
+ * then the smallest piece largest. A strip cut at every grid line has no piece longer either way than its plate's corner
+ * cell with its padding, which the split has already fitted to the bed, so a cut always fits.
+ */
+export function gridfinityPaddingStrips(shape: GridfinityShapeFields & Pick<WorkplaneShape, "kind">, pieces: GridfinityPlatePiece[], bed: { width: number; depth: number; round?: boolean }, staggered = false): GridfinityPaddingStrip[] {
+  const sides = gridfinityStripSides(shape);
+  const padding = gridfinityPadding(shape);
+  const count = gridfinityUnits(shape);
+  const half = { x: (count.x * GRIDFINITY_GRID + padding.left + padding.right) / 2, z: (count.z * GRIDFINITY_GRID + padding.back + padding.front) / 2 };
+  const grid = { left: -half.x + padding.left, right: half.x - padding.right, back: -half.z + padding.back, front: half.z - padding.front };
+  // A strip's corners are square where it meets the next part, so on a round bed it fits as far as its box reaches.
+  const fits = (width: number, depth: number) => gridfinityFitsBed(bed, 0, width, depth) || gridfinityFitsBed(bed, 0, depth, width);
+  // Pockets at the first and last cell of each plate's side with Corner pockets only; clips and other pockets under every cell.
+  const corners = shape.gridfinitySwallowtail === true && shape.gridfinitySwallowtailCorners === true;
+  // Each piece's body in the plate's x and z.
+  const bodies = pieces.map((piece) => {
+    const width = piece.count.x * GRIDFINITY_GRID + piece.padding.left + piece.padding.right;
+    const depth = piece.count.z * GRIDFINITY_GRID + piece.padding.back + piece.padding.front;
+    return { piece, left: piece.x - width / 2, right: piece.x + width / 2, back: piece.z - depth / 2, front: piece.z + depth / 2 };
+  });
+  const made: GridfinityPaddingStrip[] = [];
+  for (const side of PUZZLE_SIDES) {
+    if (!sides[side]) continue;
+    const inner = ({ left: "right", right: "left", back: "front", front: "back" } as const)[side];
+    const sideways = side === "left" || side === "right";
+    // The plates beside the strip, where their joins and their seams meet it, along it.
+    const facing = bodies.filter((body) => Math.abs(body[side] - grid[side]) < 1e-6);
+    const places = facing.flatMap(({ piece, left, back }) => {
+      const start = sideways ? back + piece.padding.back : left + piece.padding.left;
+      const cells = Array.from({ length: sideways ? piece.count.z : piece.count.x }, (_, k) => start + (k + 0.5) * GRIDFINITY_GRID);
+      return corners ? [...new Set([cells[0], cells[cells.length - 1]])] : cells;
+    });
+    // The strip's box in the plate's x and z: the side strips the whole depth, the others between them.
+    const box = sideways
+      ? { x0: side === "left" ? -half.x : grid.right, x1: side === "left" ? grid.left : half.x, z0: -half.z, z1: half.z }
+      : { x0: sides.left ? grid.left : -half.x, x1: sides.right ? grid.right : half.x, z0: side === "back" ? -half.z : grid.front, z1: side === "back" ? grid.back : half.z };
+    const [from, to] = sideways ? [box.z0, box.z1] : [box.x0, box.x1];
+    const thick = sideways ? box.x1 - box.x0 : box.z1 - box.z0;
+    const first = sideways ? grid.back : grid.left;
+    const lines = Array.from({ length: (sideways ? count.z : count.x) - 1 }, (_, n) => first + (n + 1) * GRIDFINITY_GRID);
+    // Cuts keep away from the plates' seams and from the strip's ends, as staggered seams do from the plate's edges.
+    const away = [from, to, ...facing.map((body) => (sideways ? body.back : body.left))];
+    // The best cut into k pieces that all fit, if any: furthest from those, then the smallest piece largest.
+    const cutInto = (k: number) => {
+      let chosen: { cuts: number[]; distance: number; smallest: number } | null = null;
+      for (const cuts of gridfinityChoose(lines, k - 1)) {
+        const ends = [from, ...cuts, to];
+        const lengths = ends.slice(1).map((end, n) => end - ends[n]);
+        if (!lengths.every((length) => fits(sideways ? thick : length, sideways ? length : thick))) continue;
+        const distance = Math.min(...cuts.map((cut) => Math.min(...away.map((at) => Math.abs(cut - at)))));
+        const smallest = Math.min(...lengths);
+        if (!chosen || distance > chosen.distance + 1e-6 || (Math.abs(distance - chosen.distance) <= 1e-6 && smallest > chosen.smallest + 1e-6)) chosen = { cuts, distance, smallest };
+      }
+      return chosen;
+    };
+    let k = 1;
+    let best = cutInto(k);
+    // A cut at every line leaves pieces no larger than the plate's corner cell (above), so this ends by then.
+    for (; !best; best = cutInto(k)) if ((k += 1) > lines.length + 1) throw new Error("A padding strip does not fit the bed");
+    // With staggered seams one piece more where that takes every cut off a seam.
+    const more = staggered && best.distance <= 1e-6 && k <= lines.length ? cutInto(k + 1) : null;
+    const ends = [from, ...(more && more.distance > 1e-6 ? more : best).cuts, to];
+    ends.slice(1).forEach((end, n) => {
+      const start = ends[n];
+      const middle = (start + end) / 2;
+      const last = n === ends.length - 2;
+      const facingJoins = places.filter((at) => at > start && at < end).map((at) => at - middle);
+      const joins: GridfinityStrip = { [inner]: facingJoins };
+      if (sideways) {
+        // The back and front strips meet a side strip's inner side across their ends.
+        (["back", "front"] as const).forEach((other) => {
+          const at = other === "back" ? (-half.z + grid.back) / 2 : (grid.front + half.z) / 2;
+          if (sides[other] && at > start && at < end) facingJoins.push(at - middle);
+        });
+        if (n > 0) joins.back = [0];
+        if (!last) joins.front = [0];
+      } else {
+        if (n > 0 || sides.left) joins.left = [0];
+        if (!last || sides.right) joins.right = [0];
+      }
+      const normal = normalizeGridfinityStrip(joins)!;
+      made.push({
+        side,
+        width: Math.round((sideways ? thick : end - start) * 100) / 100,
+        depth: Math.round((sideways ? end - start : thick) * 100) / 100,
+        x: sideways ? (box.x0 + box.x1) / 2 : middle,
+        z: sideways ? middle : (box.z0 + box.z1) / 2,
+        joins: normal,
+        keys: (normal.back?.length ?? 0) + (normal.right?.length ?? 0),
+        seams: PUZZLE_SIDES.filter((wall) => normal[wall] !== undefined),
+      });
+    });
+  }
+  return made;
+}
+
+/** Every way to pick k of the numbers, each list in order. */
+function gridfinityChoose(items: number[], k: number): number[][] {
+  return k === 0 ? [[]] : items.flatMap((item, n) => gridfinityChoose(items.slice(n + 1), k - 1).map((rest) => [item, ...rest]));
 }
 
 /**
@@ -1741,7 +2166,40 @@ export function gridfinityPlatePieces(plate: WorkplaneShape, pieces: GridfinityP
       gridfinityPuzzleSides: sides,
       rotationPivot: undefined,
     };
-    Object.assign(made, gridfinitySize("baseplate", { ...piece.count, y: 1 }, false, GRIDFINITY_GRID, gridfinityGrowth(made), swallowtail));
+    Object.assign(made, gridfinitySize("baseplate", { ...piece.count, y: 1 }, false, GRIDFINITY_GRID, gridfinityGrowth(made), swallowtail, plate.gridfinityMagnets === true));
+    return plate.paint?.length ? { ...made, paint: repaint(made) } : made;
+  });
+}
+
+/**
+ * The strips of a plate split with its padding as separate parts (Discussion #2236), as its pieces are made
+ * (gridfinityPlatePieces): the plate's settings, joined as its pieces are, its name numbered, laid where its padding was;
+ * a strip has no padding, half cells or puzzle of its own, and its size is its own.
+ */
+export function gridfinityPaddingStripShapes(plate: WorkplaneShape, strips: GridfinityPaddingStrip[], name: string, newId: () => string, repaint: (strip: WorkplaneShape) => NonNullable<WorkplaneShape["paint"]>): WorkplaneShape[] {
+  const clipped = gridfinityPlateSplitsWithClips(plate);
+  const swallowtail = !clipped || plate.gridfinitySwallowtail === true;
+  return strips.map((strip, k) => {
+    const made: WorkplaneShape = {
+      ...plate,
+      ...gridfinityPlateToWorld(strip, plate),
+      id: newId(),
+      name: `${name} ${k + 1}`,
+      gridfinitySwallowtail: swallowtail ? true : plate.gridfinitySwallowtail,
+      gridfinitySwallowtailCorners: undefined,
+      gridfinityClipCount: clipped ? strip.keys : plate.gridfinityClipCount,
+      gridfinityLargePlate: undefined,
+      gridfinityHalfCells: undefined,
+      gridfinityPaddingBack: undefined,
+      gridfinityPaddingFront: undefined,
+      gridfinityPaddingLeft: undefined,
+      gridfinityPaddingRight: undefined,
+      gridfinityPuzzleSides: undefined,
+      gridfinityStrip: strip.joins,
+      width: strip.width,
+      depth: strip.depth,
+      rotationPivot: undefined,
+    };
     return plate.paint?.length ? { ...made, paint: repaint(made) } : made;
   });
 }
@@ -1751,7 +2209,7 @@ export function gridfinityPlatePieces(plate: WorkplaneShape, pieces: GridfinityP
  * sides, in one row in front of the plate's box. Each belongs to the piece left of or in front of its seam, whose pocket at
  * its right or back it fills, so that Add keys on that piece later replaces it.
  */
-export function gridfinityPlatePieceKeys(pieces: WorkplaneShape[], split: GridfinityPlatePiece[], box: { minX: number; maxZ: number; minY: number }, key: WorkplaneShape, keyDepth: number, name: string, newId: () => string): WorkplaneShape[] {
+export function gridfinityPlatePieceKeys(pieces: WorkplaneShape[], split: Array<Pick<GridfinityPlatePiece, "seams">>, box: { minX: number; maxZ: number; minY: number }, key: WorkplaneShape, keyDepth: number, name: string, newId: () => string): WorkplaneShape[] {
   // A key for each of the piece's own pockets at its back and right on a cut side (fewer with Corner pockets only, Discussion #1859).
   const owners = pieces.flatMap((piece, k) => gridfinityPlan(piece).pockets.filter((pocket) => (pocket.side === "back" || pocket.side === "right") && split[k].seams.includes(pocket.side)).map(() => piece.id));
   return gridfinitySwallowtailKeys(pieces[0], box, key, keyDepth, owners.length, name, newId).map((made, k) => ({ ...made, gridfinityKeyOf: owners[k] }));
@@ -1775,7 +2233,7 @@ export function gridfinityPlateSplitsWithClips(plate: GridfinityShapeFields & Pi
  * Swallowtail plate, none for the plate's outer sides, in one row in front of the plate's box, behind its keys if it has
  * them. Each belongs to the piece left of or in front of its seam, so that Add clips on that piece later replaces it.
  */
-export function gridfinityPlatePieceClips(pieces: WorkplaneShape[], split: GridfinityPlatePiece[], box: { minX: number; maxZ: number; minY: number }, clip: WorkplaneShape, clipDepth: number, name: string, newId: () => string): WorkplaneShape[] {
+export function gridfinityPlatePieceClips(pieces: WorkplaneShape[], split: Array<Pick<GridfinityPlatePiece, "keys">>, box: { minX: number; maxZ: number; minY: number }, clip: WorkplaneShape, clipDepth: number, name: string, newId: () => string): WorkplaneShape[] {
   const owners = pieces.flatMap((piece, k) => Array<string>(split[k].keys).fill(piece.id));
   return gridfinityClips(pieces[0], box, clip, clipDepth, owners.length, name, newId).map((made, k) => ({ ...made, gridfinityClipOf: owners[k] }));
 }
@@ -1842,7 +2300,7 @@ function openingTop({ top, lip, lipChamfer }: { top: number; lip: boolean; lipCh
  * neighbours, and a side whose straight part has no room for the narrowest opening is open in full. A bin built solid
  * takes no notch.
  */
-function openingStates(plan: { switched: Record<GridfinityWall, boolean>; openings: GridfinityOpening[]; size: { width: number; depth: number }; top: number; dividerTop: number; dividerHeightTop: number; lip: boolean; floor: number; wallThickness: number; lipChamfer: number; solid: boolean }) {
+function openingStates(plan: { switched: Record<GridfinityWall, boolean>; openings: GridfinityOpening[]; size: { width: number; depth: number }; rim: boolean; top: number; dividerTop: number; dividerHeightTop: number; lip: boolean; floor: number; wallThickness: number; lipChamfer: number; solid: boolean }) {
   const corner = Math.max(GRIDFINITY_BIN_RADIUS, plan.wallThickness);
   const shut: Record<GridfinityWall, boolean> = { back: false, front: false, left: false, right: false };
   const straight = (side: GridfinityWall, open: Record<GridfinityWall, boolean>) => {
@@ -1866,8 +2324,8 @@ function openingStates(plan: { switched: Record<GridfinityWall, boolean>; openin
     const height = openingTop(plan);
     const bottom = height - clamp(depth, MIN_GRIDFINITY_OPENING_DEPTH, Math.max(MIN_GRIDFINITY_OPENING_DEPTH, height - plan.floor));
     if (bottom <= plan.floor + OPENING_SNAP) return plan.floor;
-    // Off the ledge, and off the top of dividers set lower (#1560).
-    const at = [plan.dividerTop, plan.dividerHeightTop].find((top) => Math.abs(bottom - top) < OPENING_LEDGE_CLEAR);
+    // Off the ledge, off the top of dividers set lower (#1560), and off the bends of a rim's foot (Discussion #2399).
+    const at = [plan.dividerTop, plan.dividerHeightTop, ...(plan.rim ? rimFootCreases(plan.wallThickness) : [])].find((top) => Math.abs(bottom - top) < OPENING_LEDGE_CLEAR);
     if (at === undefined) return openingRound(bottom);
     return Math.max(plan.floor, openingRound(bottom < at - 1e-9 ? at - OPENING_LEDGE_CLEAR : at + OPENING_LEDGE_CLEAR));
   };
@@ -1888,13 +2346,13 @@ function openingStates(plan: { switched: Record<GridfinityWall, boolean>; openin
  * Whether a bin switched open on every side still has a wall, a side opened only partly: judged with the wall's own
  * 0.95 mm, as the wall's setting is what this decides.
  */
-function partlyOpen(shape: GridfinityShapeFields, plan: { type: GridfinityType; top: number; lip: boolean; size: { width: number; depth: number }; openings: GridfinityOpening[]; lipChamfer: number }) {
+function partlyOpen(shape: GridfinityShapeFields, plan: { type: GridfinityType; rim: boolean; top: number; lip: boolean; size: { width: number; depth: number }; openings: GridfinityOpening[]; lipChamfer: number }) {
   if (plan.type === "baseplate" || plan.openings.length === 0) return false;
   const wallThickness = DEFAULT_GRIDFINITY_WALL_THICKNESS;
   const floor = floorHeight(shape.gridfinityFloorHeight, { ...plan, wallThickness });
   if (!openFits({ ...plan, floor })) return false;
   const switched = Object.fromEntries(LABEL_WALLS.map((wall) => [wall, shape[GRIDFINITY_OPEN_WALL_KEYS[wall]] === true])) as Record<GridfinityWall, boolean>;
-  const dividerTop = gridfinityDividerTop(plan.type, plan.top);
+  const dividerTop = gridfinityDividerTop(plan.type, plan.top, plan.lip);
   return openingStates({ ...plan, dividerTop, dividerHeightTop: dividerTop, switched, floor, wallThickness, solid: false }).notches.length > 0;
 }
 
@@ -1903,9 +2361,9 @@ function gridfinityInnerRadius(wallThickness: number) {
   return Math.max(0, GRIDFINITY_BIN_RADIUS - wallThickness);
 }
 
-/** The thickest wall a bin of this size takes: where its walls meet. */
-function wallMaxThickness(size: { width: number; depth: number }) {
-  return Math.max(MIN_GRIDFINITY_WALL_THICKNESS, Math.min(size.width, size.depth) / 2);
+/** The thickest wall a bin of this size takes: where its walls meet, or 1.4 mm on a tray with the rim. */
+function wallMaxThickness(size: { width: number; depth: number }, rim: boolean) {
+  return rim ? MAX_GRIDFINITY_TRAY_RIM_WALL : Math.max(MIN_GRIDFINITY_WALL_THICKNESS, Math.min(size.width, size.depth) / 2);
 }
 
 export type GridfinityPlan = ReturnType<typeof gridfinityPlan>;
@@ -1990,7 +2448,8 @@ export function gridfinityFloorFits(shape: GridfinityShapeFields) {
 
 /** The thickest wall the bin takes, for its slider. */
 export function gridfinityWallMaxThickness(shape: GridfinityShapeFields) {
-  return wallMaxThickness(gridfinityPlan(shape).size);
+  const plan = gridfinityPlan(shape);
+  return wallMaxThickness(plan.size, plan.rim);
 }
 
 /** The bin's wall thickness as it is built. */
@@ -2087,6 +2546,8 @@ export function gridfinityLabelCornerOutline(c: GridfinityLabelCornerShape) {
 export type GridfinityLabelPieces = {
   top: number;
   floor: number;
+  /** How deep the shelves' straight front strip is: LABEL_LAND, or LABEL_SWAP_LAND with swappable labels. */
+  land: number;
   /**
    * The bin's inside the pieces are cut to: half sizes and corner radius of the inner wall, and the open sides it reaches
    * out through to the outline, the wall's thickness further (the exact body cuts them to that; the display mesh runs the
@@ -2097,10 +2558,16 @@ export type GridfinityLabelPieces = {
    * Each shelf, with the round corners taken off the front of a shelf that stops short of the walls, and the room on its
    * top its letters take (#1308): from and to along its wall as the profile's, near and far out from the wall.
    */
-  shelves: Array<{ profile: GridfinityLabelProfile; notches: GridfinityLabelCornerShape[]; room: { from: number; to: number; near: number; far: number } }>;
+  shelves: Array<{ profile: GridfinityLabelProfile; notches: GridfinityLabelCornerShape[]; room: { from: number; to: number; near: number; far: number }; slot?: GridfinityLabelSlot }>;
   /** The rounding or chamfer where a shelf meets a wall or another shelf, trimmed to lie under the shelves it joins. */
   corners: Array<GridfinityLabelCornerShape & { under: GridfinityLabelProfile[] }>;
 };
+
+/**
+ * A swappable label's slot in a shelf (Discussion #2509): from and to along its wall, as the profile's, how far from the
+ * wall it starts, and the label's length and width. Between the lips at its ends it is open at the top.
+ */
+type GridfinityLabelSlot = { from: number; to: number; back: number; label: { length: number; width: number } };
 
 function clampLabel(value: number | undefined, fallback: number, min: number, max: number) {
   return Number.isFinite(value) ? clamp(value as number, min, max) : fallback;
@@ -2126,9 +2593,17 @@ export function gridfinityLabelCornerSize(shape: GridfinityShapeFields) {
   return clampLabel(shape.gridfinityLabelCornerSize, DEFAULT_GRIDFINITY_LABEL_CORNER_SIZE, 0, gridfinityLabelMaxCornerSize(gridfinityPlan(shape)));
 }
 
-/** The widest a shelf with its top at `top` can be for its underside to end LABEL_FLOOR_CLEARANCE above the floor. */
-function labelFloorWidth(plan: GridfinityPlan, top = plan.dividerTop) {
-  return (top - LABEL_LAND - plan.floor - LABEL_FLOOR_CLEARANCE) / LABEL_RISE;
+/** The widest a shelf with its top at `top` and a front strip `land` deep can be for its underside to end LABEL_FLOOR_CLEARANCE above the floor. */
+function labelFloorWidth(plan: GridfinityPlan, top = plan.dividerTop, land = LABEL_LAND) {
+  return (top - land - plan.floor - LABEL_FLOOR_CLEARANCE) / LABEL_RISE;
+}
+
+/**
+ * The front strip of shelves with their top at `top`: deep enough for the slots of swappable labels (Discussion #2509)
+ * where they are switched on and a shelf of the smallest width still ends above the floor with it, else LABEL_LAND.
+ */
+function labelLand(shape: GridfinityShapeFields, plan: GridfinityPlan, top = plan.dividerTop) {
+  return shape.gridfinityLabelSwap === true && labelFloorWidth(plan, top, LABEL_SWAP_LAND) >= MIN_GRIDFINITY_LABEL_WIDTH ? LABEL_SWAP_LAND : LABEL_LAND;
 }
 
 /** Whether a bin can have label shelves: 3 height units or more (any tray), room above the floor for the narrowest shelf, and across the inside for it and 1 mm. */
@@ -2147,7 +2622,7 @@ export function gridfinityLabelMaxWidth(shape: GridfinityShapeFields, wall: Grid
   const plan = gridfinityPlan(shape);
   const { hx, hz } = labelInside(plan);
   const size = gridfinityLabelCornerSize(shape);
-  const max = labelFloorWidth(plan);
+  const max = labelFloorWidth(plan, plan.dividerTop, labelLand(shape, plan));
   // A shelf set on a side switched open is not built, so it faces nothing.
   const on = (side: GridfinityWall) => shape[GRIDFINITY_LABEL_WALL_KEYS[side].on] === true && !plan.switched[side];
   const [half, facing] = wall === "back" || wall === "front" ? [hz, on(wall === "back" ? "front" : "back")] : [hx, on(wall === "left" ? "right" : "left")];
@@ -2224,9 +2699,11 @@ export function gridfinityLabelPieces(shape: GridfinityShapeFields): GridfinityL
     const centre = clamp(sign * offset, -along + length / 2, along - length / 2);
     return { centre, length, short: [centre - length / 2 > -along + snap, centre + length / 2 < along - snap] };
   };
-  // On a tray a text lowers the shelves under it (#1501); they meet in the corners, so they all go down together.
-  const top = labelTop(plan, walls.some((wall) => gridfinityLabelText(shape[GRIDFINITY_LABEL_TEXT_KEYS[wall]]) !== ""));
-  return labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor: plan.floor, open: plan.open, wallThickness: plan.wallThickness, lean: labelTextLean(plan) });
+  const pieces = labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top: plan.dividerTop, floor: plan.floor, land: labelLand(shape, plan), open: plan.open, wallThickness: plan.wallThickness, lean: labelTextLean(plan) });
+  // On a tray a text lowers the shelves under it (#1501), not one on a swappable label (Discussion #2509), which the top does
+  // not change; they meet in the corners, so they all go down together.
+  const lettered = pieces.shelves.some(({ profile, slot }) => !slot && gridfinityLabelText(shape[GRIDFINITY_LABEL_TEXT_KEYS[profile.wall]]) !== "");
+  return { ...pieces, top: labelTop(plan, lettered) };
 }
 
 /** A shelf's middle and length along its wall, and whether each end (0 at u = -along, 1 at u = along) stops short of the wall there. */
@@ -2237,7 +2714,7 @@ type LabelSpan = { centre: number; length: number; short: boolean[] };
  * end, meet one another and the walls, and the corner pieces between them. An end at an open side runs out through it
  * as into a wall, and is cut off at the outline.
  */
-function labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor, open, wallThickness, lean }: {
+function labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor, land, open, wallThickness, lean }: {
   hx: number;
   hz: number;
   walls: GridfinityWall[];
@@ -2247,6 +2724,8 @@ function labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor
   round: boolean;
   top: number;
   floor: number;
+  /** The front strip's depth: LABEL_SWAP_LAND gives the shelves slots for swappable labels. */
+  land: number;
   open?: Record<GridfinityWall, boolean>;
   wallThickness: number;
   /** How far the lip's support leans in over the letters at the shelves' wall (labelTextLean). */
@@ -2304,6 +2783,8 @@ function labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor
   const fullProfile = (wall: GridfinityWall, w: number): GridfinityLabelProfile => ({ wall, width: w, from: -alongOf(wall) - LABEL_PAST, to: alongOf(wall) + LABEL_PAST });
   const shelves: GridfinityLabelPieces["shelves"] = [];
   const corners: GridfinityLabelPieces["corners"] = [];
+  // How far along its wall a slot may reach at each end, clear of a corner piece in front of the shelf that would stand in the label's way.
+  const slotEnds = new Map(walls.map((wall) => [wall, [-Infinity, Infinity]]));
   walls.forEach((wall) => {
     const along = alongOf(wall);
     const width = widthOf(wall);
@@ -2364,25 +2845,50 @@ function labelPiecesIn({ hx, hz, walls, widthOf, spanOf, size, round, top, floor
         if (start >= width) cornerSize = fit(meetSize, start - width - size - LABEL_CLEARANCE);
       }
       if (cornerSize <= 0) return;
+      const inward = end === 0 ? 1 : -1;
+      const at = (end === 0 ? -along : along) + inward * sideWidth;
+      slotEnds.get(wall)![end] = at + inward * (cornerSize + LABEL_CLEARANCE);
       // Where two shelves meet, the corner between their fronts is made once, by the first of the two.
       if (meets && walls.indexOf(side) < walls.indexOf(wall)) return;
       // Kept to the shelves and a band at the front strip's height, so nothing hangs down below the front edge.
       const strips = [fullProfile(wall, width), { ...fullProfile(wall, width + cornerSize), strip: true }];
       if (meets) strips.push(fullProfile(side, sideWidth), { ...fullProfile(side, sideWidth + cornerSize), strip: true });
-      const inward = end === 0 ? 1 : -1;
-      corners.push({ at: point((end === 0 ? -along : along) + inward * sideWidth, width), a: direction(wall, inward, 0), b: direction(wall, 0, 1), size: cornerSize, round, under: strips, reachA: LABEL_PAST, reachB: 0 });
+      corners.push({ at: point(at, width), a: direction(wall, inward, 0), b: direction(wall, 0, 1), size: cornerSize, round, under: strips, reachA: LABEL_PAST, reachB: 0 });
     });
   });
-  return { top, floor, inside: { hx, hz, radius: gridfinityInnerRadius(wallThickness), ...(open && LABEL_WALLS.some((wall) => open[wall]) ? { open, wallThickness } : {}) }, shelves, corners };
+  if (land === LABEL_SWAP_LAND) {
+    // A slot starts clear of the stacking lip's support where it leans in over the shelf, which would fill its back: as far
+    // in at the shelf's top as the support leans in at the letters' top less their height.
+    const back = LABEL_SWAP_BACK + Math.max(0, lean - GRIDFINITY_LABEL_TEXT_HEIGHT);
+    shelves.forEach((shelf) => {
+      const { wall, width } = shelf.profile;
+      const along = alongOf(wall);
+      const labelWidth = width - back - LABEL_SWAP_FRONT;
+      // Between the rails at the ends of the room its letters would have, clear of a corner piece in front of an end, and
+      // short of a shelf at an end that starts in front of this one closer than the label is wide: it stands in the label's way.
+      const [first, last] = slotEnds.get(wall)!.map((limit, end) => {
+        const { side, sideEnd, on } = across(wall, end);
+        const sign = end === 0 ? -1 : 1;
+        return on && gap(side, sideEnd) < width + labelWidth ? sign * Math.min(sign * limit, along - widthOf(side) - LABEL_SWAP_RAIL) : limit;
+      });
+      const [from, to] = [Math.max(shelf.room.from + LABEL_SWAP_RAIL, first), Math.min(shelf.room.to - LABEL_SWAP_RAIL, last)];
+      const label = { length: to - from - 2 * LABEL_SWAP_PLAY, width: labelWidth };
+      // The label goes in from in front of the shelf, past the shelf on the wall facing it, or that wall's support.
+      const facing = ({ back: "front", front: "back", left: "right", right: "left" } as const)[wall];
+      const before = 2 * (wall === "back" || wall === "front" ? hz : hx) - width - (spans.has(facing) ? widthOf(facing) : back);
+      if (label.length >= LABEL_SWAP_MIN_LENGTH - 1e-9 && label.width >= LABEL_SWAP_MIN_WIDTH - 1e-9 && before >= label.width) shelf.slot = { from, to, back, label };
+    });
+  }
+  return { top, floor, land, inside: { hx, hz, radius: gridfinityInnerRadius(wallThickness), ...(open && LABEL_WALLS.some((wall) => open[wall]) ? { open, wallThickness } : {}) }, shelves, corners };
 }
 
 /** The shelf's cross-section, wall side first: top, the straight strip at the front, the underside back down to the wall. */
 function labelSection(pieces: GridfinityLabelPieces, width: number, strip = false): Array<[v: number, y: number]> {
-  const top = pieces.top;
-  if (strip) return [[-LABEL_PAST, top], [width, top], [width, top - LABEL_LAND], [-LABEL_PAST, top - LABEL_LAND]];
-  const bottom = top - LABEL_LAND - width * LABEL_RISE;
+  const { top, land } = pieces;
+  if (strip) return [[-LABEL_PAST, top], [width, top], [width, top - land], [-LABEL_PAST, top - land]];
+  const bottom = top - land - width * LABEL_RISE;
   // The underside carries on into the wall, so no corner of the profile lies on the wall's face.
-  return [[-LABEL_PAST, top], [width, top], [width, top - LABEL_LAND], [-LABEL_PAST, bottom - LABEL_PAST * LABEL_RISE]];
+  return [[-LABEL_PAST, top], [width, top], [width, top - land], [-LABEL_PAST, bottom - LABEL_PAST * LABEL_RISE]];
 }
 
 /** The profile's cross-section at its two ends, as points in the shape's frame (x, y, z). */
@@ -2393,6 +2899,22 @@ export function gridfinityLabelProfileEnds(pieces: GridfinityLabelPieces, profil
     return [p.x, y, p.z];
   });
   return { start: at(profile.from), end: at(profile.to) };
+}
+
+/**
+ * What a swappable label's slot takes out of its shelf (Discussion #2509), as boxes from corner to corner in the shape's
+ * frame (x, y, z): the slot under the lips, open at the front, and the opening between the lips, open at the top.
+ */
+export function gridfinityLabelSlotCuts(pieces: GridfinityLabelPieces, shelf: GridfinityLabelPieces["shelves"][number]): Array<[Vec3, Vec3]> {
+  const { slot, profile } = shelf;
+  if (!slot) return [];
+  const { hx, hz } = pieces.inside;
+  const floor = pieces.top - LABEL_SWAP_FLOOR;
+  const box = (from: number, to: number, high: number): [Vec3, Vec3] => {
+    const [a, b] = [labelPoint(profile.wall, hx, hz, from, slot.back), labelPoint(profile.wall, hx, hz, to, profile.width + LABEL_PAST)];
+    return [[Math.min(a.x, b.x), floor, Math.min(a.z, b.z)], [Math.max(a.x, b.x), high, Math.max(a.z, b.z)]];
+  };
+  return [box(slot.from, slot.to, pieces.top - LABEL_SWAP_SKIN), box(slot.from + LABEL_SWAP_LIP, slot.to - LABEL_SWAP_LIP, pieces.top + LABEL_PAST)];
 }
 
 /** Each wall's finger scoop switch. */
@@ -2422,9 +2944,9 @@ function scoopDepth(plan: { type: GridfinityType; top: number; lip: boolean; flo
   return floorMaxHeight(plan) - plan.floor;
 }
 
-/** Whether a scoop of the smallest radius fits under the lip's support, or under the top without the lip. */
-function scoopFits(plan: { type: GridfinityType; top: number; lip: boolean; floor: number; wallThickness: number }) {
-  return plan.type !== "baseplate" && scoopDepth(plan) - SCOOP_WALL_ABOVE >= MIN_GRIDFINITY_SCOOP_RADIUS;
+/** Whether a scoop of the smallest radius fits under the lip's support, or under the top without the lip; not on a tray with the rim, whose foot's slope stands in for it (Discussion #2399). */
+function scoopFits(plan: { type: GridfinityType; top: number; lip: boolean; floor: number; wallThickness: number; rim: boolean }) {
+  return plan.type !== "baseplate" && !plan.rim && scoopDepth(plan) - SCOOP_WALL_ABOVE >= MIN_GRIDFINITY_SCOOP_RADIUS;
 }
 
 /**
@@ -2649,10 +3171,24 @@ export function gridfinityDividerPositions(shape: GridfinityShapeFields, axis: G
   const length = insideLength(gridfinityPlan(shape), axis);
   const thickness = gridfinityDividerThickness(shape);
   const stored = axis === "x" ? shape.gridfinityDividerPositionsX : shape.gridfinityDividerPositionsZ;
-  if (!Array.isArray(stored) || stored.length !== n - 1 || !stored.every(Number.isFinite)) {
+  if (!movedPositionsFit(stored, n)) {
     const width = (length - (n - 1) * thickness) / n;
     return Array.from({ length: n - 1 }, (_, i) => (i + 1) * width + i * thickness + thickness / 2);
   }
+  return movedPositions(stored, length, thickness);
+}
+
+/** Whether a list of moved dividers or walls fits n compartments or parts: one fewer, all numbers. */
+function movedPositionsFit(stored: readonly number[] | undefined, n: number): stored is readonly number[] {
+  return Array.isArray(stored) && stored.length === n - 1 && stored.every(Number.isFinite);
+}
+
+/**
+ * Moved dividers or walls along a length as they are built: in order from its start, only pushed far enough from its
+ * ends and one another for every compartment between them to stay 6 mm wide.
+ */
+function movedPositions(stored: readonly number[], length: number, thickness: number) {
+  const n = stored.length + 1;
   const step = MIN_GRIDFINITY_COMPARTMENT + thickness;
   const positions: number[] = [];
   // Each within the room the walls leave it with all the others at their closest, and past the one before it;
@@ -2671,10 +3207,12 @@ export function gridfinityDividerPositions(shape: GridfinityShapeFields, axis: G
  * is, so the slider shows it and a range too narrow for a step keeps it. Null for a divider the bin does not have.
  */
 export function gridfinityDividerLimits(shape: GridfinityShapeFields, axis: GridfinityAxis, index: number) {
-  const positions = gridfinityDividerPositions(shape, axis);
+  return positionLimits(gridfinityDividerPositions(shape, axis), index, insideLength(gridfinityPlan(shape), axis), gridfinityDividerThickness(shape));
+}
+
+/** How far one of the dividers or walls along a length can be moved with the others where they are, as gridfinityDividerLimits gives it. */
+function positionLimits(positions: readonly number[], index: number, length: number, thickness: number) {
   if (!Number.isInteger(index) || index < 0 || index >= positions.length) return null;
-  const length = insideLength(gridfinityPlan(shape), axis);
-  const thickness = gridfinityDividerThickness(shape);
   const min = index === 0 ? MIN_GRIDFINITY_COMPARTMENT + thickness / 2 : positions[index - 1] + thickness + MIN_GRIDFINITY_COMPARTMENT;
   const max = index === positions.length - 1 ? length - MIN_GRIDFINITY_COMPARTMENT - thickness / 2 : positions[index + 1] - thickness - MIN_GRIDFINITY_COMPARTMENT;
   const position = positions[index];
@@ -2723,14 +3261,20 @@ export function gridfinityCompartments(shape: GridfinityShapeFields) {
   const cells: GridfinityCompartment[] = [];
   for (let row = 0; row < counts.z; row += 1) {
     for (let column = 0; column < counts.x; column += 1) {
-      const parts = splits.get(`${column},${row}`) ?? { x: 1, z: 1 };
-      // A compartment split further (#1799) is cut as its parts, each as wide as the others, with a divider between two.
-      const partSides = (from: number, to: number, n: number) => {
+      const split = splits.get(`${column},${row}`);
+      const parts = split ? { x: split.x, z: split.z } : { x: 1, z: 1 };
+      // A compartment split further (#1799) is cut as its parts, each as wide as the others, with a divider between two,
+      // unless its walls were moved and fit its parts.
+      const partSides = (from: number, to: number, n: number, moved: readonly number[] | undefined) => {
+        if (movedPositionsFit(moved, n)) {
+          const walls = movedPositions(moved, to - from, thickness).map((p) => from + p);
+          return Array.from({ length: n }, (_, i) => [i === 0 ? from : walls[i - 1] + thickness / 2, i === n - 1 ? to : walls[i] - thickness / 2] as const);
+        }
         const width = (to - from - (n - 1) * thickness) / n;
         return Array.from({ length: n }, (_, i) => [from + i * (width + thickness), from + i * (width + thickness) + width] as const);
       };
-      const xParts = partSides(across.from[column], across.to[column], parts.x);
-      const zParts = partSides(deep.from[row], deep.to[row], parts.z);
+      const xParts = partSides(across.from[column], across.to[column], parts.x, split?.positionsX);
+      const zParts = partSides(deep.from[row], deep.to[row], parts.z, split?.positionsZ);
       zParts.forEach(([z0, z1], partRow) => xParts.forEach(([x0, x1], partColumn) => {
         // Only the parts along the compartment's sides that are the bin's wall lie against the wall.
         const onWall = {
@@ -2755,11 +3299,11 @@ export function gridfinityCompartments(shape: GridfinityShapeFields) {
 }
 
 /**
- * How many parts each compartment split further (#1799) is built with, by "column,row": the first entry for a
- * compartment counts, one the bin does not have is left out, and each way it takes at most 6 parts and no more than leave
- * each 6 mm wide. With the bin's other compartments there are at most 40 in all; over that, the compartments are taken
- * from the back left row by row and the parts across are lowered first, then those deep, so a file or an MCP call over
- * it builds the same every time.
+ * How many parts each compartment split further (#1799) is built with, with its walls' places as kept, by "column,row":
+ * the first entry for a compartment counts, one the bin does not have is left out, and each way it takes at most 6
+ * parts and no more than leave each 6 mm wide. With the bin's other compartments there are at most 40 in all; over
+ * that, the compartments are taken from the back left row by row and the parts across are lowered first, then those
+ * deep, so a file or an MCP call over it builds the same every time.
  */
 function compartmentSplits(
   shape: GridfinityShapeFields,
@@ -2768,7 +3312,7 @@ function compartmentSplits(
   deep: { from: number[]; to: number[] },
   thickness: number,
 ) {
-  const built = new Map<string, { x: number; z: number }>();
+  const built = new Map<string, { x: number; z: number; positionsX?: number[]; positionsZ?: number[] }>();
   const stored = shape.gridfinityCompartmentSplits;
   if (!Array.isArray(stored) || stored.length === 0) return built;
   const wanted = new Map<string, GridfinityCompartmentSplit>();
@@ -2790,7 +3334,7 @@ function compartmentSplits(
       const z = along(split.z, Math.min(room(deep.to[row] - deep.from[row]), left));
       const x = along(split.x, Math.min(room(across.to[column] - across.from[column]), Math.floor(left / z)));
       if (x * z < 2) continue;
-      built.set(`${column},${row}`, { x, z });
+      built.set(`${column},${row}`, { x, z, positionsX: split.positionsX, positionsZ: split.positionsZ });
       total += x * z - 1;
     }
   }
@@ -2821,15 +3365,71 @@ export function gridfinityCompartmentPartsMax(shape: GridfinityShapeFields, colu
 
 /**
  * What a change of a compartment's parts writes (#1799): every other compartment's split as it is, this one's with the
- * new number along the axis, and none at all for one left whole, so a bin with no split saves as before.
+ * new number along the axis, its moved walls kept along an axis whose number of parts stays, and none at all for one
+ * left whole, so a bin with no split saves as before.
  */
 export function gridfinityCompartmentSplitPatch(shape: GridfinityShapeFields, column: number, row: number, axis: GridfinityAxis, count: number): Pick<GridfinityShapeFields, "gridfinityCompartmentSplits"> {
   const current = gridfinityCompartmentParts(shape, column, row);
   const next = { ...current, [axis]: Math.max(1, Math.round(count)) };
-  const rest = (shape.gridfinityCompartmentSplits ?? []).filter((split) => split.column !== column || split.row !== row);
-  const entry: GridfinityCompartmentSplit = { column, row, ...(next.x > 1 ? { x: next.x } : {}), ...(next.z > 1 ? { z: next.z } : {}) };
+  const stored = shape.gridfinityCompartmentSplits ?? [];
+  const own = stored.find((split) => split.column === column && split.row === row);
+  const rest = stored.filter((split) => split.column !== column || split.row !== row);
+  // Moved walls stay along an axis whose parts stay; a new number of parts puts them back evenly spaced.
+  const kept = (way: GridfinityAxis) => next[way] > 1 && next[way] === current[way];
+  const entry: GridfinityCompartmentSplit = { column, row, ...(next.x > 1 ? { x: next.x } : {}), ...(next.z > 1 ? { z: next.z } : {}), ...(own?.positionsX && kept("x") ? { positionsX: own.positionsX } : {}), ...(own?.positionsZ && kept("z") ? { positionsZ: own.positionsZ } : {}) };
   const all = (next.x > 1 || next.z > 1 ? [...rest, entry] : rest).sort((a, b) => a.row - b.row || a.column - b.column);
   return { gridfinityCompartmentSplits: all.length > 0 ? all : undefined };
+}
+
+/**
+ * A compartment's walls between its parts along an axis (#1799): each one's middle as it is built, in mm from the
+ * compartment's left or back face, with the compartment's length and the dividers' thickness; null for a compartment not
+ * split that way, or one the bin does not have.
+ */
+function compartmentWalls(shape: GridfinityShapeFields, column: number, row: number, axis: GridfinityAxis) {
+  const compartments = gridfinityCompartments(shape);
+  if (!compartments) return null;
+  const own = compartments.cells.filter((cell) => cell.column === column && cell.row === row);
+  if (own.length === 0 || own[0].parts[axis] < 2) return null;
+  const { thickness } = compartments;
+  const { start, end, walls } = gridfinityPartWalls(own, thickness, axis);
+  // Moved walls are read from their list, as the dividers' places are, so moving one leaves the others exactly as put.
+  const split = shape.gridfinityCompartmentSplits?.find((entry) => entry.column === column && entry.row === row);
+  const moved = axis === "x" ? split?.positionsX : split?.positionsZ;
+  const positions = movedPositionsFit(moved, own[0].parts[axis]) ? movedPositions(moved, end - start, thickness) : walls.map((wall) => wall - start);
+  return { positions, length: end - start, thickness };
+}
+
+/**
+ * A split compartment's sides and the middles of the walls between its parts along an axis, from its own parts (#1799):
+ * the parts along its back row or left column each begin half a divider past a wall.
+ */
+export function gridfinityPartWalls(own: readonly GridfinityCompartment[], thickness: number, axis: GridfinityAxis) {
+  const start = Math.min(...own.map((cell) => (axis === "x" ? cell.x0 : cell.z0)));
+  const end = Math.max(...own.map((cell) => (axis === "x" ? cell.x1 : cell.z1)));
+  const beyond = own.filter((cell) => (axis === "x" ? cell.part.row === 0 && cell.part.column > 0 : cell.part.column === 0 && cell.part.row > 0));
+  return { start, end, walls: beyond.map((cell) => (axis === "x" ? cell.x0 : cell.z0) - thickness / 2) };
+}
+
+/** Each wall's middle between a compartment's parts along an axis as it is built, in mm from its left or back face (#1799); none for one not split that way. */
+export function gridfinityPartPositions(shape: GridfinityShapeFields, column: number, row: number, axis: GridfinityAxis) {
+  return compartmentWalls(shape, column, row, axis)?.positions ?? [];
+}
+
+/**
+ * What moving one wall between a compartment's parts writes (#1799): its axis's whole list, the others where they are
+ * built and this one within the room they leave it, as gridfinityDividerPositionPatch does for the bin's dividers; the
+ * other compartments' splits as they are. Nothing for a wall the compartment does not have.
+ */
+export function gridfinityPartPositionPatch(shape: GridfinityShapeFields, column: number, row: number, axis: GridfinityAxis, index: number, value: number): Pick<GridfinityShapeFields, "gridfinityCompartmentSplits"> {
+  const walls = compartmentWalls(shape, column, row, axis);
+  const limits = walls && positionLimits(walls.positions, index, walls.length, walls.thickness);
+  if (!walls || !limits || !Number.isFinite(value)) return {};
+  const stored = shape.gridfinityCompartmentSplits ?? [];
+  // A compartment is built split only from its first entry.
+  const at = stored.findIndex((split) => split.column === column && split.row === row);
+  const positions = walls.positions.map((p, i) => (i === index ? clamp(value, limits.min, limits.max) : p));
+  return { gridfinityCompartmentSplits: stored.map((split, i) => (i !== at ? split : axis === "x" ? { ...split, positionsX: positions } : { ...split, positionsZ: positions })) };
 }
 
 /**
@@ -2921,7 +3521,8 @@ export function gridfinityCompartmentLabelMaxWidth(shape: GridfinityShapeFields,
   if (cell.switched?.[side]) return 0;
   const across = 2 * (side === "back" || side === "front" ? cell.hz : cell.hx);
   const plan = gridfinityPlan(shape);
-  return Math.min(labelFloorWidth(plan, compartmentLabelTop(plan, cell, side)), across - COMPARTMENT_LABEL_OPEN - gridfinityCompartmentCornerSize(shape, cell));
+  const top = compartmentLabelTop(plan, cell, side);
+  return Math.min(labelFloorWidth(plan, top, labelLand(shape, plan, top)), across - COMPARTMENT_LABEL_OPEN - gridfinityCompartmentCornerSize(shape, cell));
 }
 
 /** A compartment label's top: as high as the side it stands against, the wall's full height or a divider's top, set lower or not (#1560). */
@@ -2961,13 +3562,8 @@ function compartmentLabelPieces(shape: GridfinityShapeFields, cell: GridfinityCo
   const plan = gridfinityPlan(shape);
   const { side } = label;
   const text = gridfinityLabelText(shape.gridfinityCompartmentLabels?.find((l) => l.column === cell.column && l.row === cell.row)?.text);
-  const top = Math.min(compartmentLabelTop(plan, cell, side), labelTop(plan, text !== ""));
-  // A shelf on the wall whose underside would meet the lower dividers' top at the wall or where the corner rounds is made
-  // narrower, so it passes COMPARTMENT_LABEL_CLEAR over it there.
-  const width = [plan.innerRadius, 0].reduce((w, from) => {
-    const over = top - LABEL_LAND - (w - from) * LABEL_RISE - plan.dividerHeightTop;
-    return Math.abs(over) < COMPARTMENT_LABEL_CLEAR ? w - (COMPARTMENT_LABEL_CLEAR - over) / LABEL_RISE : w;
-  }, label.width);
+  const sideTop = compartmentLabelTop(plan, cell, side);
+  const land = labelLand(shape, plan, sideTop);
   const size = gridfinityCompartmentCornerSize(shape, cell);
   const round = (shape.gridfinityLabelCorner ?? DEFAULT_GRIDFINITY_LABEL_CORNER) !== "chamfer";
   const along = side === "back" || side === "front" ? cell.hx : cell.hz;
@@ -2976,25 +3572,40 @@ function compartmentLabelPieces(shape: GridfinityShapeFields, cell: GridfinityCo
   // The lip's support leans into the bin only where the end meets the bin's wall, not a divider.
   const snapAt = (end: number) => LABEL_END_SNAP + (plan.lip && cell.onWall[LABEL_SIDE_WALLS[side][end]] ? labelLipLean(plan.wallThickness) : 0);
   const rounding = plan.innerRadius;
-  // The end piece beside a free end, as labelPiecesIn makes it on a wall alone.
-  const piece = Math.min(size, width - (round ? Math.min(size, width / 2, (length - LABEL_MIN_FRONT) / 2) : 0) - LABEL_CLEARANCE);
-  const snapped = (gap: number) => {
-    if (Math.abs(gap - rounding) < COMPARTMENT_LABEL_SNAP) return rounding;
-    if (piece > 0 && gap - LABEL_CLEARANCE >= piece && Math.abs(gap - piece - rounding) < COMPARTMENT_LABEL_SNAP) return rounding + piece;
-    return gap;
+  const piecesAt = (top: number) => {
+    // A shelf on the wall whose underside would meet the lower dividers' top at the wall or where the corner rounds is made
+    // narrower, so it passes COMPARTMENT_LABEL_CLEAR over it there.
+    const width = [plan.innerRadius, 0].reduce((w, from) => {
+      const over = top - land - (w - from) * LABEL_RISE - plan.dividerHeightTop;
+      return Math.abs(over) < COMPARTMENT_LABEL_CLEAR ? w - (COMPARTMENT_LABEL_CLEAR - over) / LABEL_RISE : w;
+    }, label.width);
+    // The end piece beside a free end, as labelPiecesIn makes it on a wall alone.
+    const piece = Math.min(size, width - (round ? Math.min(size, width / 2, (length - LABEL_MIN_FRONT) / 2) : 0) - LABEL_CLEARANCE);
+    const snapped = (gap: number) => {
+      if (Math.abs(gap - rounding) < COMPARTMENT_LABEL_SNAP) return rounding;
+      if (piece > 0 && gap - LABEL_CLEARANCE >= piece && Math.abs(gap - piece - rounding) < COMPARTMENT_LABEL_SNAP) return rounding + piece;
+      return gap;
+    };
+    const spanOf = (wall: GridfinityWall, half: number): LabelSpan => {
+      if (label.length >= 100 || length >= 2 * half - snapAt(0) - snapAt(1)) return { centre: 0, length: 2 * half, short: [false, false] };
+      // Start and end are along the editor's axes: towards -x on the back and front sides, towards the back on the others.
+      const sign = wall === "back" || wall === "right" ? 1 : -1;
+      const centre = sign * (label.align === "start" ? -(half - length / 2) : label.align === "end" ? half - length / 2 : 0);
+      const short = [centre - length / 2 > -half + snapAt(0), centre + length / 2 < half - snapAt(1)];
+      const from = short[0] ? -half + snapped(half + centre - length / 2) : centre - length / 2;
+      const to = short[1] ? half - snapped(half - centre - length / 2) : centre + length / 2;
+      return { centre: (from + to) / 2, length: to - from, short };
+    };
+    // A divider stops at the shelf's top or under it, or up to 0.4 mm over a tray's shelf with a text: only the bin's wall has the lip's support leaning over the letters.
+    return labelPiecesIn({ hx: cell.hx, hz: cell.hz, walls: [side], widthOf: () => width, spanOf, size, round, top, floor: plan.floor, land, open: cell.open, wallThickness: plan.wallThickness, lean: cell.onWall[side] ? labelTextLean(plan) : 0 });
   };
-  const spanOf = (wall: GridfinityWall, half: number): LabelSpan => {
-    if (label.length >= 100 || length >= 2 * half - snapAt(0) - snapAt(1)) return { centre: 0, length: 2 * half, short: [false, false] };
-    // Start and end are along the editor's axes: towards -x on the back and front sides, towards the back on the others.
-    const sign = wall === "back" || wall === "right" ? 1 : -1;
-    const centre = sign * (label.align === "start" ? -(half - length / 2) : label.align === "end" ? half - length / 2 : 0);
-    const short = [centre - length / 2 > -half + snapAt(0), centre + length / 2 < half - snapAt(1)];
-    const from = short[0] ? -half + snapped(half + centre - length / 2) : centre - length / 2;
-    const to = short[1] ? half - snapped(half - centre - length / 2) : centre + length / 2;
-    return { centre: (from + to) / 2, length: to - from, short };
-  };
-  // A divider stops at the shelf's top or under it, or up to 0.4 mm over a tray's shelf with a text: only the bin's wall has the lip's support leaning over the letters.
-  return labelPiecesIn({ hx: cell.hx, hz: cell.hz, walls: [side], widthOf: () => width, spanOf, size, round, top, floor: plan.floor, open: cell.open, wallThickness: plan.wallThickness, lean: cell.onWall[side] ? labelTextLean(plan) : 0 });
+  // A text lowers a tray's shelf (#1501), unless it goes on a swappable label (Discussion #2509) because the shelf has a
+  // slot at the full top; the shelf is narrowed over lowered dividers at the top it is built at. A shelf narrowed out of its
+  // slot only at the full top is built lower, with one.
+  const top = Math.min(sideTop, labelTop(plan, text !== ""));
+  if (land !== LABEL_SWAP_LAND || top === sideTop) return piecesAt(top);
+  const full = piecesAt(Math.min(sideTop, plan.dividerTop));
+  return full.shelves[0].slot ? full : piecesAt(top);
 }
 
 /**
@@ -3012,7 +3623,7 @@ export function gridfinityCompartmentPieces(shape: GridfinityShapeFields): Gridf
     top: compartments.top,
     floor: plan.floor,
     thickness: compartments.thickness,
-    floorRounding: plan.innerRadius,
+    floorRounding: gridfinityFloorInRimFoot(plan) ? 0 : plan.innerRadius,
     reach: plan.reach,
     cells: compartments.cells.map((cell) => ({
       column: cell.column,
@@ -3027,11 +3638,6 @@ export function gridfinityCompartmentPieces(shape: GridfinityShapeFields): Gridf
   };
 }
 
-/**
- * The built-in fonts a shelf's letters take (#1308): a copy of SURFACE_TEXT_FONTS, kept here so the worker does not load
- * the fonts. A font of one's own is taken too (gridfinityLabelFont), but never as a shape default.
- */
-export const GRIDFINITY_LABEL_FONTS = ["Multilanguage", "Sans", "Serif", "Script", "Monospace", "Rounded", "Stencil", "Japanese"];
 
 /** Each wall's text on its label shelf (#1308). */
 export const GRIDFINITY_LABEL_TEXT_KEYS = { back: "gridfinityLabelBackText", front: "gridfinityLabelFrontText", left: "gridfinityLabelLeftText", right: "gridfinityLabelRightText" } as const;
@@ -3101,8 +3707,9 @@ export function gridfinityLabelTextPlaces(shape: GridfinityShapeFields): Gridfin
     return { along: { x: turn * flip * sx * along.x, z: turn * flip * sz * along.z }, up: { x: turn * sx * up.x, z: turn * sz * up.z } };
   };
   const places: GridfinityLabelTextPlace[] = [];
-  const add = (pieces: GridfinityLabelPieces, { profile, room }: GridfinityLabelPieces["shelves"][number], text: string, shelf: GridfinityLabelTextPlace["shelf"], offset: FlatPoint) => {
-    if (!text) return;
+  // A shelf with a slot for a swappable label (Discussion #2509) has its letters on the label instead.
+  const add = (pieces: GridfinityLabelPieces, { profile, room, slot }: GridfinityLabelPieces["shelves"][number], text: string, shelf: GridfinityLabelTextPlace["shelf"], offset: FlatPoint) => {
+    if (!text || slot) return;
     const middle = labelPoint(profile.wall, pieces.inside.hx, pieces.inside.hz, (room.from + room.to) / 2, (room.near + room.far) / 2);
     places.push({ shelf, text, top: pieces.top, centre: { x: middle.x + offset.x, z: middle.z + offset.z }, ...frame(profile.wall), length: room.to - room.from, height: room.far - room.near });
   };
@@ -3118,6 +3725,40 @@ export function gridfinityLabelTextPlaces(shape: GridfinityShapeFields): Gridfin
   const pieces = gridfinityLabelPieces(shape);
   pieces?.shelves.forEach((shelf) => add(pieces, shelf, gridfinityLabelText(shape[GRIDFINITY_LABEL_TEXT_KEYS[shelf.profile.wall]]), shelf.profile.wall, { x: 0, z: 0 }));
   return places;
+}
+
+/**
+ * The labels for a bin's slots (Discussion #2509), in the order of its shelves or compartments: each one's shelf and text,
+ * the label's length along the slot and width out from the wall, and the room its letters take on it: clear of the lips
+ * over its ends, under which the slot leaves no room for them, and 0.4 mm in from its edges.
+ */
+export function gridfinitySwapLabels(shape: GridfinityShapeFields) {
+  if (shape.gridfinityLabelSwap !== true) return [];
+  const under = LABEL_SWAP_LIP - LABEL_SWAP_PLAY;
+  const label = ({ slot }: GridfinityLabelPieces["shelves"][number], text: string, shelf: GridfinityLabelTextPlace["shelf"]) => {
+    if (!slot) return [];
+    const { length, width } = slot.label;
+    return [{ shelf, text, length, width, room: { length: length - 2 * (under + LABEL_TEXT_EDGE), height: width - 2 * LABEL_TEXT_EDGE } }];
+  };
+  const compartments = gridfinityCompartmentPieces(shape);
+  if (compartments) {
+    return compartments.cells.flatMap((cell) => (cell.labels ? label(cell.labels.shelves[0], gridfinityLabelText(shape.gridfinityCompartmentLabels?.find((l) => l.column === cell.column && l.row === cell.row)?.text), { column: cell.column, row: cell.row }) : []));
+  }
+  return gridfinityLabelPieces(shape)?.shelves.flatMap((shelf) => label(shelf, gridfinityLabelText(shape[GRIDFINITY_LABEL_TEXT_KEYS[shelf.profile.wall]]), shelf.profile.wall)) ?? [];
+}
+
+/** Where a bin's labels lie: one under the other in front of its box, from its left, 4 mm apart, each one's middle. */
+export function gridfinitySwapLabelPlaces(box: { minX: number; maxZ: number }, labels: Array<{ length: number; width: number }>) {
+  let z = box.maxZ;
+  return labels.map(({ length, width }) => {
+    z += LABEL_SWAP_SPACING + width;
+    return { x: box.minX + length / 2, z: z - width / 2 };
+  });
+}
+
+/** The scene with a bin's labels laid out: the labels laid out for it before give way, as a plate's keys do. */
+export function gridfinitySceneWithLabels(shapes: WorkplaneShape[], binId: string, labels: WorkplaneShape[]) {
+  return [...shapes.filter((shape) => shape.gridfinityLabelOf !== binId), ...labels];
 }
 
 type GridfinityLabelTexts = Partial<Pick<GridfinityShapeFields, (typeof GRIDFINITY_LABEL_TEXT_KEYS)[GridfinityWall]>>;
@@ -3177,7 +3818,10 @@ export function gridfinityDividerBound(plan: GridfinityPlan, pieces: GridfinityC
   const clear = pieces.cells.reduce((rest, { centre, inside, onWall }) => rest
     - span(centre.x - inside.hx, centre.x + inside.hx, hx) * span(centre.z - inside.hz, centre.z + inside.hz, hz)
     + inner.filter(([a, b]) => !onWall[a] && !onWall[b]).length * corner, 4 * (hx - lean) * (hz - lean));
-  return area * (Math.min(pieces.top, support) - plan.floor) + clear * lean;
+  // In a rim's foot the inside narrows: counted from the foot's top.
+  const from = gridfinityFloorInRimFoot(plan) ? rimFootTop(plan.wallThickness) : plan.floor;
+  // Dividers that end inside the foot add nothing to the bound.
+  return area * Math.max(0, Math.min(pieces.top, support) - from) + clear * lean;
 }
 
 /**
@@ -3295,8 +3939,9 @@ export function normalizeGridfinityCompartmentLabels(value: unknown): Gridfinity
 
 /**
  * Compartments split further from outside (#1799), a list of them: each with its compartment and its parts across and
- * deep where they are numbers, whole and at least 1; one with neither over 1 is left out, as is a second for the same
- * compartment. At most one for each compartment any count could give.
+ * deep where they are numbers, whole and at least 1, and its moved walls along an axis split that way as the bin's
+ * dividers are read; one with neither over 1 is left out, as is a second for the same compartment. At most one for each
+ * compartment any count could give.
  */
 export function normalizeGridfinityCompartmentSplits(value: unknown): GridfinityCompartmentSplit[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -3304,7 +3949,7 @@ export function normalizeGridfinityCompartmentSplits(value: unknown): Gridfinity
   const splits: GridfinityCompartmentSplit[] = [];
   (value as unknown[]).forEach((entry) => {
     if (!entry || typeof entry !== "object") return;
-    const { column, row, x, z } = entry as Record<string, unknown>;
+    const { column, row, x, z, positionsX, positionsZ } = entry as Record<string, unknown>;
     if (!number(column) || !number(row)) return;
     const [c, r] = [Math.round(column), Math.round(row)];
     if (c < 0 || r < 0 || c > MAX_GRIDFINITY_DIVIDERS || r > MAX_GRIDFINITY_DIVIDERS) return;
@@ -3313,7 +3958,13 @@ export function normalizeGridfinityCompartmentSplits(value: unknown): Gridfinity
     const parts = (n: unknown) => (number(n) ? clamp(Math.round(n), 1, MAX_GRIDFINITY_COMPARTMENT_PARTS) : 1);
     const [px, pz] = [parts(x), parts(z)];
     if (px < 2 && pz < 2) return;
-    splits.push({ column: c, row: r, ...(px > 1 ? { x: px } : {}), ...(pz > 1 ? { z: pz } : {}) });
+    // Moved walls as the bin's dividers are read, at most one fewer than the most parts; none for an axis not split.
+    const walls = (list: unknown, n: number) => {
+      const positions = n > 1 ? normalizeGridfinityDividerPositions(list)?.slice(0, MAX_GRIDFINITY_COMPARTMENT_PARTS - 1) : undefined;
+      return positions && positions.length > 0 ? positions : undefined;
+    };
+    const [wx, wz] = [walls(positionsX, px), walls(positionsZ, pz)];
+    splits.push({ column: c, row: r, ...(px > 1 ? { x: px } : {}), ...(pz > 1 ? { z: pz } : {}), ...(wx ? { positionsX: wx } : {}), ...(wz ? { positionsZ: wz } : {}) });
   });
   return splits.slice(0, MAX_GRIDFINITY_COMPARTMENT_LABELS);
 }
@@ -3552,7 +4203,9 @@ export function gridfinityOpeningCorners(plan: GridfinityPlan, notch: Gridfinity
   const reach = depth - (bottom < plan.floor + inside.rounding ? inside.rounding : 0);
   const round = plan.openingCorner !== "chamfer";
   // A crease that close to the notch's bottom or top leaves a sliver with square corners as well, so it is not counted.
-  const creases = gridfinityWallProfile(plan, inside.rounding).map(([, y]) => y).filter((y) => y - bottom > OPENING_CORNER_CLEAR && top - y > OPENING_CORNER_CLEAR);
+  // A rim foot also bends outside, under where the wall's section starts.
+  const creases = [...gridfinityWallProfile(plan, inside.rounding).map(([, y]) => y), ...(plan.rim ? rimFootCreases(plan.wallThickness) : [])]
+    .filter((y) => y - bottom > OPENING_CORNER_CLEAR && top - y > OPENING_CORNER_CLEAR);
   const ends = [
     { at: notch.from, out: -1, wall: start, room: notch.from + half - (plan.open[start] ? 0 : corner) },
     { at: notch.to, out: 1, wall: end, room: half - (plan.open[end] ? 0 : corner) - notch.to },
@@ -3703,13 +4356,13 @@ export function gridfinityCompartmentLabelsEqual(a: readonly GridfinityCompartme
 export function gridfinityCompartmentSplitsEqual(a: readonly GridfinityCompartmentSplit[] | undefined, b: readonly GridfinityCompartmentSplit[] | undefined) {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
-  return a.every((split, i) => split.column === b[i].column && split.row === b[i].row && split.x === b[i].x && split.z === b[i].z);
+  return a.every((split, i) => split.column === b[i].column && split.row === b[i].row && split.x === b[i].x && split.z === b[i].z && gridfinityDividerPositionsEqual(split.positionsX, b[i].positionsX) && gridfinityDividerPositionsEqual(split.positionsZ, b[i].positionsZ));
 }
 
-/** Whether the bin has pieces joined to it, label shelves, finger scoops or dividers, or a side opened partly, or the plate is fitted into an outline or has Swallowtail pockets, clip notches or half cells in its padding: all need Manifold for the display mesh. */
+/** Whether the bin has pieces joined to it, label shelves, finger scoops or dividers, or a side opened partly or on a tray with the rim, or the plate is fitted into an outline or has Swallowtail pockets, clip notches or half cells in its padding: all need Manifold for the display mesh. */
 export function gridfinityHasPieces(shape: GridfinityShapeFields) {
   const plan = gridfinityPlan(shape);
-  return Boolean(gridfinityLabelPieces(shape) || gridfinityScoopPieces(shape) || gridfinityCompartments(shape) || plan.notches.length > 0 || plan.outline || plan.pockets.length > 0 || (plan.overhang && (plan.overhang.mode === "ring" || plan.overhang.chamfer > 0)) || plan.clips.length > 0 || plan.halfCells.length > 0 || gridfinityHasPuzzle(plan));
+  return Boolean(gridfinityLabelPieces(shape) || gridfinityScoopPieces(shape) || gridfinityCompartments(shape) || plan.notches.length > 0 || gridfinityRimOpen(plan) || plan.outline || plan.pockets.length > 0 || (plan.overhang && (plan.overhang.mode === "ring" || plan.overhang.chamfer > 0)) || plan.clips.length > 0 || plan.halfCells.length > 0 || gridfinityHasPuzzle(plan));
 }
 
 /** The highest a bin's overhang can be chamfered (mm), 0 for a bin without overhang. */
@@ -3914,6 +4567,8 @@ export function gridfinityWallProfile(plan: GridfinityPlan, floorRounding = plan
   const wallThickness = plan.wallThickness;
   // The wall down to the floor, with the floor's edge rounded along a quarter circle when there is a rounding.
   const toFloor = (): GridfinityStep[] => {
+    // A tray's rim foot (Discussion #2399): the inside runs down it to the floor.
+    if (gridfinityFloorInRimFoot(plan)) return rimInnerFoot(wallThickness, floor);
     if (floorRounding <= 0) return [[wallThickness, floor]];
     const r = floorRounding;
     return Array.from({ length: CORNER_STEPS + 1 }, (_, k): GridfinityStep => {
@@ -4138,9 +4793,22 @@ export function gridfinityTriangles(shape: GridfinityShapeFields) {
     const angle = (2 * Math.PI * k) / MAGNET_SIDES;
     return { x: c.x + (GRIDFINITY_MAGNET_DIAMETER / 2) * Math.cos(angle), z: c.z + (GRIDFINITY_MAGNET_DIAMETER / 2) * Math.sin(angle) };
   });
+  /** A magnet's hole: its wall from the face it opens in, at `open`, to its end at `closed`. */
+  const magnetHole = (hole: ReturnType<typeof circle>, open: number, closed: number) => {
+    const centre = { x: hole.reduce((sum, h) => sum + h.x, 0) / hole.length, z: hole.reduce((sum, h) => sum + h.z, 0) / hole.length };
+    hole.forEach((p, k) => {
+      const q = hole[(k + 1) % hole.length];
+      const want: Vec3 = [centre.x - p.x, 0, centre.z - p.z];
+      push(at(p, open), at(q, open), at(q, closed), want);
+      push(at(p, open), at(q, closed), at(p, closed), want);
+    });
+    cap(hole, [], closed, open > closed ? 1 : -1);
+  };
 
   const { size, cells, count, pitch } = plan;
   const half = (n: number) => (n * pitch) / 2;
+  /** The magnets' holes under a cell, as circles. */
+  const holesIn = (cell: { x: number; z: number }) => plan.magnetHoles.filter((hole) => Math.abs(hole.x - cell.x) < half(1) && Math.abs(hole.z - cell.z) < half(1)).map(circle);
   const cellHalf = plan.type === "bin" ? pitch / 2 - GRIDFINITY_CLEARANCE : pitch / 2;
   const radius = plan.type === "bin" ? GRIDFINITY_BIN_RADIUS : GRIDFINITY_BASEPLATE_RADIUS;
   // Points on the long sides: every grid line inside, and where each foot or socket's corner begins; off the middle with the grid of a padded baseplate.
@@ -4241,9 +4909,10 @@ export function gridfinityTriangles(shape: GridfinityShapeFields) {
 
   if (plan.type !== "baseplate") {
     const wall = gridfinityWallProfile(plan);
-    const opened = LABEL_WALLS.some((side) => plan.open[side]);
+    // A tray with the rim (Discussion #2399) is drawn closed here, on its foot: Manifold takes its open sides off.
+    const opened = !plan.rim && LABEL_WALLS.some((side) => plan.open[side]);
     if (opened) openBin(wall);
-    else sweepWall(outline, wallOutline, wall);
+    else sweepWall(outline, wallOutline, plan.rim ? [...GRIDFINITY_FOOT.slice(0, -1), ...wall] : wall);
     if (cornered) {
       wallCorners(bandTop, -1);
       wallCorners(wall[1][1], 1);
@@ -4251,45 +4920,43 @@ export function gridfinityTriangles(shape: GridfinityShapeFields) {
     const [floorInset, floorY] = wall[wall.length - 1];
     // A floor rounded as far as the inner corners' radius has corners of no radius, whose points coincide.
     if (!opened) cap(distinctPoints(outline(floorInset)), [], floorY, 1);
-    // A tray's flat bottom, on the very points the wall starts on.
-    if (plan.type === "tray") cap(distinctPoints(opened ? openOutline(0) : outline(0)), [], plan.base, -1);
+    // A tray's flat bottom, on the very points the wall starts on, or the rim foot's bottom.
+    if (plan.rim) cap(distinctPoints(outline(GRIDFINITY_FOOT[0][0])), [], 0, -1);
+    else if (plan.type === "tray") cap(distinctPoints(opened ? openOutline(0) : outline(0)), [], plan.base, -1);
     cells.forEach((cell) => {
       sweep((inset) => cellOf(cell, inset), GRIDFINITY_FOOT, 1);
       ring(cellOf(cell, 0), cellBox(cell), GRIDFINITY_FOOT_HEIGHT, -1);
-      const holes = plan.magnetHoles.filter((hole) => Math.abs(hole.x - cell.x) < half(1) && Math.abs(hole.z - cell.z) < half(1)).map(circle);
+      const holes = holesIn(cell);
       cap(cellOf(cell, GRIDFINITY_FOOT[0][0]), holes, 0, -1);
-      holes.forEach((hole) => {
-        hole.forEach((p, k) => {
-          const q = hole[(k + 1) % hole.length];
-          const centre = { x: hole.reduce((sum, h) => sum + h.x, 0) / hole.length, z: hole.reduce((sum, h) => sum + h.z, 0) / hole.length };
-          const want: Vec3 = [centre.x - p.x, 0, centre.z - p.z];
-          push(at(p, 0), at(q, 0), at(q, GRIDFINITY_MAGNET_DEPTH), want);
-          push(at(p, 0), at(q, GRIDFINITY_MAGNET_DEPTH), at(p, GRIDFINITY_MAGNET_DEPTH), want);
-        });
-        cap(hole, [], GRIDFINITY_MAGNET_DEPTH, -1);
-      });
+      holes.forEach((hole) => magnetHole(hole, 0, GRIDFINITY_MAGNET_DEPTH));
     });
-  } else if (plan.outline) {
-    // An outline plate (#1061) as its plain slab: Manifold cuts its sockets (gridfinityOutlineTriangles).
-    const loop = plan.outline;
+  } else if (plan.outline || plan.stripJoined) {
+    // An outline plate (#1061), or a padding strip (Discussion #2236) square where it meets the next part, as its plain
+    // slab: Manifold cuts the sockets, pockets and notches (gridfinityOutlineTriangles, gridfinitySwallowtailTriangles).
+    const loop = plan.outline ?? distinctPoints(roundedLoop(0, 0, size.width / 2, size.depth / 2, plan.cornerRadius, 0, [], [], plan.stripJoined!));
     loop.forEach((p, k) => {
       const q = loop[(k + 1) % loop.length];
       const want: Vec3 = [q.z - p.z, 0, p.x - q.x];
-      push(at(p, 0), at(q, 0), at(q, GRIDFINITY_BASEPLATE_HEIGHT), want);
-      push(at(p, 0), at(q, GRIDFINITY_BASEPLATE_HEIGHT), at(p, GRIDFINITY_BASEPLATE_HEIGHT), want);
+      push(at(p, 0), at(q, 0), at(q, size.height), want);
+      push(at(p, 0), at(q, size.height), at(p, size.height), want);
     });
     cap(loop, [], 0, -1);
-    cap(loop, [], GRIDFINITY_BASEPLATE_HEIGHT, 1);
+    cap(loop, [], size.height, 1);
   } else {
-    // On a Swallowtail plate's floor (#1061) each socket ends on it; Manifold cuts the pockets (gridfinitySwallowtailTriangles).
-    const floor = plan.swallowtail ? GRIDFINITY_SWALLOWTAIL_FLOOR : 0;
+    // On a plate's floor (Swallowtail's, #1061, or for magnets, Discussion #2236) each socket ends on it, and with
+    // magnets a hole opens up in the floor in each of the socket's corners; Manifold cuts the pockets
+    // (gridfinitySwallowtailTriangles).
+    const floor = plan.plateFloor;
     sweep(outline, [[0, 0], [0, size.height]], 1);
     if (floor) cap(distinctPoints(outline(0)), [], 0, -1);
     cells.forEach((cell) => {
       sweep((inset) => cellOf(cell, inset), GRIDFINITY_SOCKET.map(([inset, y]) => [inset, y + floor]), -1);
       ring(cellOf(cell, 0), cellBox(cell), size.height, 1);
-      if (floor) cap(distinctPoints(cellOf(cell, GRIDFINITY_SOCKET[0][0])), [], floor, 1);
-      else ring(cellOf(cell, GRIDFINITY_SOCKET[0][0]), cellBox(cell), 0, -1, cellOf(cell, 0));
+      if (floor) {
+        const holes = holesIn(cell);
+        cap(distinctPoints(cellOf(cell, GRIDFINITY_SOCKET[0][0])), holes, floor, 1);
+        holes.forEach((hole) => magnetHole(hole, floor, floor - GRIDFINITY_MAGNET_DEPTH));
+      } else ring(cellOf(cell, GRIDFINITY_SOCKET[0][0]), cellBox(cell), 0, -1, cellOf(cell, 0));
     });
   }
 
@@ -4458,7 +5125,9 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
   // A bin with dividers has its scoops in its compartments.
   const scoopPieces = compartments ? null : gridfinityScoopPieces(shape);
   const { notches } = plan;
-  if (!pieces && !scoopPieces && !compartments && notches.length === 0) return base;
+  const opened = gridfinityRimOpen(plan);
+  const inFoot = gridfinityFloorInRimFoot(plan);
+  if (!pieces && !scoopPieces && !compartments && notches.length === 0 && !opened) return base;
   const { Manifold } = runtime;
   const made: Array<{ delete: () => void }> = [];
   const keep = <T extends { delete: () => void }>(value: T) => {
@@ -4466,7 +5135,42 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
     return value;
   };
   try {
-    const bin = keep(manifoldOfTriangles(runtime, base));
+    // A ruled loft through steps of the outline as the mesh draws it, centred on (cx, cz). Its rings match point for point
+    // and every face between two is flat, so it is written as one closed mesh: the sides, and a fan over each end.
+    const lofted = (cx: number, cz: number, hx: number, hz: number, steps: GridfinityStep[], open?: Record<GridfinityWall, boolean>) => {
+      const rings = steps.map(([inset, y]) => distinctPoints(roundedLoop(cx, cz, hx, hz, GRIDFINITY_BIN_RADIUS, inset, [], [], open)).map((p): Vec3 => [p.x, y, p.z]));
+      const triangles: Vec3[][] = [];
+      // Wound so the face points along `want`: out from the middle on the sides, down and up at the ends.
+      const face = (a: Vec3, b: Vec3, c: Vec3, want: Vec3) => {
+        const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        triangles.push((uy * vz - uz * vy) * want[0] + (uz * vx - ux * vz) * want[1] + (ux * vy - uy * vx) * want[2] >= 0 ? [a, b, c] : [a, c, b]);
+      };
+      rings.slice(1).forEach((upper, n) => rings[n].forEach((a, k) => {
+        const [b, c, d] = [rings[n][(k + 1) % upper.length], upper[(k + 1) % upper.length], upper[k]];
+        const out: Vec3 = [a[0] + b[0] - 2 * cx, 0, a[2] + b[2] - 2 * cz];
+        face(a, b, c, out);
+        face(a, c, d, out);
+      }));
+      const fan = (loop: Vec3[], up: number) => loop.forEach((a, k) => face([cx, loop[0][1], cz], a, loop[(k + 1) % loop.length], [0, up, 0]));
+      fan(rings[0], -1);
+      fan(rings[rings.length - 1], 1);
+      return keep(manifoldOfTriangles(runtime, triangles));
+    };
+    // A tray with the rim (Discussion #2399): its inside, from the floor up the foot and over the lip's top (the wall's
+    // second step, its third with a chamfer), run out through the open sides as the exact body's cutter is; `into` the
+    // wall and `under` the floor by as much.
+    const rimWall = plan.rim && (opened || inFoot) ? gridfinityWallProfile(plan) : null;
+    const lipTop = plan.lipChamfer > 0 ? 2 : 1;
+    const rimInside = (wall: GridfinityStep[], into: number, under: number) => {
+      const inner = wall.slice(lipTop).reverse().map(([inset, y]): GridfinityStep => [inset - into, y]);
+      const [[lowInset, floorY], [topInset, topY]] = [inner[0], inner[inner.length - 1]];
+      const grown = gridfinityOpenGrown(plan.size.width / 2, plan.size.depth / 2, plan.open, plan.reach);
+      const below: GridfinityStep[] = under > 0 ? [[lowInset, floorY - under]] : [];
+      return lofted(grown.x, grown.z, grown.hx, grown.hz, [...below, ...inner, [topInset, topY + LABEL_INSIDE_OVERLAP]]);
+    };
+    // With a side open, its foot and its wall, square at the open side's corners as a bin's, less that inside.
+    const rimBlock = rimWall && opened ? keep(Manifold.union([lofted(0, 0, plan.size.width / 2, plan.size.depth / 2, GRIDFINITY_FOOT), lofted(0, 0, plan.size.width / 2, plan.size.depth / 2, rimWall.slice(0, lipTop + 1), plan.open)])) : null;
+    const bin = rimBlock && rimWall ? keep(rimBlock.subtract(rimInside(rimWall, 0, 0))) : keep(manifoldOfTriangles(runtime, base));
     // The shelves, the scoops and the dividers are cut to the same inside, from the floor up past the highest of them.
     const { floor, inside: { hx, hz, radius } } = pieces ?? scoopPieces ?? { floor: compartments?.floor ?? gridfinityPlan(shape).floor, inside: { ...labelInside(gridfinityPlan(shape)), radius: gridfinityPlan(shape).innerRadius } };
     const y0 = floor - LABEL_INSIDE_OVERLAP;
@@ -4482,7 +5186,9 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
     // Through an open side the inside runs out as the exact body's cutter does, and every piece is cut off at the outline (#682).
     const { open, size, reach } = gridfinityPlan(shape);
     const grown = gridfinityOpenGrown(hx, hz, open, reach);
-    const inside = keep(Manifold.hull([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => post(grown.x + sx * (grown.hx - radius), grown.z + sz * (grown.hz - radius), r))));
+    // A rim's foot narrows it down to a floor in the foot: the pieces are cut to the rim's inside then, 0.05 mm into the
+    // wall as the inside here, and into the floor unless a side is open, where the floor's edge stands back on the foot.
+    const inside = rimWall && inFoot ? rimInside(rimWall, LABEL_INSIDE_OVERLAP, opened ? 0 : LABEL_INSIDE_OVERLAP) : keep(Manifold.hull([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => post(grown.x + sx * (grown.hx - radius), grown.z + sz * (grown.hz - radius), r))));
     const trim = LABEL_WALLS.some((wall) => open[wall]) ? keep(Manifold.cube([size.width - 2 * LABEL_OPEN_TRIM, 4 * size.height, size.depth - 2 * LABEL_OPEN_TRIM], true)) : null;
     const profileOf = (of: GridfinityLabelPieces) => (p: GridfinityLabelProfile) => {
       const { start, end } = gridfinityLabelProfileEnds(of, p);
@@ -4506,13 +5212,20 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
     const dividers = (c: GridfinityCompartmentPieces) => {
       const r = c.floorRounding;
       const reach = c.top + GRIDFINITY_DIVIDER_CUTTER_OVERLAP - (c.floor + r);
+      // One ball and one post shared by all compartments, moved to each one's corners: a divider drag draws the bin again at every step.
+      const ball = r > 0 ? keep(Manifold.sphere(r, LABEL_CIRCLE_SEGMENTS)) : null;
+      const column = r > 0 ? keep(keep(Manifold.cylinder(reach, r, r, LABEL_CIRCLE_SEGMENTS)).rotate([-90, 0, 0])) : null;
+      // A floor in a rim's foot is not rounded, but the corners keep the inner wall's rounding: one post of
+      // that radius, shared too, from as far under the floor as the inside it is cut from reaches.
+      const rc = c.cells[0].inside.radius;
+      const pillar = r === 0 && rc > 0 ? keep(keep(Manifold.cylinder(reach + LABEL_INSIDE_OVERLAP, rc, rc, LABEL_CIRCLE_SEGMENTS)).rotate([-90, 0, 0])) : null;
       const cutters = c.cells.map((cell) => {
         const grown = gridfinityOpenGrown(cell.inside.hx, cell.inside.hz, cell.open, c.reach);
         const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]): Vec3 => [grown.x + sx * (grown.hx - r), c.floor + r, grown.z + sz * (grown.hz - r)]);
-        const ball = (at: Vec3) => keep(keep(Manifold.sphere(r, LABEL_CIRCLE_SEGMENTS)).translate(at));
-        const column = (at: Vec3) => keep(keep(keep(Manifold.cylinder(reach, r, r, LABEL_CIRCLE_SEGMENTS)).rotate([-90, 0, 0])).translate(at));
         // Square inner corners (a wall of 3.75 mm or more) have no rounding: the hull of the corners' points.
-        const cutter = keep(r > 0 ? Manifold.hull([...corners.map(ball), ...corners.map(column)]) : Manifold.hull([...corners, ...corners.map(([x, y, z]): Vec3 => [x, y + reach, z])]));
+        const cutter = keep(ball && column ? Manifold.hull([...corners.map((at) => keep(ball.translate(at))), ...corners.map((at) => keep(column.translate(at)))])
+          : pillar ? Manifold.hull([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => keep(pillar.translate([grown.x + sx * (grown.hx - rc), c.floor - LABEL_INSIDE_OVERLAP, grown.z + sz * (grown.hz - rc)]))))
+          : Manifold.hull([...corners, ...corners.map(([x, y, z]): Vec3 => [x, y + reach, z])]));
         const scooped = cell.scoops ? keep(cutter.subtract(keep(Manifold.union(cell.scoops.scoops.map((scoop) => scoopPrism(cell.scoops!, scoop)))))) : cutter;
         return keep(scooped.translate([cell.centre.x, 0, cell.centre.z]));
       });
@@ -4521,7 +5234,11 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
     const labelParts = (of: GridfinityLabelPieces) => {
       const profile = profileOf(of);
       return [
-        ...of.shelves.map(({ profile: p, notches }) => notches.reduce((solid, notch) => keep(solid.subtract(cornerShape(notch))), profile(p))),
+        ...of.shelves.map((shelf) => {
+          const notched = shelf.notches.reduce((solid, notch) => keep(solid.subtract(cornerShape(notch))), profile(shelf.profile));
+          // A swappable label's slot (Discussion #2509) is cut from its shelf alone: the corner pieces stand clear of it.
+          return gridfinityLabelSlotCuts(of, shelf).reduce((solid, [min, max]) => keep(solid.subtract(keep(keep(Manifold.cube([max[0] - min[0], max[1] - min[1], max[2] - min[2]])).translate(min)))), notched);
+        }),
         ...of.corners.map((c) => keep(cornerShape(c).intersect(c.under.length === 1 ? profile(c.under[0]) : keep(Manifold.union(c.under.map(profile)))))),
       ];
     };
@@ -4539,7 +5256,9 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
       ...(compartments ? [dividers(compartments), ...compartmentLabels(compartments)] : []),
     ].map((part) => {
       const kept = keep(keep(part.intersect(inside)).translate(LABEL_MESH_NUDGE));
-      return trim ? keep(kept.intersect(trim)) : kept;
+      // Under an open side a rim's floor stands back on its foot: the pieces are cut to the foot there too.
+      const footed = rimBlock && inFoot ? keep(kept.intersect(rimBlock)) : kept;
+      return trim ? keep(footed.intersect(trim)) : footed;
     });
     // A side opened partly has its notch's section cut out along it, as the exact body has (#455).
     const opening = gridfinityOpeningInside(plan, compartments);
@@ -4568,7 +5287,7 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
     const result = keep(lettered.simplify(LABEL_SLIVER));
     return result.status() === "NoError" ? trianglesOfManifold(result) : base;
   } catch {
-    // The bin is drawn without its shelves, scoops and notches rather than not at all.
+    // The bin is drawn without its shelves, scoops and notches, a rim tray closed, rather than not at all.
     return base;
   } finally {
     new Set(made).forEach((value) => value.delete());
@@ -4577,18 +5296,26 @@ function gridfinityInnerLabelledTriangles(runtime: ManifoldToplevel, shape: Grid
 
 /** Triangles welded into an indexed mesh as a Manifold (meshDataToManifoldMesh would close an import cycle here). */
 function manifoldOfTriangles(runtime: ManifoldToplevel, triangles: Vec3[][]) {
-  const ids = new Map<string, number>();
-  const vertices: number[] = [];
-  const triVerts: number[] = [];
-  triangles.forEach((triangle) => triangle.forEach((v) => {
-    const key = v.map((n) => Math.round(n * 1e5)).join(",");
-    if (!ids.has(key)) {
-      ids.set(key, ids.size);
-      vertices.push(...v);
+  // Numbered on a grid of 1/100000 mm without a text per corner; the numbers are the same.
+  const positions = new Float64Array(triangles.length * 9);
+  let k = 0;
+  for (let t = 0; t < triangles.length; t += 1) {
+    for (let c = 0; c < 3; c += 1) {
+      const v = triangles[t][c];
+      positions[k++] = v[0];
+      positions[k++] = v[1];
+      positions[k++] = v[2];
     }
-    triVerts.push(ids.get(key)!);
-  }));
-  const mesh = new runtime.Mesh({ numProp: 3, vertProperties: new Float32Array(vertices), triVerts: new Uint32Array(triVerts) });
+  }
+  const { ids, first } = weldFlatScaled(positions, 1e5);
+  const vertProperties = new Float32Array(first.length * 3);
+  for (let n = 0; n < first.length; n += 1) {
+    const i = first[n] * 3;
+    vertProperties[n * 3] = positions[i];
+    vertProperties[n * 3 + 1] = positions[i + 1];
+    vertProperties[n * 3 + 2] = positions[i + 2];
+  }
+  const mesh = new runtime.Mesh({ numProp: 3, vertProperties, triVerts: new Uint32Array(ids) });
   mesh.merge();
   return new runtime.Manifold(mesh);
 }
@@ -4656,8 +5383,8 @@ function gridfinityOutlineTriangles(runtime: ManifoldToplevel, plan: GridfinityP
 /**
  * A Swallowtail plate (#1061) or one with clip notches, the GridFlock puzzle or half cells (Discussion #2078) as closed
  * triangles: the plate less its pockets and notches, each cutter the hull of its outline's corners, less its half cells'
- * sockets, and with its puzzle (gridfinityPuzzleParts), cut and joined by Manifold as the exact body is; the plate
- * without them if that fails.
+ * sockets and their magnets' holes, and with its puzzle (gridfinityPuzzleParts), cut and joined by Manifold as the exact
+ * body is; the plate without them if that fails.
  */
 function gridfinitySwallowtailTriangles(runtime: ManifoldToplevel, plan: GridfinityPlan, plateTriangles: Vec3[][]): Vec3[][] {
   const { Manifold } = runtime;
@@ -4672,10 +5399,16 @@ function gridfinitySwallowtailTriangles(runtime: ManifoldToplevel, plan: Gridfin
     if (plan.halfCells.length > 0) {
       // One half socket (Discussion #2078), moved to each half cell: a hull from each of its outlines to the next, as one
       // hull of them all would fill in where its sides stand upright.
-      const steps = gridfinitySocketSteps(plan.swallowtail ? GRIDFINITY_SWALLOWTAIL_FLOOR : 0, SWALLOWTAIL_PAST).map(([inset, y]): GridfinityStep => (inset > 0 ? [inset, y] : [HALF_SOCKET_LAND, y - HALF_SOCKET_LAND]));
+      const steps = gridfinitySocketSteps(plan.plateFloor, SWALLOWTAIL_PAST).map(([inset, y]): GridfinityStep => (inset > 0 ? [inset, y] : [HALF_SOCKET_LAND, y - HALF_SOCKET_LAND]));
       const loop = ([inset, y]: GridfinityStep) => roundedLoop(0, 0, HALF_CELL / 2, HALF_CELL / 2, GRIDFINITY_BASEPLATE_RADIUS, inset).map((p): Vec3 => [p.x, y, p.z]);
       const socket = keep(Manifold.union(steps.slice(1).map((step, k) => keep(Manifold.hull([...loop(steps[k]), ...loop(step)])))));
       plan.halfCells.forEach((cell) => cutters.push(keep(socket.translate([cell.x, 0, cell.z]))));
+      // Their magnets' holes, from their bottom in the floor up into the socket's air; the whole cells' are in the triangles.
+      const holes = plan.magnetHoles.filter((hole) => plan.cells.every((cell) => Math.abs(hole.x - cell.x) >= plan.pitch / 2 || Math.abs(hole.z - cell.z) >= plan.pitch / 2));
+      if (holes.length > 0) {
+        const hole = keep(keep(Manifold.cylinder(GRIDFINITY_MAGNET_DEPTH + SWALLOWTAIL_PAST, GRIDFINITY_MAGNET_DIAMETER / 2, GRIDFINITY_MAGNET_DIAMETER / 2, MAGNET_SIDES)).rotate([-90, 0, 0]));
+        holes.forEach((at) => cutters.push(keep(hole.translate([at.x, plan.plateFloor - GRIDFINITY_MAGNET_DEPTH, at.z]))));
+      }
     }
     if (cutters.length > 0) plate = keep(plate.subtract(keep(Manifold.union(cutters))));
     const puzzle = gridfinityPuzzleParts(plan);

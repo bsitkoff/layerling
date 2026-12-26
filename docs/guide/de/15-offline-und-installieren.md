@@ -7,6 +7,8 @@ summary: layerling wie ein normales Programm starten, auch ohne Netz – und wie
 
 layerling lässt sich wie ein normales Programm installieren. Es bekommt dann ein eigenes Symbol und ein eigenes Fenster ohne Adressleiste. Nach dem ersten Besuch startet es auch **ohne Internet**. Deine Entwürfe bleiben dabei auf deinem Rechner. Das Installieren lohnt sich: Die App startet schneller, weil sie nicht jedes Mal neu geladen werden muss, sie läuft ohne Internet und entlastet den Server. Du verlierst nichts, denn layerling zeigt dir weiter an, wenn es eine neue Version gibt. Das schützt auch deine Entwürfe: Safari auf dem Mac und auf iPhone und iPad löscht die gespeicherten Daten einer Website, die sieben Tage nicht besucht wurde, nicht aber die einer installierten App.
 
+Beim ersten Mal legt layerling seine Kopie für unterwegs (etwa 100 MB) im Hintergrund ab. Sobald sie fertig ist, meldet eine Karte unten rechts {{ui:offlineReady.title}}. Warte darauf, bevor du die Verbindung zum ersten Mal trennst.
+
 Auf der Startseite erscheint dafür ein Hinweis mit {{ui:installHint.install}}, wenn dein Browser es kann. Sonst:
 
 - **Chrome und Edge:** Klicke auf das Installieren-Symbol rechts in der Adressleiste, oder wähle im Browsermenü „Als App installieren“.
@@ -30,6 +32,8 @@ Ist layerling in mehreren Tabs offen, achten die Tabs aufeinander: Läuft in ein
 
 Die Sprache wählst du oben rechts in der Sprachliste. Das Farbschema daneben bietet {{ui:theme.short.system}} (folgt dem Betriebssystem), {{ui:theme.short.light}}, {{ui:theme.short.dark}} und {{ui:theme.short.graphite}}, ein neutrales Dunkelgrau.
 
+Brauchst du nur wenige, behält {{ui:common.languageChoose}} am Ende der Liste nur die angehakten; {{ui:common.languageShowAll}} holt alle zurück.
+
 ## Selbst betreiben
 
 layerling ist freie Software (AGPL-3.0) und lässt sich auf einem eigenen Rechner oder Server betreiben, etwa in der Werkstatt, im Verein oder in der Schule. Dafür gibt es mehrere Wege, die in der [README auf GitHub](https://github.com/henmedia/layerling/blob/main/README.de.md#loslegen) beschrieben sind:
@@ -39,6 +43,15 @@ layerling ist freie Software (AGPL-3.0) und lässt sich auf einem eigenen Rechne
 - **Statischer Export:** Das Ergebnis besteht aus reinen Dateien, die jeder Webserver ausliefern kann. Sie gehören an die Wurzel einer Adresse (`https://layerling.example.com/` oder `http://192.168.0.5:8080/`), nicht in einen Unterordner und nicht von der Festplatte geöffnet; die Schritte stehen in der README. Mit einem beschreibbaren Ordner `store` neben der `index.html` und PHP auf dem Server wird daraus auch die gemeinsame Ablage für Entwürfe.
 
 Die MCP-Brücke für KI-Assistenten gibt es nur beim Entwicklungsserver oder in einer selbst betriebenen Kopie, die sie einschaltet, siehe [Mit einer KI bauen](chapter:ki-mit-mcp).
+
+## layerling in Schule und Unterricht
+
+layerling braucht weder Konto noch Registrierung, sodass eine Klasse im Browser oder in der installierten Offline-App sofort loslegen kann. Eingebaute Klassencodes, eigene Schülerkonten oder Lernfortschrittslisten hat layerling bewusst nicht, mit seinen Einstellungen und Server-Optionen deckt es den Unterrichtsalltag aber direkt ab:
+
+- **Vertraute Bedienung und aufgeräumte Oberfläche:** {{ui:workspace.classicLook}} richtet die weiße Arbeitsfläche, das Millimeterraster, Kantenlinien und Licht von oben wie in Tinkercad ein, und {{ui:workspace.selectBeforeMoving}} verhindert versehentliches Verschieben. Für jüngere Klassen beschränkt {{ui:workspace.simpleMode}} (ein Link mit `?mode=simple` oder auf einem Server `LAYERLING_SIMPLE_MODE=always`) Menüband und Formenbibliothek auf die Grundwerkzeuge, vergrößert die Knöpfe und blendet auf der Startseite externe Links aus. Auf einem eigenen Server lassen sich über `LAYERLING_EDITOR_PROFILE` zudem einzelne Werkzeuge und Vorgaben gezielt anpassen.
+- **Übungsvorlagen und Aufgabenblätter:** Eine `.lyl`-Datei speichert neben den 3D-Körpern und ihrem Verlauf auch angeheftete [Notizen](chapter:messen-und-notizen) auf der Platte oder an Bauteilen sowie [{{ui:editor.attachments}}](chapter:dateien-und-speichern) (Arbeitsblätter als `.md`, `.txt`, Bilder oder PDF). Teile eine halbfertige `.lyl`-Datei zum Öffnen aus oder lege sie im gemeinsamen Server-Ordner ab, wo die Klasse {{ui:dashboard.openCopy}} wählt – dann arbeitet jedes Kind in seiner eigenen Kopie weiter, ohne die Vorlage zu verändern.
+- **Zentrale Ablage im Schulnetz oder auf einem Server:** An wechselnden Schulrechnern, deren Browserdaten zurückgesetzt werden, hält ein eigener Server mit `LAYERLING_SHARED_PROJECTS_DIR` und `LAYERLING_NEW_DESIGNS_ON_SERVER=always` (siehe [`docs/docker`](https://github.com/henmedia/layerling/blob/main/docs/docker/README.md)) den Schalter {{ui:dashboard.newOnServer}} fest eingeschaltet, sodass jeder Entwurf als `.lyl`-Datei auf dem Server liegt.
+- **Eigene Schülerordner und Einblick für Lehrkräfte:** Im vertrauenswürdigen Klassennetz reichen Unterordner pro Klasse oder Namen im gemeinsamen Server-Ordner, damit die Lehrkraft jeden Entwurf direkt über die Startseite öffnen kann. Sollen sich Schülerinnen und Schüler anmelden und nur ihre eigenen Dateien sehen, schaltest du einen Reverse Proxy mit Anmeldung (HTTP Basic Auth oder Schul-SSO wie Authelia, oauth2-proxy oder Cloudflare Access) davor und setzt `LAYERLING_USER_HEADER`: Jede angemeldete Person erhält einen getrennten Ordner `.users/<Benutzer>/`, während die Lehrkraft auf dem Server alle `.users/<Benutzer>/*.lyl`-Dateien einsehen, Vorlagen hineinkopieren oder Entwürfe direkt öffnen kann.
 
 ## Hilfe und Rückmeldung
 
